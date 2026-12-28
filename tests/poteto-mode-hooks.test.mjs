@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -145,6 +146,68 @@ test("Windows skill selection persists until an attached opt-out", async (t) => 
   const optOut = { ...activation, prompt: withFiles("disable $poteto-mode") };
   assert.equal(await handleHook(optOut, { pluginData }), null);
   assert.equal(await handleHook({ ...activation, prompt: "continue" }, { pluginData }), null);
+});
+
+test("Windows manifest commands preserve the plugin path and session across processes", {
+  skip: process.platform !== "win32",
+}, async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const pluginRoot = path.join(pluginData, "中文 & test! plugin", "0.1.3");
+  await fs.cp(path.join(root, "hooks"), path.join(pluginRoot, "hooks"), { recursive: true });
+  const reference = "skills/poteto-mode/references/poteto-agent-prompt.md";
+  await fs.mkdir(path.dirname(path.join(pluginRoot, reference)), { recursive: true });
+  await fs.copyFile(path.join(root, reference), path.join(pluginRoot, reference));
+  const { hooks } = JSON.parse(await fs.readFile(path.join(pluginRoot, "hooks/hooks.json"), "utf8"));
+  const env = { ...process.env, PLUGIN_ROOT: pluginRoot, PLUGIN_DATA: path.join(pluginData, "数据 files") };
+  const invoke = (input, overrides = {}, status = 0) => {
+    const { commandWindows } = hooks[input.hook_event_name][0].hooks[0];
+    const shell = path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+    const result = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-Command", commandWindows], {
+      env: { ...env, ...overrides }, input: JSON.stringify(input), encoding: "utf8", windowsHide: true, timeout: 15000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, status);
+    assert.equal(result.stderr, "");
+    if (!result.stdout) return null;
+    const { hookSpecificOutput } = JSON.parse(result.stdout);
+    assert.equal(hookSpecificOutput.hookEventName, input.hook_event_name);
+    return hookSpecificOutput.additionalContext;
+  };
+  const activation = await load("activate.json");
+  const later = await load("later-turn.json");
+  const chip = (version) => `[$lyrastack:poteto-mode](${path.dirname(pluginRoot)}\\\\${version}\\skills\\poteto-mode\\SKILL.md) 测试`;
+  for (const prompt of [chip("0.1.3"), chip("0.1.1"), "$lyrastack:poteto-mode 测试"]) {
+    assert.match(invoke({ ...activation, prompt }), /Poteto sticky receipt/);
+    assert.match(invoke(later), /active for this session/);
+    assert.equal(invoke(await load("disable.json")), null);
+    assert.equal(invoke(later), null);
+  }
+  assert.match(invoke(activation), /Poteto sticky receipt/);
+  assert.match(invoke({ ...activation, hook_event_name: "SessionStart", source: "resume" }), /remains active/);
+  assert.ok(invoke(await load("poteto-subagent.json")));
+  assert.equal(invoke({ ...activation, hook_event_name: "SessionEnd" }), null);
+  assert.equal(invoke(activation, { PLUGIN_ROOT: "" }, 10), null);
+  assert.equal(invoke(activation, { PATH: pluginData }, 11), null);
+});
+
+test("hook process failures report only a category without input or paths", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  const script = path.join(root, "hooks/scripts/poteto-mode-state.mjs");
+  for (const [input, data, status] of [
+    [JSON.stringify(activation), "", 12],
+    ["{invalid", pluginData, 13],
+    [JSON.stringify({ ...activation, session_id: "" }), pluginData, 13],
+    [JSON.stringify(activation), script, 14],
+  ]) {
+    const result = spawnSync(process.execPath, [script], {
+      env: { ...process.env, PLUGIN_DATA: data }, input, encoding: "utf8", windowsHide: true,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, status);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
+  }
 });
 
 test("linked activation persists through a later turn and exact opt-out", async (t) => {

@@ -42,6 +42,22 @@ Disable the session state with:
 disable $poteto-mode
 ```
 
+### Check Windows hook failures
+
+After updating the plugin, review the changed hook commands and confirm their trust in the desktop app. Start a fresh session, select Poteto Mode at the beginning of the request, and check for `Poteto sticky receipt`. A plain follow-up should receive `Poteto Mode is active for this session`. Send the disable phrase above on its own and verify that the next follow-up receives no mode context.
+
+The Windows hooks launch Node directly from PowerShell. If a hook fails, the exit code identifies the stage to check.
+
+| Exit code | What to check |
+| --- | --- |
+| 10 | The host did not supply `PLUGIN_ROOT`. |
+| 11 | PowerShell could not start `node.exe`. Check the desktop process's PATH. |
+| 12 | The host did not supply `PLUGIN_DATA`. |
+| 13 | Hook input could not be read or lacked a valid session ID or working directory. |
+| 14 | The hook could not process the event. Check plugin data access and bundled resources. |
+
+If the host reports failure without an exit code, check hook trust, dispatch and timeout information. Report only the event name, plugin version, status, duration and exit code if available. Omit prompts, paths, session IDs and raw logs.
+
 ## Isolate parallel writers
 
 Codex agents can share a filesystem. Before parallel writes, give each agent exclusive files, a separate worktree, or a separate output directory. If none is safe, ask Poteto Mode to run serially.

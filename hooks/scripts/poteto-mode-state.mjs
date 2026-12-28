@@ -280,15 +280,25 @@ export async function readHookInput(stream = process.stdin) {
   }
 }
 
-async function main() {
-  const input = await readHookInput();
-  if (!input) return;
-  const output = await handleHook(input);
-  if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
+// The desktop host reports exit codes but may discard stderr. Never echo hook input or filesystem errors.
+export async function runHook(handler) {
+  if (!process.env.PLUGIN_DATA) {
+    process.exitCode = 12;
+    return;
+  }
+  const input = await readHookInput().catch(() => null);
+  if (!sessionKey(input?.session_id) || !projectFingerprint(input?.cwd)) {
+    process.exitCode = 13;
+    return;
+  }
+  try {
+    const output = await handler(input);
+    if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
+  } catch {
+    process.exitCode = 14;
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  main().catch(() => {
-    process.exitCode = 1;
-  });
+  await runHook(handleHook);
 }

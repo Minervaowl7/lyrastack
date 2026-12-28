@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readActiveState, readHookInput } from "./poteto-mode-state.mjs";
+import { readActiveState, runHook } from "./poteto-mode-state.mjs";
 
 export async function handleSubagentHook(input, options = {}) {
   if (input?.hook_event_name !== "SubagentStart" || input?.agent_type !== "lyrastack-poteto-agent") return null;
@@ -28,13 +28,6 @@ export async function handleSubagentHook(input, options = {}) {
   };
 }
 
-async function main() {
-  const output = await handleSubagentHook(await readHookInput());
-  if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
-}
-
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  main().catch(() => {
-    process.exitCode = 0;
-  });
+  await runHook(handleSubagentHook);
 }

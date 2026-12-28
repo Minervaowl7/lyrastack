@@ -1,6 +1,6 @@
 {
   "name": "lyrastack",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Verification entry point for the Codex-native pstack derivative",
   "type": "module",
