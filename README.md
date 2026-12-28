@@ -11,7 +11,7 @@
 <img src="./assets/lyrastack-banner.jpg" alt="LyraStack: pstack x Codex — ChatGPT 龙娘、Kimi 娘、DeepSeek 大肥鱼与 Gemini 娘一键连通全家桶 Harness" width="100%" />
 
 <p>
-  <strong>Codex 原生改编版 <code>pstack</code>：61 个显式工程技能、23 套 Poteto 工作流与 17 席多模型 Harness，装进一个受权可控的插件。</strong>
+  <strong>Codex 版 <code>pstack</code>：61 个显式技能、23 套 Poteto 工作流，外加 17 席本地多模型路由。</strong>
 </p>
 
 <p>
@@ -27,17 +27,17 @@
   <strong>简体中文</strong> ·
   <a href="./README_EN.md">English</a> ·
   <a href="./docs/lyrastack.md">中文设置手册</a> ·
-  <a href="./docs/guide/README.md">10 讲实战教程</a> ·
-  <a href="./docs/codex-adaptation.md">Codex 适配契约</a>
+  <a href="./docs/guide/README.md">10 讲教程</a> ·
+  <a href="./docs/codex-adaptation.md">Codex 适配说明</a>
 </p>
 
 <p>
-  <a href="#极速上手">极速上手</a> ·
-  <a href="#模型娘--harness-路由图鉴">模型娘图鉴</a> ·
-  <a href="#多模型-harness-架构与自检">多模型架构</a> ·
-  <a href="#核心玩法拆解">核心玩法</a> ·
-  <a href="#相较上游-pstack-的改造">上游差异</a> ·
-  <a href="#配置与开发验证">配置与验证</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#模型娘与-harness-路由">模型路由</a> ·
+  <a href="#多模型架构与自检">架构与自检</a> ·
+  <a href="#工作流与技能">工作流与技能</a> ·
+  <a href="#与上游-pstack-的区别">上游区别</a> ·
+  <a href="#配置与验证">配置与验证</a> ·
   <a href="#鸣谢">鸣谢</a> ·
   <a href="#许可证">许可证</a>
 </p>
@@ -50,26 +50,19 @@
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 为什么折腾 LyraStack
+## 这是什么
 
-单模型写代码很容易陷入“自审自夸”：同一个模型写完补丁，再让它自己做代码审查，盲区高度重合。上游 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 用一套工程纪律（先复现、再定边界、独立核验、删掉废话代码）解决了“AI 写出一堆看似能跑的垃圾代码”的问题，但原版绑定了原宿主的插件清单、命令前缀与运行时假设。
+单个模型写完补丁再自己 review，很容易反复漏掉同一类坑。上游 [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) 把先复现、定边界、再实测做成了一套工程流程，但原版绑在原宿主的插件格式、命令前缀和运行环境上。
 
-**LyraStack** 把 `pstack 0.15.51`（643 个上游锁定文件）重写为 Codex 原生插件，并在此基础上接通了 4 条本地可控的 Harness 通道：
-
-- **显式触发，拒绝越权**：全部 61 个技能设置 `allow_implicit_invocation: false`，必须用 `$skill-name` 显式点名；父代理始终掌握唯一写入、提交与外发权限。
-- **17 席角色路由**：把单人执行（13 个单席角色）与多模型面板（`architect runners`、`arena runners`、`arena cross-judge pool`、`interrogate reviewers`）分离，按用户层与项目层分层覆盖。
-- **跨家族对抗与复跑实锤**：让 Codex 白龙娘、DSH Crew X 大肥鱼、Kimi Code 与 Antigravity 各自在隔离快照或只读 MCP 里提出方案与复现脚本，最终由父代理独立复跑裁决。
-- **只看实证，不猜模型**：模型列表、推理档位与跨家族评委均以运行时证据为准；缺证据或少通道时显式披露缺口，不静默降级。
+LyraStack 把 `pstack 0.15.51`（643 个锁定文件）迁到 Codex 原生插件格式，顺手接通 4 条本地模型通道（Codex、DSH Crew X、Kimi Code、Antigravity）。全部 61 个技能都设成 `allow_implicit_invocation: false`，必须 `$skill-name` 点名才跑。外部模型只在独立快照或只读 MCP 里出方案和复现脚本，写文件、提交、发外部请求全由主会话的父代理兜底，缺工具或少通道就直接报缺口，不会静默换模型。
 
 ---
 
-## 极速上手
+## 快速开始
 
-提供两种打开方式：直接扔给 Codex 自己装，或者手动敲 3 条命令。
+### 让 Codex 自己装
 
-### 方式 A：For Codex / LLM Agents（复制发给你的 Agent）
-
-把下面这段提示词直接发给 Codex，让它读文档并完成安装与只读核验（不会擅自触发付费外调或覆盖已有代理档案）：
+把下面这段直接丢给 Codex，它会按文档装好插件并只跑只读预览，不会调外部付费模型，也不会动你已有的代理配置：
 
 ```text
 请先阅读本仓库的 README.md、docs/lyrastack.md 与 docs/guide/01-setup.md，然后按以下受权范围帮我安装 LyraStack 插件：
@@ -79,9 +72,9 @@
 4. 告诉我安装路径、下一步在新任务里运行 `$lyrastack:setup-pstack` 的选项，以及需要手动确认的 Hook 信任提示。
 ```
 
-### 方式 B：For Humans（3 步跑通）
+### 手动装（3 步）
 
-**第 1 步：添加本地/远程仓库市场并安装插件**
+**1. 添加市场并安装插件**
 
 ```bash
 codex plugin marketplace add https://github.com/Minervaowl7/lyrastack
@@ -89,27 +82,27 @@ codex plugin add lyrastack@lyrastack-local
 codex plugin list --json
 ```
 
-> 本地开发检出时，把 GitHub URL 换成你的仓库绝对路径（PowerShell 可直接传 `"$PWD"`）。若日常环境同时装过旧版 `pstack`，先在插件管理页停用旧版，避免钩子和简写撞车。
+> 本地检出开发时，把 GitHub 地址换成仓库绝对路径（PowerShell 可以直接传 `"$PWD"`）。环境里要是还开着旧版 `pstack`，先在插件管理页关掉，免得钩子和简写打架。
 
-**第 2 步：新开一个 Codex 任务，配置 17 席工作流路由**
+**2. 新开一个 Codex 任务，配模型角色**
 
-安装完成后**必须新开任务**让 Codex 重新加载技能目录，然后输入：
+装完开个**新任务**让 Codex 刷一下技能目录，再跑：
 
 ```text
 $lyrastack:setup-pstack
 ```
 
-按引导选择预设（`portable` / `native` / `agystack`）、强模型与快模型，以及推理预算（`small` → `unlimited`）。两个可选命名代理档案（`lyrastack-poteto-agent`、`lyrastack-comment-sicko`）与工作流配置独立保存，首次使用不强制安装。
+按提示挑预设（`portable` / `native` / `agystack`）、强快模型和推理预算（`small` 到 `unlimited`）。两个命名代理档案（`lyrastack-poteto-agent`、`lyrastack-comment-sicko`）和角色配置分开存，第一次用直接跳过就行。
 
-**第 3 步：直接丢一个有边界的真实任务给 `$poteto-mode`**
+**3. 扔一个真实任务给 `$poteto-mode`**
 
 ```text
 $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位根因后再修，并验证修复前后行为。
 ```
 
 > [!TIP]
-> **怎么确认 Poteto Mode 跨轮次挂稳了？**
-> 全部 61 个技能都是显式调用（`$skill-name`），聊到“poteto mode”或贴示例都不会误触发。受信任的会话钩子生效后，激活轮次会返回 `Poteto sticky receipt`，后续轮次自动续接；若未完成 Hook 信任，仍对当前轮次生效并如实报告 `current-turn-only`。随时单独发送 `disable $poteto-mode` 即可关闭本会话状态。
+> **怎么看 Poteto Mode 有没有在后续轮次生效？**
+> 平时聊到“poteto mode”或者贴代码示例都不会误触发。Hook 放行后，激活那一轮会返回 `Poteto sticky receipt`，后面几轮不用重复喊。如果还没确认 Hook 信任，当前轮照样生效，但会提示 `current-turn-only`。不想继续用了，单独发一句 `disable $poteto-mode` 就清掉本会话状态。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -117,18 +110,18 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 模型娘 × Harness 路由图鉴
+## 模型娘与 Harness 路由
 
-横幅里那四根发光的 Harness 线缆不是画着玩的，每一条都对应仓库里真实可跑的驱动脚本、隔离边界与面板席位。
+横幅上四条线对应仓库里 4 条本地通道：
 
 <table>
   <thead>
     <tr>
       <th align="center" width="96">头像</th>
-      <th align="left" width="185">角色与口头禅</th>
-      <th align="left" width="230">真实 Harness 与绑定模型</th>
-      <th align="left" width="215">分配席位与隔离方式</th>
-      <th align="left" width="250">常用触发 / 探针命令</th>
+      <th align="left" width="185">角色</th>
+      <th align="left" width="230">Harness 与模型</th>
+      <th align="left" width="215">席位与隔离</th>
+      <th align="left" width="250">触发与自检命令</th>
     </tr>
   </thead>
   <tbody>
@@ -138,17 +131,17 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         <strong>ChatGPT 白龙娘</strong><br/>
-        <sub>青绿线缆 · 稳定主力</sub><br/><br/>
+        <sub>青绿线 · 稳定主力</sub><br/><br/>
         <em>「Harness plugged in! Let's code!」</em>
       </td>
       <td>
         <strong>Codex Native</strong> (<code>codex</code>)<br/>
-        • 强/快双档：<code>deep</code> / <code>strong</code> / <code>quick</code> / <code>fast</code><br/>
+        • 强/快四档：<code>deep</code> / <code>strong</code> / <code>quick</code> / <code>fast</code><br/>
         • 可选档案：<code>lyrastack-poteto-agent</code>、<code>lyrastack-comment-sicko</code>
       </td>
       <td>
-        • 承担全部 <strong>13 个单席角色</strong> 与 <strong>4 组面板</strong> 原生席位<br/>
-        • 独占文件路径或独立 Git worktree；缺安全隔离时自动串行
+        • 跑全部 <strong>13 个单席角色</strong>和 <strong>4 组面板</strong>的原生席位<br/>
+        • 独占文件路径或独立 Git worktree，没法隔离时退回串行
       </td>
       <td>
         <code>$poteto-mode</code><br/>
@@ -162,7 +155,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         <strong>Kimi 娘</strong><br/>
-        <sub>月光金线缆 · 长文本狂魔</sub><br/><br/>
+        <sub>月光金线 · 长文本狂魔</sub><br/><br/>
         <em>「长文本就绪，看我的！」</em>
       </td>
       <td>
@@ -172,7 +165,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         • 面板：<code>arena runners</code>、<code>arena cross-judge pool</code>、<code>interrogate reviewers</code><br/>
-        • <code>scripts/kimi.mjs</code> 克隆临时 detached HEAD 并删掉 <code>origin</code>，仅收文本提案
+        • <code>scripts/kimi.mjs</code> 克隆临时 detached HEAD 并删掉 <code>origin</code>，只收文本提案
       </td>
       <td>
         <code>$arena</code> · <code>$interrogate</code><br/>
@@ -186,17 +179,16 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         <strong>DeepSeek 大肥鱼</strong><br/>
-        <sub>深海蓝线缆 · 顿顿吃白饭</sub><br/><br/>
+        <sub>深海蓝线 · 顿顿吃白饭</sub><br/><br/>
         <em>「等我吃完这碗白饭！」</em>
       </td>
       <td>
         <strong>DSH Crew X MCP</strong> (<code>dsh-crew-x</code>)<br/>
-        • 复用 MCP 注册的只读绑定（<code>pro</code> / <code>flash</code> 由 Crew <code>allowed_bindings</code> 校验）<br/>
-        • 嘴上摸鱼，真写复现脚本绝不含糊
+        • 复用已注册的只读 MCP 绑定（<code>pro</code> / <code>flash</code> 经 Crew <code>allowed_bindings</code> 校验）
       </td>
       <td>
         • 面板：<strong><code>arena cross-judge pool</code> 顺位 #1</strong>、<code>interrogate reviewers</code><br/>
-        • <code>DSH_CREW_MAX_PERMISSION=read-only</code>、<code>on_approval: "abort"</code>、<code>dsh-watch.mjs</code> 异步守望
+        • <code>DSH_CREW_MAX_PERMISSION=read-only</code>、<code>on_approval: "abort"</code>、<code>dsh-watch.mjs</code> 异步等待
       </td>
       <td>
         <code>node scripts/crew.mjs --repo &lt;dir&gt;</code><br/>
@@ -209,7 +201,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         <strong>Gemini 娘</strong><br/>
-        <sub>星云紫线缆 · 多模态星光</sub><br/><br/>
+        <sub>星云紫线 · 多模态星光</sub><br/><br/>
         <em>「多模态连通！」</em>
       </td>
       <td>
@@ -219,7 +211,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         • 面板：<code>arena runners</code>、<code>arena cross-judge pool</code>、<code>interrogate reviewers</code><br/>
-        • <code>scripts/panel-cli.mjs</code> 使用 <code>--mode plan --disable-slash-commands</code> + 独立快照
+        • <code>scripts/panel-cli.mjs</code> 以 <code>--mode plan --disable-slash-commands</code> 在独立快照里运行
       </td>
       <td>
         <code>agy models</code>（核对目录）<br/>
@@ -230,7 +222,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
   </tbody>
 </table>
 
-> **边界说明与扩展位**：外部通道只能进入 4 组多模型面板，永远不会被直接派发到主工作区写代码；项目级配置也无法替用户授予外发权限。`scripts/routes.mjs` 与 `scripts/panel-cli.mjs` 的席位表保持集中声明，后续扩展其他受信任 CLI/MCP 通道只需补充对应驱动与实证校验。
+> 外部通道只进上面 4 组面板，不会直接改主工作区，项目级配置也不能自动放行外发。通道清单全在 `scripts/routes.mjs` 和 `scripts/panel-cli.mjs` 里，后面想接别的本地 CLI 或 MCP，补驱动和校验就行。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -238,7 +230,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 多模型 Harness 架构与自检
+## 多模型架构与自检
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/harness-topology-dark.svg">
@@ -246,18 +238,18 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
   <img alt="LyraStack 多模型受权调度与验证拓扑" src="./assets/harness-topology-dark.svg" width="100%">
 </picture>
 
-### 三档预设与推理预算
+### 预设与推理预算
 
-`scripts/routes.mjs` 将 17 个工作流角色统一编排，支持 `portable`、`native`、`agystack` 三档预设与四档推理预算（`small: medium` / `medium: high` / `large: xhigh` / `unlimited: max`，常规任务下调一档、探索类下调两档，最低不低于 `medium`）：
+`scripts/routes.mjs` 管 17 个工作流角色（13 个单席 + 4 组面板），内置 `portable`、`native`、`agystack` 三档预设。推理预算分四档：`small` 对应 `medium`，`medium` 对应 `high`，`large` 对应 `xhigh`，`unlimited` 对应 `max`。常规任务自动降一档，探索任务降两档，最低停在 `medium`。
 
-| 预设 | 原生模型席位 | 外部面板席位 | 适用场景 |
+| 预设 | 原生模型席位 | 外部面板席位 | 适合什么时候用 |
 | --- | --- | --- | --- |
-| **`portable`** | 全部 `inherit-parent` | 无（评委池无合格跨家族席位） | 无模型目录、离线环境、零配置即用 |
-| **`native`** | 用户从宿主目录选定的强、快模型 | 无 | 只用 Codex 原生模型，按任务区分算力档位 |
-| **`agystack`** | 强、快原生分工 | `dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` | 多模型竞技场、跨家族评委与对抗审查全家桶 |
+| **`portable`** | 全部 `inherit-parent` | 无（评委池无合格跨家族席位） | 拿不到模型目录、离线环境、不想折腾配置 |
+| **`native`** | 从宿主目录挑的强、快模型 | 无 | 只用 Codex 原生模型，按任务分档 |
+| **`agystack`** | 强、快原生分工 | `dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` | 多模型竞技场、跨家族评委和对抗审查 |
 
 <details>
-<summary><strong>展开查看全部 17 个工作流角色映射（以 <code>agystack</code> + <code>large</code> 预算为例）</strong></summary>
+<summary><strong>展开查看全部 17 个工作流角色映射（<code>agystack</code> + <code>large</code> 预算）</strong></summary>
 
 | 类别 | 角色键（<code>scripts/routes.mjs</code>） | <code>agystack</code> 预设席位 |
 | --- | --- | --- |
@@ -271,13 +263,13 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
 | 面板 | `arena cross-judge pool` | `dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium`、强 `xhigh`、快 `high` |
 | 面板 | `interrogate reviewers` | 强 `xhigh`、快 `high`、`dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` |
 
-> **跨家族评委规则**：`arena cross-judge pool` 按顺序**只选 1 名**可确认与父代理不同家族的评委。`inherit-parent` 与缺少家族证据的席位会被跳过，绝不根据模型名称字符串猜测家族；若父代理家族不可见，则跳过独立评委并如实披露缺口。
+> `arena cross-judge pool` 按顺序最多只挑 1 个能证明与父代理不同家族的评委。`inherit-parent` 和拿不到家族信息的席位直接跳过，不靠模型名字瞎猜。父代理自身家族也看不到时，跳过独立评委并把缺口写清楚。
 
 </details>
 
-### 一键多模型连通性自检与计时回执
+### 多模型连通性自检
 
-在插件根目录运行 `node scripts/check-panel.mjs` 会先预览用户层配置好的 `interrogate reviewers`（不发请求、不计费）。确认授权后加上 `--live`，脚本会为每个席位创建独立临时 Git 仓库，并发投递同一条合成区间边界题（`x > 2 && x <= 5` 对 `[2, 5)` 的两个错误整数输入，期望严格输出 `[2, 5]`），以单调时钟记录 `durationMs`、`reportedModel` 与 `status`：
+在插件根目录跑 `node scripts/check-panel.mjs`，只会列出用户层配好的 `interrogate reviewers`，不发请求也不花钱。确认要实测再加 `--live`，脚本会给每个席位建临时 Git 仓库，并发考同一道区间边界题（`x > 2 && x <= 5` 对 `[2, 5)` 哪两个整数判错了，正确答案 `[2, 5]`），并用单调时钟记下 `durationMs`、`reportedModel` 和 `status`：
 
 ```bash
 # 1. 只预览用户层已配置的审查席位（零调用）
@@ -296,7 +288,7 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
   <img alt="模拟运行态展示：LyraStack 插件安装与 check-panel.mjs 结构化回执" src="./assets/terminal-demo-dark.svg" width="100%">
 </picture>
 
-> 上图为**模拟运行态示意图**，命令与字段结构严格对应 [`scripts/check-panel.mjs`](./scripts/check-panel.mjs)（`provider`、`model`、`effort`、`reportedModel`、`hubBefore`/`hubAfter`、`durationMs`、`status`、`code`），真实耗时取决于本地模型响应。退出码：`0` 预览完成或全部通过，`1` 至少一席失败，`2` 参数或配置不可用。如需在本机录制真实终端动图，仓库已提供可直接渲染的 Charm VHS 脚本：[`assets/demo.tape`](./assets/demo.tape)（运行 `vhs assets/demo.tape`）。
+> 上图是模拟预览，命令和字段都对着 [`scripts/check-panel.mjs`](./scripts/check-panel.mjs) 写（`provider`、`model`、`effort`、`reportedModel`、`hubBefore`/`hubAfter`、`durationMs`、`status`、`code`），实际耗时看本机响应。退出码 `0` 是预览完成或全通过，`1` 是至少有一席没过，`2` 是参数或配置有问题。想在本机录真实终端动图，可以直接跑仓库里的 [`assets/demo.tape`](./assets/demo.tape)（执行 `vhs assets/demo.tape`）。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -304,33 +296,34 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 核心玩法拆解
+## 工作流与技能
 
-### 1. Poteto Mode：用 23 套 Playbook 管住整条工程链路
+### Poteto Mode 与 23 套 Playbook
 
-把一个带清晰验收标准的任务交给 `$poteto-mode`，它会先匹配 23 套内置 Playbook 中的一套，把步骤锁定成清单并按需调用窄技能，而不是一上来就盲改文件。
+给 `$poteto-mode` 一个明确目标和验收标准，它会先挑出匹配的 Playbook，把步骤拉成清单，用到哪个窄技能再调哪个，不会上来就乱改文件。
 
-- **多轮次会话续接**：由 [`hooks/hooks.json`](./hooks/hooks.json) 注册的 `SessionStart`、`UserPromptSubmit`、`SessionEnd`、`SubagentStart` 四个钩子管理，状态按会话与项目哈希隔离并带 TTL 过期清理。
-- **不冒充专用代理**：`SubagentStart` 仅匹配精确的 `^lyrastack-poteto-agent$`；未安装自定义档案时，由父代理显式附带便携提示词 [`poteto-agent-prompt.md`](./skills/poteto-mode/references/poteto-agent-prompt.md)。
-- **写操作必须先证隔离**：并行写代码前必须具备独占路径、独立 Git worktree 或独立输出目录之一，否则拒绝并发并降级串行。
+- [`hooks/hooks.json`](./hooks/hooks.json) 里的 `SessionStart`、`UserPromptSubmit`、`SessionEnd`、`SubagentStart` 负责跨轮次续接，状态按会话和项目哈希隔离，到期后由 TTL 清理。
+- `SubagentStart` 只认精确名字 `^lyrastack-poteto-agent$`。没装命名档案时，父代理会把 [`poteto-agent-prompt.md`](./skills/poteto-mode/references/poteto-agent-prompt.md) 放进通用子代理的提示词里。
+- 并行改代码之前，每个写入方必须有独占文件、独立 Git worktree 或单独输出目录，做不到就退回串行。
 
-### 2. `$arena` 竞技场 + `$interrogate` 实锤对抗审查
+### `$arena` 竞标与 `$interrogate` 对抗审查
 
-- **`$arena`（竞标 + 跨家族裁判 + 嫁接）**：同时向 `arena runners` 派发多份隔离候选，每个候选必须附带被否决方案的理由；随后由 `arena cross-judge pool` 选出 1 名异家族评委与父代理共同按细则打分，选定底座后手工嫁接落选者的亮点并验证。
-- **`$interrogate`（只认复跑实锤，拒绝纸面挑刺）**：各路审查席位必须给出可执行复现命令与真实失败输出；风格吐槽、未跑过的猜测一律丢弃。外部席位仅返回文本提案，由父代理在本地隔离环境亲自复跑确认，才算有效缺陷。
+`$arena` 按 `arena runners` 同时拉起几份隔离方案，并且要求每份都写明否决了什么思路。跑完后从 `arena cross-judge pool` 挑一名异家族评委和父代理一起按细则打分，定下底稿，再把其他方案里好用的部分手工合进来验证。
 
-### 3. 61 个显式技能与 23 套 Playbook 速查图鉴
+`$interrogate` 不看口头点评。每个审查席位必须交出能跑通的复现命令和实际报错输出，风格吐槽和没跑过的猜测一律丢掉。外部席位只回文本方案，父代理在本地隔离环境亲手复跑出问题，才算有效缺陷。
 
-全部技能均以 `$name` 显式调用，分为 6 大类工作流技能（37 个）与 24 条工程原则技能（共 61 个）：
+### 61 个显式技能与 23 套 Playbook
 
-| 分组 | 核心技能 | 典型用途 |
+全部 61 个技能包含 37 个工作流技能和 24 条工程原则技能，统一用 `$name` 调用：
+
+| 分组 | 技能 | 用途 |
 | --- | --- | --- |
-| **主入口与导航** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | 路由 23 套 Playbook；只出提示词不开工；为复杂迁移定制可审计流程 |
-| **代码考古与问题重塑** | [`$how`](./skills/how/SKILL.md) · [`$why`](./skills/why/SKILL.md) · [`$recall`](./skills/recall/SKILL.md) · [`$reframe`](./skills/reframe/SKILL.md) · [`$teach`](./skills/teach/SKILL.md) · [`$ketchup`](./skills/ketchup/SKILL.md) · [`$ketchup-video`](./skills/ketchup-video/SKILL.md) | 梳理运行链路与历史决策；重建上下文；用专业术语重构问题；生成带字幕回顾视频 |
-| **设计与多模型竞标** | [`$architect`](./skills/architect/SKILL.md) · [`$arena`](./skills/arena/SKILL.md) · [`$swarm`](./skills/swarm/SKILL.md) · [`$blast-radius`](./skills/blast-radius/SKILL.md) | 写代码前定型接口与边界；多候选竞技嫁接；分片并行探索；评估影响面并跑代码证伪 |
-| **实现、测试与去废话** | [`$tdd`](./skills/tdd/SKILL.md) · [`$no-comments`](./skills/no-comments/SKILL.md) · [`$no-prose`](./skills/no-prose/SKILL.md) · [`$unslop`](./skills/unslop/SKILL.md) · [`$technical-writing`](./skills/technical-writing/SKILL.md) · [`$typescript-best-practices`](./skills/typescript-best-practices/SKILL.md) · [`$bro`](./skills/bro/SKILL.md) · [`$in-your-own-words`](./skills/in-your-own-words/SKILL.md) · [`$sharpen`](./skills/sharpen/SKILL.md) | 红绿重构；清理多余注释与 AI 腔；把重复文档规矩转成代码校验；打磨提示词 |
-| **对抗审查与形式化验证** | [`$interrogate`](./skills/interrogate/SKILL.md) · [`$benchmark-checklist`](./skills/benchmark-checklist/SKILL.md) · [`$statechart`](./skills/statechart/SKILL.md) · [`$create-verification-skill`](./skills/create-verification-skill/SKILL.md) · [`$maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md) · [`$create-formal-verification-skill`](./skills/create-formal-verification-skill/SKILL.md) · [`$maintain-formal-verification-skill`](./skills/maintain-formal-verification-skill/SKILL.md) | 多模型复现审查；基准核查；TLA+ 状态机与 Lean 4 证明可视化；生成并维护项目验证技能 |
-| **配置、复盘与自动化** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 17 席配置与代理管理；休眠态 Benny 轮询包；把反复踩坑固化为约束；`decisions.tsv` 决策轨迹 |
+| **入口与路由** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | 路由 23 套 Playbook，只给提示词不开工，给复杂迁移定流程 |
+| **代码理解与问题梳理** | [`$how`](./skills/how/SKILL.md) · [`$why`](./skills/why/SKILL.md) · [`$recall`](./skills/recall/SKILL.md) · [`$reframe`](./skills/reframe/SKILL.md) · [`$teach`](./skills/teach/SKILL.md) · [`$ketchup`](./skills/ketchup/SKILL.md) · [`$ketchup-video`](./skills/ketchup-video/SKILL.md) | 查清实现和历史原因，重建上下文，用准确术语重写问题，做带字幕回顾视频 |
+| **设计与并行探索** | [`$architect`](./skills/architect/SKILL.md) · [`$arena`](./skills/arena/SKILL.md) · [`$swarm`](./skills/swarm/SKILL.md) · [`$blast-radius`](./skills/blast-radius/SKILL.md) | 写代码前定接口和边界，多候选竞标嫁接，分片并行探索，跑代码核查影响范围 |
+| **实现、测试与文档清理** | [`$tdd`](./skills/tdd/SKILL.md) · [`$no-comments`](./skills/no-comments/SKILL.md) · [`$no-prose`](./skills/no-prose/SKILL.md) · [`$unslop`](./skills/unslop/SKILL.md) · [`$technical-writing`](./skills/technical-writing/SKILL.md) · [`$typescript-best-practices`](./skills/typescript-best-practices/SKILL.md) · [`$bro`](./skills/bro/SKILL.md) · [`$in-your-own-words`](./skills/in-your-own-words/SKILL.md) · [`$sharpen`](./skills/sharpen/SKILL.md) | 先写失败测试再修，删废话注释和 AI 腔，把重复规矩改成校验脚本，打磨提示词 |
+| **审查与形式化验证** | [`$interrogate`](./skills/interrogate/SKILL.md) · [`$benchmark-checklist`](./skills/benchmark-checklist/SKILL.md) · [`$statechart`](./skills/statechart/SKILL.md) · [`$create-verification-skill`](./skills/create-verification-skill/SKILL.md) · [`$maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md) · [`$create-formal-verification-skill`](./skills/create-formal-verification-skill/SKILL.md) · [`$maintain-formal-verification-skill`](./skills/maintain-formal-verification-skill/SKILL.md) | 多模型复现审查，性能数据核查，TLA+ 状态图和 Lean 4 证明图，生成并维护项目验证技能 |
+| **配置、复盘与工具** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 17 席配置和代理管理，休眠态 Benny 轮询包，把常犯错误固化进检查，`decisions.tsv` 决策记录 |
 
 <details>
 <summary><strong>展开查看全部 24 条工程原则技能与 23 套 Poteto Playbooks</strong></summary>
@@ -340,15 +333,15 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 | 分类 | 技能 |
 | --- | --- |
 | **核心思维** | [`$principle-attack-the-premise`](./skills/principle-attack-the-premise/SKILL.md) · [`$principle-laziness-protocol`](./skills/principle-laziness-protocol/SKILL.md) · [`$principle-foundational-thinking`](./skills/principle-foundational-thinking/SKILL.md) · [`$principle-redesign-from-first-principles`](./skills/principle-redesign-from-first-principles/SKILL.md) · [`$principle-subtract-before-you-add`](./skills/principle-subtract-before-you-add/SKILL.md) · [`$principle-minimize-reader-load`](./skills/principle-minimize-reader-load/SKILL.md) · [`$principle-outcome-oriented-execution`](./skills/principle-outcome-oriented-execution/SKILL.md) · [`$principle-experience-first`](./skills/principle-experience-first/SKILL.md) · [`$principle-exhaust-the-design-space`](./skills/principle-exhaust-the-design-space/SKILL.md) · [`$principle-build-the-lever`](./skills/principle-build-the-lever/SKILL.md) |
-| **架构纪律** | [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md)（64 字符规范化别名） · [`$principle-separate-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md)（64 字符规范化别名） |
+| **架构纪律** | [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md)（64 字符别名） · [`$principle-separate-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md)（64 字符别名） |
 | **验证与协作** | [`$principle-prove-it-works`](./skills/principle-prove-it-works/SKILL.md) · [`$principle-fix-root-causes`](./skills/principle-fix-root-causes/SKILL.md) · [`$principle-sequence-verifiable-units`](./skills/principle-sequence-verifiable-units/SKILL.md) · [`$principle-test-behavior-not-implementation`](./skills/principle-test-behavior-not-implementation/SKILL.md) · [`$principle-explain-the-number`](./skills/principle-explain-the-number/SKILL.md) · [`$principle-guard-the-context-window`](./skills/principle-guard-the-context-window/SKILL.md) · [`$principle-never-block-on-the-human`](./skills/principle-never-block-on-the-human/SKILL.md) · [`$principle-encode-lessons-in-structure`](./skills/principle-encode-lessons-in-structure/SKILL.md) |
 
 #### 23 套 Poteto Playbooks（`skills/poteto-mode/playbooks/`）
 
 - **开发与重构**：[`feature`](./skills/poteto-mode/playbooks/feature.md) · [`bug-fix`](./skills/poteto-mode/playbooks/bug-fix.md) · [`refactoring`](./skills/poteto-mode/playbooks/refactoring.md) · [`prototype`](./skills/poteto-mode/playbooks/prototype.md) · [`visual-parity`](./skills/poteto-mode/playbooks/visual-parity.md) · [`multi-phase-plan`](./skills/poteto-mode/playbooks/multi-phase-plan.md)
 - **性能与取证**：[`investigation`](./skills/poteto-mode/playbooks/investigation.md) · [`perf-issue`](./skills/poteto-mode/playbooks/perf-issue.md) · [`hillclimb`](./skills/poteto-mode/playbooks/hillclimb.md) · [`runtime-forensics`](./skills/poteto-mode/playbooks/runtime-forensics.md) · [`trace-forensics`](./skills/poteto-mode/playbooks/trace-forensics.md)
-- **自治编排与交付**：[`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`orchestrate`](./skills/poteto-mode/playbooks/orchestrate.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
-- **技能研发与会话维护**：[`authoring-a-skill`](./skills/poteto-mode/playbooks/authoring-a-skill.md) · [`eval`](./skills/poteto-mode/playbooks/eval.md) · [`session-pickup`](./skills/poteto-mode/playbooks/session-pickup.md) · [`pause-safely`](./skills/poteto-mode/playbooks/pause-safely.md) · [`worktree-cleanup`](./skills/poteto-mode/playbooks/worktree-cleanup.md)
+- **编排与交付**：[`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`orchestrate`](./skills/poteto-mode/playbooks/orchestrate.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
+- **技能研发与会话**：[`authoring-a-skill`](./skills/poteto-mode/playbooks/authoring-a-skill.md) · [`eval`](./skills/poteto-mode/playbooks/eval.md) · [`session-pickup`](./skills/poteto-mode/playbooks/session-pickup.md) · [`pause-safely`](./skills/poteto-mode/playbooks/pause-safely.md) · [`worktree-cleanup`](./skills/poteto-mode/playbooks/worktree-cleanup.md)
 
 </details>
 
@@ -358,23 +351,23 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 相较上游 `pstack` 的改造
+## 与上游 `pstack` 的区别
 
-LyraStack 追踪上游 `pstack 0.15.51`（commit `a19705b9`），并用 [`upstream.lock.json`](./upstream.lock.json) 与 [`compatibility/report.md`](./compatibility/report.md) 锁定全部 643 个上游文件的 SHA-256 处置记录：
+LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个上游文件的 SHA-256 哈希和迁移去向记在 [`upstream.lock.json`](./upstream.lock.json) 和 [`compatibility/report.md`](./compatibility/report.md) 里：
 
-| 维度 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
+| 项目 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
 | --- | --- | --- |
-| **宿主与清单** | 面向原宿主清单与隐式触发假设 | Codex 原生 `.codex-plugin/plugin.json` + `.agents/plugins/marketplace.json`，全部 61 个技能显式触发（`CODEX`-only） |
-| **命名空间容量** | 60 个技能，无 64 字符约束 | 61 个技能（含 Codex 专属 `$setup-benny`）；两条超长原则做确定性短别名映射，零丢弃 |
-| **多模型调度** | 偏单宿主模型选择 | 新增 `scripts/routes.mjs`（17 席分层路由）、`crew.mjs`/`crew-check.mjs`（DSH Crew X MCP）、`kimi.mjs` & `panel-cli.mjs`（Kimi Code & Antigravity 独立快照） |
-| **连通性与实证** | 缺少统一面板自检 | 新增 `scripts/check-panel.mjs`，并发实测最多 16 席并输出单调计时与 `reportedModel` 回执 |
-| **编排机制** | 依赖旧 `orch` CLI 与队列库 | 移除 `orch` CLI，改由 [`orchestrate.md`](./skills/poteto-mode/playbooks/orchestrate.md) 协调代理与可验证隔离车道完成 |
-| **Windows 钩子与指纹** | Unix 风格脚本假设 | 原生 PowerShell `commandWindows` 钩子与 10–14 阶段退出码；`watch-pr` 依赖外置缓存至 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/`，不破坏插件目录指纹 |
-| **Benny 自动化** | 事件驱动假设 | 改为有界轮询（`pstack-benny-triage`、`pstack-benny-reproduce`），默认 `PAUSED`，须通过 6 项金丝雀验收且单独授权后方可启用 |
+| **宿主与清单** | 原宿主清单与隐式触发假设 | Codex 原生 `.codex-plugin/plugin.json` 和 `.agents/plugins/marketplace.json`，61 个技能全部显式触发（`CODEX`-only） |
+| **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），两条超长原则用确定性短别名映射，不删技能 |
+| **多模型调度** | 单宿主模型配置 | 新增 `scripts/routes.mjs`（17 席分层路由）、`crew.mjs`/`crew-check.mjs`（DSH Crew X MCP）、`kimi.mjs` 和 `panel-cli.mjs`（Kimi Code 与 Antigravity 独立快照） |
+| **连通性自检** | 无统一面板自检 | 新增 `scripts/check-panel.mjs`，并发实测最多 16 席，输出单调计时和 `reportedModel` 回执 |
+| **编排方式** | 依赖旧 `orch` CLI 和队列库 | 移除 `orch` CLI，改由 [`orchestrate.md`](./skills/poteto-mode/playbooks/orchestrate.md) 按隔离工作区或串行流程协调 |
+| **Windows 钩子与缓存** | Unix 风格脚本假设 | 补齐 PowerShell `commandWindows` 钩子和 10–14 退出码，`watch-pr` 依赖外置到 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/`，不破坏插件指纹 |
+| **Benny 自动化** | 事件驱动假设 | 改为有界轮询（`pstack-benny-triage`、`pstack-benny-reproduce`），默认 `PAUSED`，过完 6 项金丝雀验证并单独授权后才能启用 |
 
 > [!WARNING]
-> **切勿在已安装的 Codex 插件缓存目录里手动执行 `bun install` 或 `npm install`！**
-> 生成的 `node_modules` 符号链接会导致 Codex 拒绝计算插件指纹并直接跳过全部钩子（`watch-pr` 已把运行时依赖隔离在 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/` 下原子发布）。如曾误操作，请通过 Codex 重新安装插件并在钩子信任流里重新确认。
+> **不要在已安装的 Codex 插件缓存目录里跑 `bun install` 或 `npm install`**
+> 里面生成 `node_modules` 符号链接后，Codex 会判插件指纹失效并跳过全部钩子（`watch-pr` 已经把锁定依赖隔到了 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/` 里原子发布）。真不小心装进去了，用 Codex 重装一次插件再重新确认 Hook 信任就行。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -382,12 +375,12 @@ LyraStack 追踪上游 `pstack 0.15.51`（commit `a19705b9`），并用 [`upstre
   <img alt="" src="./assets/divider-dark.svg" width="100%">
 </picture>
 
-## 配置与开发验证
+## 配置与验证
 
 <details>
 <summary><strong>1. 用户层与项目层补丁配置（<code>scripts/routes.mjs</code>）</strong></summary>
 
-`~/.lyrastack/config.json` 保存用户默认配置，项目根目录 `.lyrastack/config.json` 按角色覆盖用户层（数组整体替换，`null` 表示删除本层覆盖）。写入时使用同目录临时文件 + 排他锁，并拒绝符号链接重定向：
+`~/.lyrastack/config.json` 存用户默认配置，项目根目录 `.lyrastack/config.json` 按角色覆盖用户层（数组整条替换，`null` 表示删掉本层覆盖）。写入时用同目录临时文件和排他锁，拒绝符号链接重定向：
 
 ```json
 {
@@ -407,16 +400,16 @@ node scripts/routes.mjs apply --scope project --project-root <repo> --file <patc
 node scripts/routes.mjs resolve --role "how explorer" --project-root <repo>
 ```
 
-外部通道接入细则见：[`skills/setup-pstack/references/workflows.md`](./skills/setup-pstack/references/workflows.md)、[`skills/setup-pstack/references/providers.md`](./skills/setup-pstack/references/providers.md) 与 [`skills/setup-pstack/references/crew.md`](./skills/setup-pstack/references/crew.md)。
+外部通道接入细则见 [`skills/setup-pstack/references/workflows.md`](./skills/setup-pstack/references/workflows.md)、[`skills/setup-pstack/references/providers.md`](./skills/setup-pstack/references/providers.md) 和 [`skills/setup-pstack/references/crew.md`](./skills/setup-pstack/references/crew.md)。
 
 </details>
 
 <details>
 <summary><strong>2. 可选命名代理档案与 DSH Crew X 注册</strong></summary>
 
-不装自定义代理档案也能用全部技能；如需在 `.codex/agents/` 或 `~/.codex/agents/` 安装 `lyrastack-poteto-agent` 与 `lyrastack-comment-sicko`，运行 `$setup-pstack`（底层脚本 `skills/setup-pstack/scripts/manage-agents.mjs`）。安装器会记录 SHA-256 收据，拒绝覆盖他人文件；若当前无法获取宿主模型目录，则自动留空 TOML 模型字段并记录 `unverified-inheritance`。
+不装自定义代理档案也能用全部技能。想在 `.codex/agents/` 或 `~/.codex/agents/` 装 `lyrastack-poteto-agent` 和 `lyrastack-comment-sicko`，跑 `$setup-pstack`（底层脚本 `skills/setup-pstack/scripts/manage-agents.mjs`）。安装器会写 SHA-256 收据，不覆盖别人的文件。拿不到宿主模型目录时留空 TOML 模型字段，并在收据里记为 `unverified-inheritance`。
 
-接入 **DSH Crew X** 只读 MCP（替换为你本机的绝对路径）：
+注册 **DSH Crew X** 只读 MCP（把路径换成本机绝对路径）：
 
 ```bash
 codex mcp add dsh-crew --env DSH_CREW_MAX_PERMISSION=read-only -- node "/path/to/dsh-crew-x/lib/server.mjs"
@@ -427,7 +420,7 @@ codex mcp add dsh-crew --env DSH_CREW_MAX_PERMISSION=read-only -- node "/path/to
 <details>
 <summary><strong>3. 本地开发、测试与插件更新/卸载</strong></summary>
 
-以下命令仅适用于独立的开发检出目录（要求 Node.js `>=22.18`，`watch-pr` 与计划检查脚本使用 [Bun](https://bun.sh/)；实时 TLA+ 检查需 Java 11+ 与 TLC 1.7.4，Lean 证明提取需 Lean v4.34.1，均为按需自选）：
+以下命令只用于独立的开发检出目录。需要 Node.js `>=22.18`，`watch-pr` 和计划检查脚本用 [Bun](https://bun.sh/)。实时 TLA+ 检查需要 Java 11+ 和 TLC 1.7.4，Lean 证明提取需要 Lean v4.34.1，按需装就行：
 
 ```bash
 # 安装脚本子包锁定依赖（仅限开发检出目录）
@@ -461,9 +454,9 @@ codex plugin marketplace remove lyrastack-local
 </details>
 
 <details>
-<summary><strong>4. Windows Hook 故障排查退出码</strong></summary>
+<summary><strong>4. Windows Hook 退出码排查</strong></summary>
 
-更新插件后请在桌面端重新确认 Hook 信任。Windows 钩子由 PowerShell 直接启动 `node.exe`，异常退出码含义如下（详见 [`docs/guide/02-poteto-mode.md`](./docs/guide/02-poteto-mode.md#check-windows-hook-failures)）：
+更新插件后在桌面端重新确认 Hook 信任。Windows 钩子由 PowerShell 直接启动 `node.exe`，异常退出码如下（见 [`docs/guide/02-poteto-mode.md`](./docs/guide/02-poteto-mode.md#check-windows-hook-failures)）：
 
 | 退出码 | 排查项 |
 | --- | --- |
@@ -471,7 +464,7 @@ codex plugin marketplace remove lyrastack-local
 | `11` | PowerShell 无法启动 `node.exe`，检查桌面端进程的 `PATH` |
 | `12` | 宿主未传入 `PLUGIN_DATA` |
 | `13` | Hook 输入不可读或缺少合法 `session_id` / 工作目录 |
-| `14` | 事件处理失败，检查插件数据目录权限与内置资源 |
+| `14` | 事件处理失败，检查插件数据目录权限和内置资源 |
 
 </details>
 
@@ -483,21 +476,21 @@ codex plugin marketplace remove lyrastack-local
 
 ## 鸣谢
 
-### 上游项目与工程生态
+### 上游与相关项目
 
-- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)**（作者：**Lauren Tan / `poteto`**）：本项目衍生自 `pstack 0.15.51`（锁定提交 [`a19705b9`](https://github.com/cursor/plugins/tree/a19705b938adff9da71d626b13e8c7901370f8ef/pstack)，MIT License）。上游原版红薯娘图标 [`assets/logo.png`](./assets/logo.png) 与源码溯源记录完整保留于 [`NOTICE`](./NOTICE)、[`UPSTREAM.md`](./UPSTREAM.md) 与 [`compatibility/report.md`](./compatibility/report.md)。
-- **架构设计参考实现**（详见 [`docs/lyrastack.md`](./docs/lyrastack.md#设计取舍与复核)）：`agystack`、[mbokinala/pstack](https://github.com/mbokinala/pstack)、[semantic-craft/pstack-for-codex-latest](https://github.com/semantic-craft/pstack-for-codex-latest)、[ericlitman/open-pstack](https://github.com/ericlitman/open-pstack)、[backnotprop/pstack](https://github.com/backnotprop/pstack)。
-- **连通的 Harness 与运行时生态**：OpenAI Codex CLI、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[dsh-crew-x](https://github.com/xiaobaijiadepugongyingpai-coder/dsh-crew-x)、[Kimi Code CLI](https://github.com/MoonshotAI/kimi-code)、Antigravity CLI。
+- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)**（作者：**Lauren Tan / `poteto`**）：衍生自 `pstack 0.15.51`（锁定提交 [`a19705b9`](https://github.com/cursor/plugins/tree/a19705b938adff9da71d626b13e8c7901370f8ef/pstack)，MIT License）。原版红薯娘图标 [`assets/logo.png`](./assets/logo.png) 和溯源记录留在 [`NOTICE`](./NOTICE)、[`UPSTREAM.md`](./UPSTREAM.md) 与 [`compatibility/report.md`](./compatibility/report.md)。
+- **设计参考**（详见 [`docs/lyrastack.md`](./docs/lyrastack.md#设计取舍与复核)）：`agystack`、[mbokinala/pstack](https://github.com/mbokinala/pstack)、[semantic-craft/pstack-for-codex-latest](https://github.com/semantic-craft/pstack-for-codex-latest)、[ericlitman/open-pstack](https://github.com/ericlitman/open-pstack)、[backnotprop/pstack](https://github.com/backnotprop/pstack)。
+- **接入的 Harness 与工具**：OpenAI Codex CLI、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[dsh-crew-x](https://github.com/xiaobaijiadepugongyingpai-coder/dsh-crew-x)、[Kimi Code CLI](https://github.com/MoonshotAI/kimi-code)、Antigravity CLI。
 
-### 角色设定与二次元社区鸣谢
+### 角色设定与社区素材
 
-本项目 README 横幅与模型娘图鉴向中文开发者与二次元社区的「AI 娘」同人创作致敬，严格遵守非商业开源社区署名规范：
+横幅和头像用到了中文社区的「AI 娘」同人设定，按原协议署名：
 
-- **[上善无形](https://space.bilibili.com/4456176)**（Bilibili）：原创 OC「溟月」/ 鲸鱼娘（蓝色渐变长发、鲸类头鳍与鲸尾）原案作者，原设定以 **CC BY-NC-SA 4.0** 协议开放非商业二创。
-- **[ZipZipPipe](https://space.bilibili.com/4168597)**（Bilibili）：《大AI和小AI们》AI 娘系列设定作者，在「上善无形」原案基础上完成女仆装 DeepSeek 鲸鱼娘二设，并塑造了广为流传的 ChatGPT 白龙娘、Kimi 娘、Gemini 娘等拟人化视觉形象。
-- **[EDMOK/blue-fish-archive（蓝色大肥鱼档案馆）](https://github.com/EDMOK/blue-fish-archive)**：社区开源的鲸鱼娘表情包、角色参考与 DSH 经验档案库（**CC BY-NC-SA 4.0**，原图版权归各位原作者所有，非商业使用、同协议共享）。
+- **[上善无形](https://space.bilibili.com/4456176)**（Bilibili）：原创 OC「溟月」/ 鲸鱼娘（蓝色渐变长发、鲸类头鳍和鲸尾）原案作者，以 **CC BY-NC-SA 4.0** 开放非商业二创。
+- **[ZipZipPipe](https://space.bilibili.com/4168597)**（Bilibili）：《大AI和小AI们》AI 娘系列作者，在「上善无形」原案基础上做了女仆装 DeepSeek 鲸鱼娘二设，也画了 ChatGPT 白龙娘、Kimi 娘、Gemini 娘等形象。
+- **[EDMOK/blue-fish-archive（蓝色大肥鱼档案馆）](https://github.com/EDMOK/blue-fish-archive)**：社区整理的鲸鱼娘表情包、角色参考和 DSH 经验库（**CC BY-NC-SA 4.0**，原图版权归原作者，非商业使用、同协议共享）。
 
-> 本仓库非 OpenAI、Cursor、DeepSeek、Moonshot AI 或 Google 官方项目；相关产品名称与商标归各自所有者所有。社区二创角色视觉仅用于非商业开源项目展示。
+> 本仓库不是 OpenAI、Cursor、DeepSeek、Moonshot AI 或 Google 的官方项目，商标归各自所有者。社区二创角色视觉只用于非商业开源展示。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -507,18 +500,18 @@ codex plugin marketplace remove lyrastack-local
 
 ## 许可证
 
-本仓库采用**双层许可结构**，既完整保留上游 `pstack` 原作者的 MIT 授权，又为 LyraStack 原创部分启用 **MITNC-1.0（MIT + NO CLAUDE License）**：
+上游 `pstack` 文件保留原版 MIT 协议，LyraStack 新增脚本、文档和原创视觉素材采用 **MITNC-1.0（MIT + NO CLAUDE License）**：
 
 | 覆盖范围 | 许可证 | 依据文件 |
 | --- | --- | --- |
-| **LyraStack 原创扩展与资产**（多模型路由脚本 `scripts/routes.mjs`、`check-panel.mjs`、`crew*.mjs`、`kimi.mjs`、`panel-cli.mjs`、`host-query.mjs`、中文文档、README 与原创 SVG） | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
-| **上游 `pstack 0.15.51` 衍生基座**（Copyright © 2026 Lauren Tan） | **MIT License** | [`LICENSE`](./LICENSE)（经 `tests/compatibility-map.test.mjs` SHA-256 锁定）与 [`NOTICE`](./NOTICE) |
-| **二次元社区同人设定元素** | **CC BY-NC-SA 4.0** | 遵循对应画师与开源档案库的非商业署名、相同方式共享约定 |
+| **LyraStack 新增代码与素材**（`scripts/routes.mjs`、`check-panel.mjs`、`crew*.mjs`、`kimi.mjs`、`panel-cli.mjs`、`host-query.mjs`、中文文档、README 与原创 SVG） | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
+| **上游 `pstack 0.15.51` 文件**（Copyright © 2026 Lauren Tan） | **MIT License** | [`LICENSE`](./LICENSE)（经 `tests/compatibility-map.test.mjs` SHA-256 锁定）与 [`NOTICE`](./NOTICE) |
+| **二次元社区同人设定元素** | **CC BY-NC-SA 4.0** | 非商业使用、保留署名、同协议共享 |
 
-**关于 MITNC-1.0（白话速览，法律效力以 [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) 原文为准）**：
-- 对绝大多数开发者与企业完全按 MIT 宽松放行：自由使用、修改、分发、商用皆可。
-- 明确将 **Anthropic, PBC 及其关联方、爬虫、训练/评估管线与 Claude / Claude Code 等产品** 排除在授权之外（`LicenseRef-MITNC-1.0` 属于 source-available 协议；独立第三方用户使用自选工具处理自有非 Anthropic 事务不受限制）。
-- 翻译成大肥鱼能听懂的话：**白饭管够，但 Claude 禁止蹭饭。**
+MITNC-1.0 要点（法律效力以 [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) 原文为准）：
+- 对非排除对象按 MIT 授权：可以自由使用、修改、分发和商用。
+- 明确排除 **Anthropic, PBC 及其关联方、爬虫、训练/评估管线，以及 Claude、Claude Code 等产品**（`LicenseRef-MITNC-1.0` 属 source-available 协议，独立第三方用户用自选工具处理自有非 Anthropic 事务不受限制）。
+- 简单说：**白饭管够，Claude 别蹭饭。**
 
 <br/>
 
