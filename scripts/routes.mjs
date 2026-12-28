@@ -31,10 +31,11 @@ const singles = {
 const judge = "arena cross-judge pool";
 const crew = "dsh-crew-x";
 const kimi = ["kimi-code", "kimi-code-k3.2-flash-max"];
-const external = [crew, ...kimi];
+const agy = ["agy-neon", "agy-helium"];
+const external = [crew, ...kimi, ...agy];
 const panels = {
   "architect runners": ["deep", "strong", "quick", "fast"],
-  "arena runners": ["deep", "strong", "quick", ...kimi],
+  "arena runners": ["deep", "strong", "quick", ...kimi, ...agy],
   [judge]: [...external, "deep", "quick"],
   "interrogate reviewers": ["deep", "quick", ...external],
 };

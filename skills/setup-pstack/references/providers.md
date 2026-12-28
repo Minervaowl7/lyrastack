@@ -7,6 +7,19 @@ Use this contract for a configured candidate, reviewer or eligible judge. The pa
 | dsh-crew-x | [Crew X MCP](crew.md) with the live allowed binding and a read-only worker |
 | kimi-code | Kimi Code CLI pinned to `kimi-code/k3.1-pro` |
 | kimi-code-k3.2-flash-max | Kimi Code CLI pinned to `kimi-code/k3.2-flash` and max effort |
+| agy-neon | Antigravity CLI pinned to `gemini-4-neon-high` |
+| agy-helium | Antigravity CLI pinned to `gemini-helium-medium` |
+
+## Antigravity
+
+Check the trusted local `agy models` catalog for the exact slug before dispatch. Do not infer model availability from a display name. On an absent slug or an unavailable CLI report the dropout. Do not substitute a related model. Send UTF-8 input and request a text proposal only.
+
+```text
+node "<plugin>/scripts/panel-cli.mjs" agy-neon --execute --repo "<approved repository>"
+node "<plugin>/scripts/panel-cli.mjs" agy-helium --execute --repo "<approved repository>"
+```
+
+Both CLI drivers use the same disposable snapshot and require the same isolation and authorization below. Antigravity uses plan mode with slash commands disabled.
 
 ## Kimi
 

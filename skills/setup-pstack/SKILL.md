@@ -1,6 +1,6 @@
 ---
 name: setup-pstack
-description: "Configure LyraStack workflow roles, budgets, panels, DSH Crew X, Kimi Code and optional native agent profiles. Use for setup-pstack or requests to configure pstack agents and models."
+description: "Configure LyraStack workflow roles, budgets, panels, DSH Crew X, Kimi Code, Antigravity and optional native agent profiles. Use for setup-pstack or requests to configure pstack agents and models."
 ---
 
 # Setup LyraStack

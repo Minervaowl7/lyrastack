@@ -10,7 +10,7 @@ Use `$poteto-mode` for a substantial engineering task. It selects a playbook, re
 
 - [中文使用指南](docs/lyrastack.md)
 - [工作流设置](skills/setup-pstack/references/workflows.md)
-- [DSH Crew X 和 Kimi Code](skills/setup-pstack/references/providers.md)
+- [DSH Crew X、Kimi Code 和 Antigravity](skills/setup-pstack/references/providers.md)
 
 ## Install
 

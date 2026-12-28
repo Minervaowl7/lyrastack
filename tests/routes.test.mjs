@@ -56,9 +56,14 @@ test("preview, save and override one of seventeen roles without replacing siblin
   run("apply", "--scope", "user", ...preset);
   assert.deepEqual(
     resolve("arena runners").seats.map((s) => s.provider),
-    ["codex", "codex", "codex", "kimi-code", "kimi-code-k3.2-flash-max"],
+    ["codex", "codex", "codex", "kimi-code", "kimi-code-k3.2-flash-max", "agy-neon", "agy-helium"],
   );
   assert.equal(resolve("interrogate reviewers").seats[2].provider, "dsh-crew-x");
+  assert.deepEqual(
+    resolve("interrogate reviewers").seats.slice(-2).map((seat) => seat.provider),
+    ["agy-neon", "agy-helium"],
+  );
+  assert.throws(() => apply("project", { "bug-fix": "agy-neon" }), /explicit model/);
   apply("project", { "bug-fix": "inherit-parent" });
   assert.equal(resolve("bug-fix").seats[0].provider, "inherit");
   assert.equal(resolve("how explorer").seats[0].model, "b");
@@ -71,6 +76,11 @@ test("judge is one verified outside-family seat in preference order", (t) => {
   run("apply", "--scope", "user", ...preset);
   const judge = (...args) => resolve("arena cross-judge pool", ...args).seats;
   assert.deepEqual(judge(), []);
+  assert.deepEqual(
+    judge("--family", "a", "--families", file("families", { "agy-neon": "a", "agy-helium": "b" }))
+      .map((s) => s.provider),
+    ["agy-helium"],
+  );
   assert.deepEqual(
     judge("--family", "a").map((s) => s.model),
     ["b"],

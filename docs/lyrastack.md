@@ -18,7 +18,7 @@ codex plugin list --json
 | --- | --- | --- |
 | portable | 全部继承，评委池无合格席位 | 无 |
 | native | 用户选择强、快两个模型 | 无 |
-| agystack | 沿用强、快分工 | 保留 Kimi 双席和 Crew X |
+| agystack | 沿用强、快分工 | 保留 Kimi 双席和 Crew X，加入 Neon 和 Helium |
 
 预算从小到大对应 medium、high、xhigh、max。下表按大预算展示。具体组合须经当前宿主目录验证。若模型不支持某档，用户可显式修改。缺少模型目录时可选择 portable。
 
@@ -38,9 +38,9 @@ codex plugin list --json
 | reflect judgment, divergent, synthesizer | 强 high |
 | swarm workers | 快 medium |
 | architect runners | 强 xhigh、强 high、快 high、快 medium |
-| arena runners | 强 xhigh、强 high、快 high、Kimi Pro、Kimi Flash Max |
-| arena cross-judge pool | Crew X、Kimi Pro、Kimi Flash Max、强 xhigh、快 high |
-| interrogate reviewers | 强 xhigh、快 high、Crew X、Kimi Pro、Kimi Flash Max |
+| arena runners | 强 xhigh、强 high、快 high、Kimi Pro、Kimi Flash Max、Neon、Helium |
+| arena cross-judge pool | Crew X、Kimi Pro、Kimi Flash Max、Neon、Helium、强 xhigh、快 high |
+| interrogate reviewers | 强 xhigh、快 high、Crew X、Kimi Pro、Kimi Flash Max、Neon、Helium |
 
 评委池按顺序只选一名可确认与父代理不同家族的评委。父代理家族不可见时跳过独立评审，交由父代理选择并披露缺口。执行者可以并行产生多份候选。配置只表达请求，实际派发由技能和宿主完成。
 
@@ -67,6 +67,7 @@ node scripts/routes.mjs resolve --role "how explorer" --project-root <repo>
 
 - [DSH Crew X](../skills/setup-pstack/references/crew.md) 使用 MCP，要求 Hub 可达、已配置的档位及允许的绑定。只读并发，异步收集。普通 DSH CLI 不充当替代通道。
 - [Kimi Code](../skills/setup-pstack/references/providers.md) 使用固定的 K3.1 Pro 与 K3.2 Flash Max。只克隆提交的 HEAD，未提交内容需要额外授权后随提示提供。独立副本不能限制系统访问。只在受信任且获准共享的环境中运行。
+- Antigravity 通过 `agy models` 核对 Neon High 和 Helium Medium。使用独立副本和计划模式，只收集文本建议。模型选择在设置时固定，下次运行设置时可重新核对最新版本。
 - 预设和项目配置都不能授权外发。未经授权、能力缺失或模型不可用时，报告未完成席位。安装、预览与校验不会自动调用外部模型。
 
 ## 设计取舍与复核

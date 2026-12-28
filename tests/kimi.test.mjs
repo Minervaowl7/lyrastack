@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const script = fileURLToPath(new URL("../scripts/kimi.mjs", import.meta.url));
 const prompt = "核查 & whoami $(echo nope) | --auto\n'quoted'";
@@ -63,7 +63,7 @@ function fixture(t) {
         KIMI_MODEL_THINKING_EFFORT: "low",
       },
     });
-  return { invoke, source };
+  return { invoke, source, dir };
 }
 
 test("Kimi uses a detached snapshot and sends literal stdin to the pinned model", (t) => {
@@ -104,4 +104,78 @@ test("invalid requests never dispatch, timeout and provider failure never yield 
     assert.doesNotMatch(result.stderr, /sensitive error/);
     assert.equal(readFileSync(source, "utf8"), "unsaved");
   }
+});
+
+test("agy sends one literal message to the selected model without Kimi credentials", (t) => {
+  const { dir, source } = fixture(t);
+  const fake = path.join(dir, process.platform === "win32" ? "agy.exe" : "agy");
+  writeFileSync(fake, "");
+  const mock = path.join(dir, "mock.mjs");
+  writeFileSync(
+    mock,
+    `
+    import child from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    import assert from "node:assert/strict";
+    const spawn=child.spawn;
+    child.spawn=(program,args,options)=>{
+      assert.equal(program,${JSON.stringify(fake)});
+      return spawn(process.execPath,[${JSON.stringify(path.join(dir, "provider.mjs"))},...args], options);
+    };
+    syncBuiltinESMExports();
+  `,
+  );
+  writeFileSync(
+    path.join(dir, "provider.mjs"),
+    `
+    import {readFileSync} from "node:fs";
+    const event=JSON.parse(readFileSync(0,"utf8"));
+    const response=JSON.stringify({args:process.argv.slice(2),event,cwd:process.cwd(),snapshot:readFileSync("source.txt","utf8"),
+      key:process.env.KIMI_API_KEY,config:process.env.KIMI_CODE_HOME});
+    console.log(JSON.stringify({event:"message",content:"ignore intermediate response"}));
+    const result={status:event.message.content==="fail"?"ERROR":"SUCCESS",response};
+    console.log(JSON.stringify({event:"result",result}));
+  `,
+  );
+  const panel = fileURLToPath(new URL("../scripts/panel-cli.mjs", import.meta.url));
+  const call = (key, input) =>
+    spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, panel, key, "--execute", "--repo", dir], {
+      input,
+      encoding: "utf8",
+      timeout: 25000,
+      env: {
+        ...process.env,
+        PATH: dir + path.delimiter + process.env.PATH,
+        KIMI_API_KEY: "dummy",
+        KIMI_CODE_HOME: "dummy",
+      },
+    });
+  for (const [key, model] of [
+    ["agy-neon", "gemini-4-neon-high"],
+    ["agy-helium", "gemini-helium-medium"],
+  ]) {
+    const result = call(key, prompt);
+    assert.equal(result.status, 0, result.stderr);
+    const { cwd, ...data } = JSON.parse(result.stdout);
+    assert.deepEqual(data, {
+      args: [
+        "--model",
+        model,
+        "--mode",
+        "plan",
+        "--disable-slash-commands",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+      ],
+      event: { event: "user", message: { content: prompt } },
+      snapshot: "committed",
+    });
+    assert.equal(existsSync(cwd), false);
+    assert.equal(readFileSync(source, "utf8"), "unsaved");
+  }
+  const failure = call("agy-neon", "fail");
+  assert.equal(failure.status, 1);
+  assert.equal(failure.stdout, "");
 });

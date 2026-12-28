@@ -21,7 +21,7 @@ Build the temporary model list from the host's supported live catalog. Each reco
 Read the returned `role`, `seats` and `warnings`. Report warnings and dropouts. Use skill defaults only for `configured: false`. An empty configured panel or a resolution error is a coverage gap. Apply the declared fallback below without silently restoring seats.
 
 - For `inherit`, omit model and effort overrides. For `codex`, pass the validated `model` and `reasoning_effort` separately to the native subagent tool. Respect the host's override restrictions. When an exact pair conflicts with a named profile, use a generic agent with the owning portable prompt if permitted. Otherwise report the missing seat.
-- For `dsh-crew-x`, `kimi-code` and `kimi-code-k3.2-flash-max`, follow the [external provider instructions](../../setup-pstack/references/providers.md). Only panel roles accept external seats. Never pass those IDs to native subagent tools. A route grants no permission to send content outside the host. If authorization or isolation is missing, skip the seat and report it. External responses are proposals. Only the parent applies reviewed edits.
+- For `dsh-crew-x`, `kimi-code`, `kimi-code-k3.2-flash-max`, `agy-neon` and `agy-helium`, follow the [external provider instructions](../../setup-pstack/references/providers.md). Only panel roles accept external seats. Never pass those IDs to native subagent tools. A route grants no permission to send content outside the host. If authorization or isolation is missing, skip the seat and report it. External responses are proposals. Only the parent applies reviewed edits.
 
 ## Select a role and declare its fallback
 
