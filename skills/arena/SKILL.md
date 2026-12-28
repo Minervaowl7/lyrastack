@@ -26,12 +26,12 @@ The N candidates will receive the same prompt, so the prompt is the contract. Ge
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric. State what success looks like for *this* task, then turn it into 3-6 concrete gradeable criteria. Concrete: `Adds a --dry-run flag that skips writes`. Vague: `code is correct`. The rubric is the picker's tool in Phase D; candidates only see the task.
-3. Pick the runners. Use `arena runners` from the installed pstack model profiles when present. Otherwise default to one each on the configured judgment profile, the configured instruction-following profile, the configured fast profile, an entitled alternate-family judgment profile. Validate configured pairs against a supported live model list, keeping `model` and `reasoning_effort` separate. Never retry a rejected pair. Use a validated same-family substitute only when permitted by the profile, otherwise drop that seat and say so. If fewer than two seats remain, add seats on a remaining validated profile or inherit the parent pair; preserve one seat when the configured list explicitly has one entry. Report substitutions and reduced diversity. Spawn more when the arena covers multiple design directions. Same model N times when the work is generation-bound rather than judgment-sensitive.
+3. Resolve `arena runners` through the runtime contract unless the calling skill supplies its own runner role. Use one candidate per configured seat in order. With no configuration, try the judgment, instruction-following, fast and alternate-family judgment profiles where available. If fewer than two default seats are available, use independent inherited agents and disclose reduced diversity. Honor an explicit single seat. Never retry a rejected pair.
 4. Assign output paths. Each candidate writes to its own location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`). N candidates writing to the same path is shared mutable state and fails the **separate-before-serializing-shared-state** principle skill test.
 
 ## Phase B: Fan out
 
-Spawn all N subagents in one message with concurrent dispatch after isolation, each with the task, the path to the shared grounding, its own output path, and instructions to produce both the artifact and a short rationale.
+Dispatch isolated candidates concurrently within capacity. Give native agents the task, shared grounding, their output path and a request for the artifact and a short rationale. For authorized external seats, request the proposal and rationale as text. The parent saves each response to its own output path. Treat proposed code as untrusted until reviewed.
 
 The rationale is mandatory. Without it, the parent cannot tell whether a candidate's structure is principled or accidental, which makes Phase E grafting unreliable. Each rationale names the alternatives the candidate considered and what it rejected.
 
@@ -39,7 +39,7 @@ If a candidate fails to produce output, proceed with N-1 and note the dropout in
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, select one independent read-only judge from the validated `arena cross-judge pool`, in preference order. When the parent's served model family is observable, try only entries from another family. `auto` and `inherit-parent` never qualify as a cross-family judge. A requested profile is not evidence of the served family. Do not retry a rejected pair; try a supported same-model pair only within profile authority, then the next eligible profile. If no eligible judge runs, skip this lane, have the parent pick the base alone, and report the gap. If the parent's served model is unknown, try validated explicit entries in order and state that the family check could not run. Never claim proven diversity in that case.
+After Phase B, resolve `arena cross-judge pool` separately. Choose one independent read-only judge in preference order. Require evidence that its family differs from the observed parent family. A requested profile is not evidence of the served family. `auto` and `inherit-parent` never qualify. Skip unknown families. If the parent family is unknown, say the family check could not run. If no eligible judge runs, skip this lane, report the gap and have the parent pick alone.
 
 The judge sees the rubric and completed candidates by path label, scores each criterion, and recommends a base with rationale. It runs alongside the parent's reading, never while candidates are writing.
 

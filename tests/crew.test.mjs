@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const script = fileURLToPath(new URL("../scripts/crew.mjs", import.meta.url));
+const task = 'Review the diff. Report "unsafe" inputs and 证据.';
+const flash = { provider: "first", model: "small" };
+const pro = { provider: "second", model: "large" };
+const config = {
+  enabled: true,
+  hub_reachable: true,
+  default_tier: "flash",
+  tier_policy: "auto",
+  bindings: { flash, pro },
+  allowed_bindings: [flash, pro],
+};
+
+function build(overrides = {}, input = {}, extra = []) {
+  return spawnSync(process.execPath, [script, "--repo", process.cwd(), ...extra], {
+    input: JSON.stringify({ task, config: { ...config, ...overrides }, ...input }),
+    encoding: "utf8",
+  });
+}
+
+test("Crew emits a one-shot, asynchronous read-only MCP call for the effective tier", () => {
+  for (const [overrides, tier] of [
+    [{}, "flash"],
+    [{ default_tier: "pro" }, "pro"],
+    [{ tier_policy: "pro-only" }, "pro"],
+    [{ tier_policy: "flash-only", default_tier: "pro" }, "flash"],
+  ]) {
+    const result = build(overrides);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), {
+      name: "dsh_swarm_worker",
+      arguments: {
+        cwd: realpathSync(process.cwd()),
+        task,
+        tier,
+        permission: "read-only",
+        allow_concurrent_cwd: true,
+        wait: false,
+        on_approval: "abort",
+      },
+    });
+  }
+});
+
+test("Crew requires a live, enabled, explicitly allowed provider/model pair", () => {
+  for (const override of [
+    { enabled: false },
+    { hub_reachable: false },
+    { default_tier: "custom" },
+    { tier_policy: "unknown" },
+    { bindings: {} },
+    { bindings: { flash: { provider: flash.provider, model: pro.model } } },
+    { allowed_bindings: [], available_providers: [flash.provider] },
+    { allowed_bindings: [flash], tier_policy: "pro-only" },
+    { bindings: { flash: {} }, allowed_bindings: [{}] },
+  ]) {
+    const result = build(override);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.ok(!result.stderr.includes(task));
+  }
+});
+
+test("Crew refuses dispatch overrides and empty tasks", () => {
+  for (const result of [
+    build({}, { task: " " }),
+    build({}, { task: { worker: "agy" } }),
+    build({}, { tier: "pro" }),
+    build({}, { permission: "full-access" }),
+    build({}, {}, ["--model", "unknown"]),
+  ]) {
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+  }
+});

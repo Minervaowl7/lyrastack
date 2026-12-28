@@ -1,7 +1,7 @@
 interface:
-  display_name: "Setup Pstack for Codex"
-  short_description: "Install reversible Codex agent profiles and model policies"
-  default_prompt: "Use $setup-pstack to configure optional pstack Codex agents for this project."
+  display_name: "Set up LyraStack"
+  short_description: "Configure 17 workflow roles, panels and optional agents"
+  default_prompt: "Use $setup-pstack to configure LyraStack workflow roles and panel preferences."
 policy:
   products:
     - CODEX

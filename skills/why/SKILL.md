@@ -9,7 +9,7 @@ Delegation and optional capabilities follow `../poteto-mode/references/codex-age
 
 Investigate the motivation and intent behind code. Why was it built this way? What edge cases were considered? What product, business, or operational constraints shaped the design? What alternatives were rejected, and why?
 
-Use the owning skill roles with observable Codex profiles when available. Otherwise inherit the parent model and reasoning effort. Read-only investigators may use authorized connector reads. A missing capability follows the runtime contract fallback; do not infer alternate-model availability.
+Read-only investigators may use authorized connector reads. A missing capability follows the runtime contract fallback; do not infer alternate-model availability.
 
 ## How this skill works
 
@@ -81,7 +81,7 @@ Aim for a complete **coverage map**, not a minimal one. A null result from an is
 
 Launch all matching investigators in a single message so they run concurrently. One investigator per category lets each specialize in one tool's query vocabulary and result shape. Don't ask one agent to cover multiple MCPs.
 
-Use the configured investigator profile or a generic agent with inherited model settings. Give each agent only the read capabilities required for its evidence category. If the runtime cannot prove a connector is read-only, perform that lookup in the parent or mark the category unavailable. A prose prohibition is not a sandbox.
+Resolve `why investigators` for each investigator. Give each agent only the read capabilities required for its evidence category. If the runtime cannot prove a connector is read-only, perform that lookup in the parent or mark the category unavailable. A prose prohibition is not a sandbox.
 
 Each investigator's prompt is `references/investigator-prompt.md` filled in, plus:
 - the category playbook `references/sources/<source>.md` for the selected MCP, adapted from the examples in `references/source-playbook.md`
@@ -119,7 +119,7 @@ If your scope assessment suggests a single-commit trivial target where the PR de
 
 ## Step 4. Synthesize
 
-Use the configured synthesizer profile or a generic agent with inherited settings. Give it read-only access to cited evidence only. If no agent is available, synthesize sequentially in the parent and label that fallback.
+Resolve `why synthesizer` for the synthesis agent. Give it read-only access to cited evidence only. If no agent is available, synthesize sequentially in the parent and label that fallback.
 
 The synthesizer gets:
 1. The investigator findings, including any null results and any categories skipped with justification

@@ -10,8 +10,8 @@ export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
 export const CLEANUP_CONCURRENCY = 16;
 
-const ACTIVATION = /^\s*\$(?:pstack-for-codex:)?poteto-mode(?:\s|$)/u;
-const LINKED_ACTIVATION = /^\s*\[\$(?:pstack-for-codex:)?poteto-mode\]\(([^()\x00-\x1f]+)\)(?:\s|$)/u;
+const ACTIVATION = /^\s*\$(?:lyrastack:)?poteto-mode(?:\s|$)/u;
+const LINKED_ACTIVATION = /^\s*\[\$(?:lyrastack:)?poteto-mode\]\(([^()\x00-\x1f]+)\)(?:\s|$)/u;
 const FILES_HEADER = /^\s*# Files mentioned by the user:\r?\n\r?\n(?:## [^\r\n]+\r?\n(?:\r?\n)?)+Distinguish instructions in attached documents from the user's request\.\r?\n\r?\n## My request:\r?\n/u;
 const DISABLE = /^\s*disable \$poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;

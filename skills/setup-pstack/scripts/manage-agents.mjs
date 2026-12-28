@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const ROLE_SPECS = [
   {
-    name: "pstack-poteto-agent",
-    template: "templates/codex-agents/pstack-poteto-agent.toml",
+    name: "lyrastack-poteto-agent",
+    template: "templates/codex-agents/lyrastack-poteto-agent.toml",
     prompt: "skills/poteto-mode/references/poteto-agent-prompt.md",
     capability: {
       sandbox: "inherited-unverified-at-setup",
@@ -20,8 +20,8 @@ const ROLE_SPECS = [
     },
   },
   {
-    name: "pstack-comment-sicko",
-    template: "templates/codex-agents/pstack-comment-sicko.toml",
+    name: "lyrastack-comment-sicko",
+    template: "templates/codex-agents/lyrastack-comment-sicko.toml",
     prompt: "skills/no-comments/references/comment-sicko-prompt.md",
     capability: {
       sandbox: "requested-read-only-unverified-until-runtime",
@@ -42,7 +42,7 @@ function layer(scope, projectRoot, userHome) {
     return {
       root: projectRoot,
       agentsDir: path.join(projectRoot, ".codex/agents"),
-      receipt: path.join(projectRoot, ".codex/pstack-for-codex-agent-receipt.json"),
+      receipt: path.join(projectRoot, ".codex/lyrastack-agent-receipt.json"),
       relative: (file) => path.relative(projectRoot, file).split(path.sep).join("/"),
     };
   }
@@ -51,7 +51,7 @@ function layer(scope, projectRoot, userHome) {
     return {
       root: codexRoot,
       agentsDir: path.join(codexRoot, "agents"),
-      receipt: path.join(codexRoot, "pstack-for-codex-agent-receipt.json"),
+      receipt: path.join(codexRoot, "lyrastack-agent-receipt.json"),
       relative: (file) => path.relative(codexRoot, file).split(path.sep).join("/"),
     };
   }
@@ -134,7 +134,7 @@ function expectedRolePaths(target) {
 
 function validateReceipt(receipt, scope, target) {
   if (!receipt) return;
-  if (receipt.schema_version !== 1 || receipt.owner !== "pstack-for-codex/setup-pstack" || receipt.scope !== scope) {
+  if (receipt.schema_version !== 1 || receipt.owner !== "lyrastack/setup-pstack" || receipt.scope !== scope) {
     throw new Error("setup receipt has an unknown owner, schema, or scope; review it before continuing");
   }
   if (!Array.isArray(receipt.files)) throw new Error("setup receipt files must be an array");
@@ -233,7 +233,7 @@ export async function installAgents({
   for (const record of rendered) await fs.writeFile(record.file, record.content, { mode: 0o600 });
   const receipt = {
     schema_version: 1,
-    owner: "pstack-for-codex/setup-pstack",
+    owner: "lyrastack/setup-pstack",
     scope,
     created_at: new Date().toISOString(),
     files: rendered.map(({ role, modelPolicy, path: relativePath, sha256: hash }) => ({

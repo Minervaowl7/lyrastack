@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@pstack-for-codex/statechart",
+      "name": "@lyrastack/statechart",
       "devDependencies": {
         "@types/node": "24.10.0",
         "fast-check": "4.5.3",

@@ -27,7 +27,7 @@ Setup offers once each to create a project verification skill and a formal verif
 
 Read [Poteto mode](../poteto-mode/SKILL.md) and [guide page 2](../../docs/guide/02-poteto-mode.md). Start the prompt with `$poteto-mode`, a goal, and a falsifiable acceptance check. The playbook supplies the steps. A skipped step remains visible with its reason.
 
-The activation turn uses the full skill. Later turns stay active only when trusted hooks provide a matching sticky receipt. Without that receipt, report sticky behavior inactive and use the skill for the current turn. `disable $poteto-mode` removes only the current session's state. Optional delegates use `pstack-poteto-agent` or the portable persona under the runtime contract.
+The activation turn uses the full skill. Later turns stay active only when trusted hooks provide a matching sticky receipt. Without that receipt, report sticky behavior inactive and use the skill for the current turn. `disable $poteto-mode` removes only the current session's state. Optional delegates use `lyrastack-poteto-agent` or the portable persona under the runtime contract.
 
 ## Pick a skill
 

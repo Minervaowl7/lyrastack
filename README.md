@@ -1,19 +1,27 @@
-# pstack for Codex
+# LyraStack
 
-`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 59 explicit-only skills and 23 Poteto Mode playbooks.
+`lyrastack` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 61 explicit-only skills and 23 Poteto Mode playbooks.
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
+## 模型设置
+
+运行 `$lyrastack:setup-pstack`。先选工作流预设，再按需安装两个命名代理。支持 13 个单席角色、4 组有序列表、用户默认值和项目覆盖。项目设置不会授予外发权限。
+
+- [中文使用指南](docs/lyrastack.md)
+- [工作流设置](skills/setup-pstack/references/workflows.md)
+- [DSH Crew X 和 Kimi Code](skills/setup-pstack/references/providers.md)
+
 ## Install
 
-This public repository is a Codex marketplace. Install it directly from GitHub:
+This private repository is a Codex marketplace. Install it directly from GitHub:
 
 ```bash
-codex plugin marketplace add https://github.com/rogilvy/pstack-for-codex
-codex plugin add pstack-for-codex@pstack-for-codex-local
+codex plugin marketplace add https://github.com/Minervaowl7/lyrastack
+codex plugin add lyrastack@lyrastack-local
 ```
 
-For a local checkout, replace `https://github.com/rogilvy/pstack-for-codex` with its absolute path. Confirm the installed plugin:
+For a local checkout, replace `https://github.com/Minervaowl7/lyrastack` with its absolute path. Confirm the installed plugin:
 
 ```bash
 codex plugin list --json
@@ -21,7 +29,7 @@ codex plugin list --json
 
 The current validation environment uses Codex CLI `0.167.0-alpha.4`. An installation listing is not proof of prompt-time skill dispatch. The release suite checks the installed artifact; start a new task to exercise skill discovery. See the release report for checks actually completed.
 
-All 61 skills require explicit invocation. Codex stores their full identities under the `pstack-for-codex` namespace. In a prompt, invoke a skill with its registered `$name`:
+All 61 skills require explicit invocation. Codex stores their full identities under the `lyrastack` namespace. In a prompt, invoke a skill with its registered `$name`:
 
 ```text
 $poteto-mode add a --json flag to this command. Keep text output byte-identical. Verify both modes.
@@ -31,10 +39,10 @@ Start a new task after installation so Codex reloads the plugin catalog. See [Se
 
 ## Optional agent profiles
 
-The skills work without custom agent profiles. Use `$setup-pstack` only when you want to install the two optional profiles:
+The skills work without custom agent profiles. Use `$setup-pstack` to configure workflow roles independently of these two optional profiles:
 
-- `pstack-poteto-agent` for implementation and orchestration.
-- `pstack-comment-sicko` for read-only comment review.
+- `lyrastack-poteto-agent` for implementation and orchestration.
+- `lyrastack-comment-sicko` for read-only comment review.
 
 Setup writes either project profiles under `.codex/agents/` or user profiles under `~/.codex/agents/`. It records file hashes in a receipt and refuses to overwrite files owned by someone else. An explicit `model` and `reasoning_effort` pair is accepted only when a supported Codex model-list surface proves the pair. Otherwise the profile inherits the parent model and the receipt records that the requested pair is unverified.
 
@@ -94,7 +102,7 @@ The two stable automation names are `pstack-benny-triage` and `pstack-benny-repr
 
 ## Develop and verify
 
-Version 0.5.1 fixes runtime dependency installation without changing the upstream skill inventory. The installed plugin directory stays immutable. The `watch-pr` launcher installs its locked production dependencies under `${XDG_CACHE_HOME:-$HOME/.cache}/pstack-for-codex/poteto-mode-tools/`, keyed by the package manifest, lockfile, and platform. It skips lifecycle scripts and publishes completed installs atomically. Concurrent launches share only completed caches. An incomplete or damaged cache gets a fresh generation without deleting a runtime another process may be using. A dependency change gets a new cache without modifying an older runtime.
+Version 0.5.1 fixes runtime dependency installation without changing the upstream skill inventory. The installed plugin directory stays immutable. The `watch-pr` launcher installs its locked production dependencies under `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/`, keyed by the package manifest, lockfile, and platform. It skips lifecycle scripts and publishes completed installs atomically. Concurrent launches share only completed caches. An incomplete or damaged cache gets a fresh generation without deleting a runtime another process may be using. A dependency change gets a new cache without modifying an older runtime.
 
 Do not run development dependency installation commands inside an installed plugin cache. Generated `node_modules` symlinks can make Codex reject the plugin fingerprint and skip all its hooks. If an older version has already generated that directory, reinstall the updated plugin through Codex, then review its hooks in Codex's normal hook trust flow. The launcher does not edit installed files or change hook trust.
 
@@ -115,16 +123,16 @@ The statechart compiler supports Node.js 22.18+, Bun 1.1.5+, or Deno 2+. Live TL
 Refresh the configured Git marketplace, then reinstall from the refreshed snapshot:
 
 ```bash
-codex plugin marketplace upgrade pstack-for-codex-local
-codex plugin remove pstack-for-codex@pstack-for-codex-local
-codex plugin add pstack-for-codex@pstack-for-codex-local
+codex plugin marketplace upgrade lyrastack-local
+codex plugin remove lyrastack@lyrastack-local
+codex plugin add lyrastack@lyrastack-local
 ```
 
 Remove the plugin and its marketplace registration with:
 
 ```bash
-codex plugin remove pstack-for-codex@pstack-for-codex-local
-codex plugin marketplace remove pstack-for-codex-local
+codex plugin remove lyrastack@lyrastack-local
+codex plugin marketplace remove lyrastack-local
 ```
 
 Plugin removal does not delete project or user files created by `$setup-pstack` or `$setup-benny`. Use those skills to inspect receipts and remove only unchanged, owned files. Benny configuration and mutable state survive uninstall unless the user separately authorizes a purge.

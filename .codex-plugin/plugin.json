@@ -1,12 +1,12 @@
 {
-  "name": "pstack-for-codex",
-  "version": "0.7.0",
+  "name": "lyrastack",
+  "version": "0.1.0",
   "description": "Codex-native engineering workflows derived from pstack. Skills remain explicit-only so users retain workflow and authority control.",
   "author": {
-    "name": "pstack-for-codex maintainers"
+    "name": "LyraStack maintainers"
   },
-  "homepage": "https://github.com/rogilvy/pstack-for-codex",
-  "repository": "https://github.com/rogilvy/pstack-for-codex",
+  "homepage": "https://github.com/Minervaowl7/lyrastack",
+  "repository": "https://github.com/Minervaowl7/lyrastack",
   "license": "MIT",
   "keywords": [
     "pstack",
@@ -17,11 +17,11 @@
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "pstack for Codex",
-    "shortDescription": "Codex engineering workflows",
+    "displayName": "LyraStack",
+    "shortDescription": "Role-based engineering workflows",
     "longDescription": "A Codex-native derivative of pstack for deliberate planning, implementation, review, verification, and orchestration. Every skill is explicit-only so workflow selection remains under user control.",
-    "developerName": "pstack-for-codex maintainers",
-    "websiteURL": "https://github.com/rogilvy/pstack-for-codex",
+    "developerName": "LyraStack maintainers",
+    "websiteURL": "https://github.com/Minervaowl7/lyrastack",
     "category": "Developer Tools",
     "capabilities": [
       "Plan engineering work",

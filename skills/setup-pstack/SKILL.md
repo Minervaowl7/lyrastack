@@ -1,9 +1,13 @@
 ---
 name: setup-pstack
-description: "Install, update, remove, or inspect optional Codex agent profiles for pstack, including explicit model-role configuration. Use for setup-pstack or requests to configure pstack agents and models."
+description: "Configure LyraStack workflow roles, budgets, panels, DSH Crew X, Kimi Code and optional native agent profiles. Use for setup-pstack or requests to configure pstack agents and models."
 ---
 
-# Setup pstack for Codex
+# Setup LyraStack
+
+Start with [workflow setup](references/workflows.md) for a general setup or model request. Inspect current settings and present the 17 role choices including the four panel lists. A request for workflow settings does not require agent installation. Use [provider instructions](references/providers.md) only for external seats. Never initiate an external run during setup.
+
+## Optional named agents
 
 Install optional custom-agent profiles without making them part of the plugin manifest. Codex loads project profiles from `.codex/agents/*.toml` and user profiles from `~/.codex/agents/*.toml`. This skill's `agents/openai.yaml` is UI metadata only.
 
@@ -18,7 +22,7 @@ Read `references/model-profile.md` before changing configuration. The portable p
 - A modified, missing, or relocated receipted file requires review; leave profiles and receipt untouched.
 - Configuration is not runtime proof. Never claim the served model, effort, effective permissions, connector set, or skill availability unless a supported live surface reports it.
 
-## Model policy
+## Model policy for the two named agents
 
 Ask whether each role should inherit the parent or request an explicit `model` plus `reasoning_effort` pair. If the user wants a reasoning budget, offer unlimited (`max`), large (`xhigh`), medium (`high`), and small (`medium`). A budget is a requested effort, not an entitlement. Validate it separately for every chosen model. Do not write an unsupported pair or silently replace the user's choice. Existing receipted model and effort choices remain the starting point.
 
@@ -34,8 +38,8 @@ Profiles are a JSON object keyed by namespaced agent name:
 
 ```json
 {
-  "pstack-poteto-agent": {"model":"gpt-5.6-sol","reasoning_effort":"high"},
-  "pstack-comment-sicko": {"model":"gpt-5.6-terra","reasoning_effort":"medium"}
+  "lyrastack-poteto-agent": {"model":"gpt-5.6-sol","reasoning_effort":"high"},
+  "lyrastack-comment-sicko": {"model":"gpt-5.6-terra","reasoning_effort":"medium"}
 }
 ```
 

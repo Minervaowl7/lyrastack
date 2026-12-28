@@ -1,11 +1,11 @@
 {
-  "name": "pstack-for-codex-local",
+  "name": "lyrastack-local",
   "interface": {
-    "displayName": "pstack for Codex (Local)"
+    "displayName": "LyraStack (Local)"
   },
   "plugins": [
     {
-      "name": "pstack-for-codex",
+      "name": "lyrastack",
       "source": {
         "source": "local",
         "path": "./"

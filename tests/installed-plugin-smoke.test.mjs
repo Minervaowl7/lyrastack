@@ -71,12 +71,12 @@ async function pluginSnapshot(root) {
 
 test("clean Codex profile installs, validates, and tears down the complete plugin", { skip: !enabled }, async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-installed-smoke-"));
-  context.after(() => fs.rm(temporary, { recursive: true, force: true }));
+  context.after(() => fs.rm(temporary, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 }));
   const codexHome = path.join(temporary, "codex-home");
   const marketplaceRoot = path.join(temporary, "marketplace");
   const projectRoot = path.join(temporary, "project");
   const userHome = path.join(temporary, "user-home");
-  const pluginSource = path.join(marketplaceRoot, "pstack-for-codex");
+  const pluginSource = path.join(marketplaceRoot, "lyrastack");
   await Promise.all([
     fs.mkdir(codexHome, { recursive: true }),
     fs.mkdir(projectRoot, { recursive: true }),
@@ -87,14 +87,14 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     filter: (source) => !source.split(path.sep).some((part) => part === ".git" || part === "node_modules"),
   });
   const sourceManifest = JSON.parse(await fs.readFile(path.join(pluginSource, ".codex-plugin/plugin.json"), "utf8"));
-  const pluginId = `${sourceManifest.name}@pstack-for-codex-local`;
+  const pluginId = `${sourceManifest.name}@lyrastack-local`;
 
   const version = codex(["--version"], codexHome, false);
   assert.match(version, /^codex-cli \d+\.\d+\.\d+/);
   context.diagnostic(`installed smoke Codex: ${version}; runtime skill index: unavailable offline; models: unverified/inherited; live connectors: not exercised`);
 
   const market = codex(["plugin", "marketplace", "add", pluginSource, "--json"], codexHome);
-  assert.equal(market.marketplaceName, "pstack-for-codex-local");
+  assert.equal(market.marketplaceName, "lyrastack-local");
   const available = codex(["plugin", "list", "--available", "--json"], codexHome);
   assert.deepEqual(available.available.map((entry) => entry.pluginId), [pluginId]);
   assert.equal(available.available[0].version, sourceManifest.version);
@@ -124,7 +124,15 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   }
   context.diagnostic(`hook discovery checked ${hookBinaries.length} runtime(s); remote discovery disabled in test processes; hook trust unchanged; prompt-time execution not exercised`);
   const beforeLaunch = await pluginSnapshot(installedRoot);
-  const launch = () => execFileSync(path.join(installedRoot, "skills/poteto-mode/scripts/watch-pr/watch-pr"), ["--help"], {
+  const routes = path.join(installedRoot, "scripts/routes.mjs");
+  const route = (...args) => JSON.parse(execFileSync(process.execPath, [routes, ...args,
+    "--user-home", userHome, "--project-root", projectRoot], { encoding: "utf8", cwd: projectRoot }));
+  assert.equal(Object.keys(route("apply", "--scope", "user", "--preset", "portable").roles).length, 17);
+  assert.equal(route("resolve", "--role", "how explorer").seats[0].provider, "inherit");
+  const watcher = path.join(installedRoot, "skills/poteto-mode/scripts/watch-pr");
+  const [bin, ...args] = process.platform === "win32"
+    ? ["bun", path.join(watcher, "runner.ts")] : [path.join(watcher, "watch-pr")];
+  const launch = () => execFileSync(bin, [...args, "--help"], {
     cwd: projectRoot,
     env: { ...process.env, XDG_CACHE_HOME: path.join(temporary, "runtime-cache") },
     encoding: "utf8",
@@ -185,10 +193,10 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   const removed = codex(["plugin", "remove", pluginId, "--json"], codexHome);
   assert.equal(removed.pluginId, pluginId);
   assert.equal(await pathExists(installedRoot), false);
-  codex(["plugin", "marketplace", "remove", "pstack-for-codex-local", "--json"], codexHome);
+  codex(["plugin", "marketplace", "remove", "lyrastack-local", "--json"], codexHome);
   const after = codex(["plugin", "list", "--available", "--json"], codexHome);
   assert.deepEqual(after, { installed: [], available: [] });
-  assert.deepEqual(await filesBelow(path.join(codexHome, "plugins/cache/pstack-for-codex-local")), []);
-  assert.equal(await pathExists(path.join(projectRoot, ".codex/pstack-for-codex-agent-receipt.json")), false);
-  assert.equal(await pathExists(path.join(userHome, ".codex/pstack-for-codex-agent-receipt.json")), false);
+  assert.deepEqual(await filesBelow(path.join(codexHome, "plugins/cache/lyrastack-local")), []);
+  assert.equal(await pathExists(path.join(projectRoot, ".codex/lyrastack-agent-receipt.json")), false);
+  assert.equal(await pathExists(path.join(userHome, ".codex/lyrastack-agent-receipt.json")), false);
 });

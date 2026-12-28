@@ -1,4 +1,4 @@
-# The pstack for Codex guide
+# The LyraStack guide
 
 This guide takes one task from installation through verification. Every pstack skill is explicit-only, so examples use `$skill-name`.
 

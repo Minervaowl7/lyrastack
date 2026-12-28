@@ -15,9 +15,11 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Use the `interrogate reviewers` list in the installed pstack model profiles in place of `arena runners`. Copy the scope's uncommitted changes, including relevant untracked files, into each isolated worktree without changing the source checkout. Spawn generic adversaries through supported subagent tools. Each may write only repros in its own worktree, not fixes to the reviewed checkout. Keep `model` and `reasoning_effort` separate; inherit the parent pair unless the user or a validated profile requests another available pair. Report unverified served identities and reduced model diversity. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Run Arena Phase A steps 3 and 4 and Phase B with `interrogate reviewers` as the runner role in place of `arena runners`. For native reviewers, copy the scope's uncommitted changes, including relevant untracked files, into each isolated worktree without changing the source checkout. Each may write only repros in its own worktree. Give native reviewers the scope, intent and this brief.
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
+
+Ask authorized external reviewers for a proposed repro and expected failure as text. Share only authorized evidence. If they cannot see the scoped diff, report the missing coverage. The parent inspects the proposal and runs safe repros independently in isolation before counting any finding.
 
 If subagents or safe writable isolation are unavailable, use `sequential-parent` in a separate output directory or worktree. If a real run cannot be made within authority, report a coverage gap, never a verified finding. Never run a destructive repro or transmit data outside the authorized scope merely to prove a finding.
 

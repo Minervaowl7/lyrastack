@@ -34,7 +34,7 @@ test("hook manifest uses current Codex events and exact Poteto matcher", async (
   const manifest = JSON.parse(await fs.readFile(path.join(root, "hooks/hooks.json"), "utf8"));
   assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "SubagentStart", "UserPromptSubmit"]);
   assert.equal(manifest.hooks.SessionStart[0].matcher, "resume|compact");
-  assert.equal(manifest.hooks.SubagentStart[0].matcher, "^pstack-poteto-agent$");
+  assert.equal(manifest.hooks.SubagentStart[0].matcher, "^lyrastack-poteto-agent$");
   assert.match(manifest.hooks.UserPromptSubmit[0].hooks[0].command, /\$PLUGIN_ROOT/);
   for (const [group] of Object.values(manifest.hooks)) {
     const [hook] = group.hooks;
@@ -55,9 +55,9 @@ test("only a leading explicit invocation activates and the disable phrase is exa
   assert.equal(classifyPrompt("poteto mode please"), "inactive");
 });
 
-const skillPath = "/Users/baker/.codex/plugins/cache/pstack-for-codex-local/pstack-for-codex/0.2.0/skills/poteto-mode/SKILL.md";
-const linkedInvocation = `[$pstack-for-codex:poteto-mode](${skillPath})`;
-const windowsChip = String.raw`[$pstack-for-codex:poteto-mode](C:\Users\Baker Example\\.codex\plugins\pstack\skills\poteto-mode\SKILL.md)`;
+const skillPath = "/Users/baker/.codex/plugins/cache/lyrastack-local/lyrastack/0.2.0/skills/poteto-mode/SKILL.md";
+const linkedInvocation = `[$lyrastack:poteto-mode](${skillPath})`;
+const windowsChip = String.raw`[$lyrastack:poteto-mode](C:\Users\Baker Example\\.codex\plugins\pstack\skills\poteto-mode\SKILL.md)`;
 
 function withFiles(request, files = "## notes.txt: /tmp/notes.txt") {
   return `
@@ -73,14 +73,14 @@ ${request}`;
 
 test("Codex namespaced and linked skill invocations activate", () => {
   for (const prompt of [
-    "$pstack-for-codex:poteto-mode",
-    "  $pstack-for-codex:poteto-mode continue",
+    "$lyrastack:poteto-mode",
+    "  $lyrastack:poteto-mode continue",
     linkedInvocation,
     windowsChip,
     String.raw`[$poteto-mode](D:\addons\skills\poteto-mode\SKILL.md)`,
     `  ${linkedInvocation} fix all and continue with app dev`,
     `[$poteto-mode](${skillPath}) continue`,
-    "[$pstack-for-codex:poteto-mode](/Users/Baker Example/plugins/pstack/skills/poteto-mode/SKILL.md) continue",
+    "[$lyrastack:poteto-mode](/Users/Baker Example/plugins/pstack/skills/poteto-mode/SKILL.md) continue",
   ]) assert.equal(classifyPrompt(prompt), "activate", prompt);
 });
 
@@ -89,22 +89,22 @@ test("skill links reject casual, quoted, malformed, and wrong-skill invocations"
     `please ${linkedInvocation}`,
     `> ${linkedInvocation}`,
     `\`${linkedInvocation}\``,
-    `$pstack-for-codex:poteto-mode-extra continue`,
+    `$lyrastack:poteto-mode-extra continue`,
     `[$other:poteto-mode](${skillPath})`,
-    `[$pstack-for-codex:other](${skillPath})`,
-    `[$pstack-for-codex:poteto-mode](https://example.com/skills/poteto-mode/SKILL.md)`,
-    `[$pstack-for-codex:poteto-mode](skills/poteto-mode/SKILL.md)`,
-    `[$pstack-for-codex:poteto-mode](/plugins/skills/other/SKILL.md)`,
-    `[$pstack-for-codex:poteto-mode](/plugins/../skills/poteto-mode/SKILL.md)`,
+    `[$lyrastack:other](${skillPath})`,
+    `[$lyrastack:poteto-mode](https://example.com/skills/poteto-mode/SKILL.md)`,
+    `[$lyrastack:poteto-mode](skills/poteto-mode/SKILL.md)`,
+    `[$lyrastack:poteto-mode](/plugins/skills/other/SKILL.md)`,
+    `[$lyrastack:poteto-mode](/plugins/../skills/poteto-mode/SKILL.md)`,
     String.raw`[$poteto-mode](C:relative\skills\poteto-mode\SKILL.md)`,
     String.raw`[$poteto-mode](C:\addons\..\skills\poteto-mode\SKILL.md)`,
     String.raw`[$poteto-mode](\\server\share\skills\poteto-mode\SKILL.md)`,
     String.raw`[$poteto-mode](/tmp\skills\poteto-mode\SKILL.md)`,
     `[$poteto-mode](/plugins//skills/poteto-mode/SKILL.md)`,
-    `[$pstack-for-codex:poteto-mode](/plugins/skills/poteto-mode/SKILL.md?x=1)`,
-    `[$pstack-for-codex:poteto-mode](/plugins/\n/skills/poteto-mode/SKILL.md)`,
+    `[$lyrastack:poteto-mode](/plugins/skills/poteto-mode/SKILL.md?x=1)`,
+    `[$lyrastack:poteto-mode](/plugins/\n/skills/poteto-mode/SKILL.md)`,
     `${linkedInvocation}suffix`,
-    `disable $pstack-for-codex:poteto-mode`,
+    `disable $lyrastack:poteto-mode`,
     `disable ${linkedInvocation}`,
   ]) assert.equal(classifyPrompt(prompt), "inactive", prompt);
 });

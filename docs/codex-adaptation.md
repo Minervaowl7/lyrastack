@@ -16,16 +16,18 @@ Invoking `$poteto-mode` applies it to the current turn. Trusted session hooks ca
 
 The hook receipt is the only proof that later-turn activation succeeded. When a stable session identifier, project fingerprint, state file, or trusted receipt is unavailable, the status is `current-turn-only`. Resume and compaction do not change that rule. `disable $poteto-mode` clears matching session state.
 
-The hook configuration matches only `pstack-poteto-agent` for subagent context propagation. A generic agent does not become a Poteto agent by name similarity.
+The hook configuration matches only `lyrastack-poteto-agent` for subagent context propagation. A generic agent does not become a Poteto agent by name similarity.
 
 ## Agent setup and model evidence
+
+Use the [workflow setup guide](../skills/setup-pstack/references/workflows.md) to configure the 17 workflow roles separately from the two profiles.
 
 The upstream personas became portable prompts plus optional Codex TOML profiles:
 
 | Role | Portable prompt | Optional profile |
 |---|---|---|
-| Poteto implementation | [`poteto-agent-prompt.md`](../skills/poteto-mode/references/poteto-agent-prompt.md) | `pstack-poteto-agent` |
-| Comment review | [`comment-sicko-prompt.md`](../skills/no-comments/references/comment-sicko-prompt.md) | `pstack-comment-sicko` |
+| Poteto implementation | [`poteto-agent-prompt.md`](../skills/poteto-mode/references/poteto-agent-prompt.md) | `lyrastack-poteto-agent` |
+| Comment review | [`comment-sicko-prompt.md`](../skills/no-comments/references/comment-sicko-prompt.md) | `lyrastack-comment-sicko` |
 
 `$setup-pstack` installs profiles at project or user scope. Its receipt records hashes and ownership. Upgrade and uninstall refuse a hash mismatch or duplicate agent name.
 

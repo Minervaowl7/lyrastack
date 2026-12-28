@@ -12,8 +12,8 @@ const scripts = join(root, "skills", "poteto-mode", "scripts");
 test("Codex package identity is consistent", () => {
   const packageJson = JSON.parse(readFileSync(join(scripts, "package.json"), "utf8"));
   const lock = readFileSync(join(scripts, "bun.lock"), "utf8");
-  assert.equal(packageJson.name, "@pstack-for-codex/poteto-mode-tools");
-  assert.match(lock, /"name": "@pstack-for-codex\/poteto-mode-tools"/);
+  assert.equal(packageJson.name, "@lyrastack/poteto-mode-tools");
+  assert.match(lock, /"name": "@lyrastack\/poteto-mode-tools"/);
   assert.doesNotMatch(lock, /@cursor-skill/);
   const checker = readFileSync(join(scripts, "check-plan.mjs"), "utf8");
   assert.doesNotMatch(checker, /grok-4\.6-fast-xhigh|"\/goal"/);
@@ -43,7 +43,7 @@ test("missing Bun fails before dependency state is created", async () => {
     encoding: "utf8",
   });
   assert.equal(result.status, 23);
-  assert.match(result.stderr, /^Bun is required to run pstack-for-codex tools\./m);
+  assert.match(result.stderr, /^Bun is required to run lyrastack tools\./m);
   assert.equal(existsSync(join(packageDir, "node_modules")), false);
   rmSync(fixture, { recursive: true, force: true });
 });
@@ -60,7 +60,7 @@ test("tool launchers report the same missing Bun preflight", () => {
     assert.equal(result.status, 127);
     assert.equal(
       result.stderr,
-      "Bun is required to run pstack-for-codex tools. Install Bun and retry.\n"
+      "Bun is required to run lyrastack tools. Install Bun and retry.\n"
     );
   }
   assert.deepEqual(execFileSync("find", [fixture, "-mindepth", "1"], { encoding: "utf8" }), "");

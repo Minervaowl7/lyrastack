@@ -7,7 +7,7 @@ description: "Use for \"how does X work\", code walkthroughs before changing som
 
 Delegation and optional capabilities follow `../poteto-mode/references/codex-agent-runtime.md`.
 
-Use the owning skill roles with observable Codex profiles when available. Otherwise inherit the parent model and reasoning effort. Read-only investigators may use authorized connector reads. A missing capability follows the runtime contract fallback; do not infer alternate-model availability.
+Read-only investigators may use authorized connector reads. A missing capability follows the runtime contract fallback; do not infer alternate-model availability.
 
 ## 1. Assess complexity
 
@@ -47,7 +47,7 @@ The right decomposition depends on the question. Use your judgment. Narrow quest
 
 Spawn all explorers in a single message:
 
-- Role: configured how-explorer profile or a generic agent with the explorer prompt.
+- Role: resolve `how explorer` for each explorer.
 - Access: read-only. If subagents are unavailable, explore sequentially in the parent.
 
 Each explorer gets the same base prompt from `references/explorer-prompt.md` plus a specific exploration angle naming its slice. Each explorer should:
@@ -65,7 +65,7 @@ Then proceed to Step 3.
 
 Spawn a single subagent that explores and explains in one pass:
 
-- Role: configured how-explainer profile or a generic agent with the explainer prompt.
+- Role: resolve `how explainer` for this agent.
 - Access: read-only. If no agent is available, explain sequentially in the parent.
 
 The agent does its own exploration (Glob, Grep, Read) and writes the explanation directly. Read `references/explainer-prompt.md` for the communication style and output format. Same structure, just no explorer findings as input.
@@ -76,7 +76,7 @@ Proceed to Step 4.
 
 Once all explorers return, spawn a single subagent to synthesize their findings into one coherent explanation:
 
-- Role: configured how-explainer profile or a generic agent with the explainer prompt.
+- Role: resolve `how explainer` for this agent.
 - Access: read-only. A missing synthesizer falls back to parent synthesis.
 
 The explainer gets all explorers' findings and writes the human-facing explanation (output format below). Read `references/explainer-prompt.md` for the full prompt template. The explainer reconciles overlapping findings, resolves contradictions, and weaves the slices into a unified picture.
@@ -109,10 +109,9 @@ Run the full explain flow above (Steps 1-4). You must understand the architectur
 
 ### Step 2. Spawn Critics
 
-After the explanation is complete, spawn one architectural critic per model in your configured how-critics list (defaults the configured judgment profile, the configured instruction-following profile, the configured fast profile, an entitled alternate-family judgment profile), all in a single message.
+After the explanation is complete, dispatch independent critics together. Resolve `judgment and prose` for the lead critic and `hardest tasks` for a second critic focused on the most difficult tradeoff. Report any overlap in model choices.
 
 For each critic:
-- Role: one validated configured critic profile per lane, or generic inherited agents.
 - Access: read-only. Missing lanes are reported as partial coverage; they are never silently replaced with claimed model diversity.
 
 Read `references/critic-prompt.md` for the prompt template. Each critic gets:

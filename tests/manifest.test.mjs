@@ -15,7 +15,7 @@ test("Codex manifest and repo marketplace expose the root plugin", async () => {
 
   assert.deepEqual(await validateManifest(root, manifest), []);
   assert.deepEqual(await validateMarketplace(root, marketplace), []);
-  assert.equal(manifest.name, "pstack-for-codex");
+  assert.equal(manifest.name, "lyrastack");
   assert.equal(manifest.skills, "./skills/");
   assert.equal(marketplace.plugins[0].source.path, "./");
   await assert.rejects(fs.stat(path.join(root, ".cursor-plugin/plugin.json")), { code: "ENOENT" });
@@ -27,7 +27,7 @@ test("manifest validation rejects unsupported fields and unsafe paths", async (c
   await fs.mkdir(path.join(temporary, "skills"));
 
   const errors = await validateManifest(temporary, {
-    name: "pstack-for-codex",
+    name: "lyrastack",
     version: "0.5.0",
     description: "test",
     skills: "../skills",

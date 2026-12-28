@@ -1,5 +1,5 @@
 {
-  "name": "@pstack-for-codex/statechart",
+  "name": "@lyrastack/statechart",
   "private": true,
   "type": "module",
   "scripts": {

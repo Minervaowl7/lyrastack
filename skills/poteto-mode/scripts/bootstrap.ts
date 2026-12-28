@@ -66,7 +66,7 @@ function resolveBunExecutable(env: NodeJS.ProcessEnv): string {
   const probe = runBun(candidate, ["--version"], { env, stdio: "pipe" });
   if (probe.status !== 0) {
     throw new Error(
-      "Bun is required to run pstack-for-codex tools. Install Bun and retry."
+      "Bun is required to run lyrastack tools. Install Bun and retry."
     );
   }
   return candidate;
@@ -89,7 +89,7 @@ function dependencyCache(scriptsDirectory: string, env: NodeJS.ProcessEnv, insta
   const cacheHome = env.XDG_CACHE_HOME && isAbsolute(env.XDG_CACHE_HOME)
     ? env.XDG_CACHE_HOME
     : join(env.HOME || homedir(), ".cache");
-  const cache = canonicalPath(resolve(cacheHome, "pstack-for-codex", "poteto-mode-tools", `${process.platform}-${process.arch}`, installKey));
+  const cache = canonicalPath(resolve(cacheHome, "lyrastack", "poteto-mode-tools", `${process.platform}-${process.arch}`, installKey));
   const plugin = canonicalPath(resolve(scriptsDirectory, "../../.."));
   const withinPlugin = relative(plugin, cache);
   if (withinPlugin === "" || (

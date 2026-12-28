@@ -2,19 +2,19 @@
 
 This tutorial installs the plugin, checks skill discovery, and runs one representative skill.
 
-## Install the public marketplace
+## Install the private marketplace
 
-Install the marketplace directly from the public GitHub repository:
+Install the marketplace directly from the private GitHub repository:
 
 ```bash
-codex plugin marketplace add https://github.com/rogilvy/pstack-for-codex
-codex plugin add pstack-for-codex@pstack-for-codex-local
+codex plugin marketplace add https://github.com/Minervaowl7/lyrastack
+codex plugin add lyrastack@lyrastack-local
 codex plugin list --json
 ```
 
 For development, pass the absolute checkout path to `codex plugin marketplace add`. Start a new Codex task after installation so the task receives the refreshed skill catalog.
 
-The current validation environment is Codex CLI `0.167.0-alpha.4`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Consult the release report for completed checks.
+The current validation environment is Codex CLI `0.180.0`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Consult the release report for completed checks.
 
 ## Check one skill
 
@@ -24,7 +24,7 @@ Open a repository and ask for a read-only trace:
 $how explain how this repository validates plugin metadata.
 ```
 
-Codex resolves `$how` to the installed `pstack-for-codex` namespace. The response should cite code paths and separate observed behavior from inference.
+Codex resolves `$how` to the installed `lyrastack` namespace. The response should cite code paths and separate observed behavior from inference.
 
 ## Install optional agent profiles
 
