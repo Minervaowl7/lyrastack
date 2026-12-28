@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 548" width="1200" height="548" role="img" aria-label="LyraStack Multi-Model Harness Architecture and Isolation Topology">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090e1c"/>
+      <stop offset="100%" stop-color="#11192e"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#121c33"/>
+      <stop offset="100%" stop-color="#0e1528"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#ffd43b" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#ffd43b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#263554" opacity="0.42"/>
+    </pattern>
+  </defs>
+  <style>
+    .hdr { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 800; }
+    .lbl { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 700; }
+    .body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 500; }
+    .mono { font-family: 'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 600; }
+    .flow-in { stroke-dasharray: 10 14; animation: flowFwd 3.6s linear infinite; }
+    .flow-c1 { stroke-dasharray: 14 22; animation: flowFwd 3.2s linear infinite; }
+    .flow-c2 { stroke-dasharray: 14 22; animation: flowFwd 3.6s linear 0.6s infinite; }
+    .flow-c3 { stroke-dasharray: 14 22; animation: flowFwd 3.4s linear 1.2s infinite; }
+    .flow-c4 { stroke-dasharray: 14 22; animation: flowFwd 3.8s linear 1.8s infinite; }
+    .flow-out { stroke-dasharray: 10 18; animation: flowFwd 4.0s linear infinite; }
+    .led-1 { animation: ledBreath 4.8s ease-in-out 0s infinite; }
+    .led-2 { animation: ledBreath 4.8s ease-in-out 1.2s infinite; }
+    .led-3 { animation: ledBreath 4.8s ease-in-out 2.4s infinite; }
+    .led-4 { animation: ledBreath 4.8s ease-in-out 3.6s infinite; }
+    .core-star { animation: ledBreath 6s ease-in-out infinite; }
+    @keyframes flowFwd { from { stroke-dashoffset: 72; } to { stroke-dashoffset: 0; } }
+    @keyframes ledBreath { 0%, 100% { opacity: 0.48; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-in, .flow-c1, .flow-c2, .flow-c3, .flow-c4, .flow-out, .led-1, .led-2, .led-3, .led-4, .core-star { animation: none !important; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="1196" height="544" rx="18" fill="url(#bg)" stroke="#263554" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="544" rx="18" fill="url(#dots)"/>
+
+  <rect x="20" y="18" width="1160" height="40" rx="10" fill="#0e1528" stroke="#1e2c48" stroke-width="1"/>
+  <polygon points="42.0,29.0 44.1,35.9 51.0,38.0 44.1,40.1 42.0,47.0 39.9,40.1 33.0,38.0 39.9,35.9" fill="#ffd43b" class="core-star"/>
+  <text x="62" y="43" fill="#f1f5f9" font-size="14" letter-spacing="0.8" class="hdr">LYRASTACK HARNESS TOPOLOGY  ·  多模型受权调度与验证拓扑</text>
+  <rect x="920" y="26" width="244" height="24" rx="12" fill="#15213a" stroke="#263554" stroke-width="1"/>
+  <text x="1042" y="42" text-anchor="middle" fill="#22d3ee" font-size="11" class="mono">AUTHORITY-BOUNDED · ISOLATED</text>
+
+  <!-- Column 1 -->
+  <g>
+    <rect x="28" y="80" width="248" height="122" rx="12" fill="#0e1528" stroke="#263554" stroke-width="1.3"/>
+    <rect x="28" y="80" width="248" height="28" rx="12" fill="#15213a"/>
+    <rect x="28" y="96" width="248" height="12" fill="#15213a"/>
+    <circle cx="46" cy="94" r="4.5" fill="#22d3ee"/>
+    <text x="60" y="99" fill="#f1f5f9" font-size="12.5" class="lbl">Codex Host 入口</text>
+    <text x="42" y="128" fill="#22d3ee" font-size="11.2" class="mono">$poteto-mode · $setup-pstack</text>
+    <text x="42" y="150" fill="#94a3b8" font-size="11.5" class="body">61 显式技能 ($name) · 23 套 Playbooks</text>
+    <text x="42" y="170" fill="#94a3b8" font-size="11.5" class="body">可信会话钩子 (Poteto sticky receipt)</text>
+    <text x="42" y="190" fill="#64748b" font-size="10.2" class="mono">hooks/scripts/poteto-mode-state.mjs</text>
+
+    <rect x="28" y="220" width="248" height="134" rx="12" fill="#0e1528" stroke="#ffd43b" stroke-width="1.4"/>
+    <rect x="28" y="220" width="248" height="28" rx="12" fill="#2e220c"/>
+    <rect x="28" y="236" width="248" height="12" fill="#2e220c"/>
+    <circle cx="46" cy="234" r="4.5" fill="#ffd43b"/>
+    <text x="60" y="239" fill="#f1f5f9" font-size="12.5" class="lbl">17 席角色路由 (routes.mjs)</text>
+    <text x="42" y="268" fill="#94a3b8" font-size="11.5" class="body">13 单席角色 + 4 组有序多模型面板</text>
+    <text x="42" y="289" fill="#94a3b8" font-size="11.5" class="body">预设: portable / native / agystack</text>
+    <text x="42" y="310" fill="#94a3b8" font-size="11.5" class="body">分层: ~/.lyrastack → .lyrastack</text>
+    <text x="42" y="335" fill="#ffd43b" font-size="10.4" class="mono">small · medium · large · unlimited</text>
+
+    <rect x="28" y="372" width="248" height="128" rx="12" fill="#0e1528" stroke="#263554" stroke-width="1.3"/>
+    <rect x="28" y="372" width="248" height="28" rx="12" fill="#15213a"/>
+    <rect x="28" y="388" width="248" height="12" fill="#15213a"/>
+    <circle cx="46" cy="386" r="4.5" fill="#34d399"/>
+    <text x="60" y="391" fill="#f1f5f9" font-size="12.5" class="lbl">权限边界与显式降级</text>
+    <text x="42" y="420" fill="#94a3b8" font-size="11.5" class="body">当前用户请求 = 唯一授权边界</text>
+    <text x="42" y="441" fill="#94a3b8" font-size="11.5" class="body">项目配置不可自动授权外发调用</text>
+    <text x="42" y="462" fill="#94a3b8" font-size="11.5" class="body">缺能力显式回退，绝不静默替换</text>
+    <text x="42" y="484" fill="#64748b" font-size="10.8" class="mono">serial / partial / fail-closed</text>
+  </g>
+
+  <!-- Input Conduits -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 276 141 C 310 141, 304 242, 336 242" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 276 141 C 310 141, 304 242, 336 242" stroke="#22d3ee" stroke-width="2.2" class="flow-in"/>
+    <path d="M 276 287 L 336 287" stroke="#ffd43b" stroke-width="2.4" stroke-opacity="0.28"/>
+    <path d="M 276 287 L 336 287" stroke="#ffd43b" stroke-width="2.6" class="flow-in"/>
+    <path d="M 276 436 C 310 436, 304 332, 336 332" stroke="#34d399" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 276 436 C 310 436, 304 332, 336 332" stroke="#34d399" stroke-width="2.2" class="flow-in"/>
+  </g>
+
+  <!-- Center Control Console -->
+  <g>
+    <ellipse cx="425" cy="287" rx="108" ry="132" fill="url(#coreGlow)"/>
+    <rect x="336" y="160" width="178" height="254" rx="16" fill="url(#coreGrad)" stroke="#ffd43b" stroke-width="2"/>
+    <rect x="346" y="170" width="158" height="234" rx="11" fill="none" stroke="#1e2c48" stroke-width="1" stroke-dasharray="4 4"/>
+    <polygon points="425.0,188.0 428.9,202.1 443.0,206.0 428.9,209.9 425.0,224.0 421.1,209.9 407.0,206.0 421.1,202.1" fill="#ffd43b" class="core-star"/>
+    <text x="425" y="246" text-anchor="middle" fill="#f1f5f9" font-size="14.5" letter-spacing="1" class="hdr">LYRASTACK</text>
+    <text x="425" y="264" text-anchor="middle" fill="#ffd43b" font-size="11.5" class="mono">CONTROL CONSOLE</text>
+
+    <rect x="356" y="280" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
+    <text x="425" y="296" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Worktree Isolation</text>
+    <rect x="356" y="311" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
+    <text x="425" y="327" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Detached HEAD</text>
+    <rect x="356" y="342" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
+    <text x="425" y="358" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Read-Only MCP</text>
+    <rect x="356" y="373" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
+    <text x="425" y="389" text-anchor="middle" fill="#ffd43b" font-size="11" class="mono">Model Evidence</text>
+  </g>
+
+  <!-- 4 Neon HARNESS Energy Cables -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 514 232 C 556 232, 550 124, 594 124" stroke="#2dd4bf" stroke-width="5" stroke-opacity="0.18"/>
+    <path d="M 514 232 C 556 232, 550 124, 594 124" stroke="#2dd4bf" stroke-width="2.4" stroke-opacity="0.28"/>
+    <path d="M 514 232 C 556 232, 550 124, 594 124" stroke="#2dd4bf" stroke-width="2.8" class="flow-c1"/>
+
+    <path d="M 514 268 C 552 268, 554 232, 594 232" stroke="#38bdf8" stroke-width="5" stroke-opacity="0.18"/>
+    <path d="M 514 268 C 552 268, 554 232, 594 232" stroke="#38bdf8" stroke-width="2.4" stroke-opacity="0.28"/>
+    <path d="M 514 268 C 552 268, 554 232, 594 232" stroke="#38bdf8" stroke-width="2.8" class="flow-c2"/>
+
+    <path d="M 514 306 C 552 306, 554 340, 594 340" stroke="#fbbf24" stroke-width="5" stroke-opacity="0.18"/>
+    <path d="M 514 306 C 552 306, 554 340, 594 340" stroke="#fbbf24" stroke-width="2.4" stroke-opacity="0.28"/>
+    <path d="M 514 306 C 552 306, 554 340, 594 340" stroke="#fbbf24" stroke-width="2.8" class="flow-c3"/>
+
+    <path d="M 514 342 C 556 342, 550 448, 594 448" stroke="#c084fc" stroke-width="5" stroke-opacity="0.18"/>
+    <path d="M 514 342 C 556 342, 550 448, 594 448" stroke="#c084fc" stroke-width="2.4" stroke-opacity="0.28"/>
+    <path d="M 514 342 C 556 342, 550 448, 594 448" stroke="#c084fc" stroke-width="2.8" class="flow-c4"/>
+  </g>
+
+  <!-- Column 3: 4 Model Girl Harness Lanes (inset rounded accent bar for razor-sharp corners) -->
+  <g>
+    <rect x="594" y="78" width="316" height="92" rx="12" fill="#0e1528" stroke="#2dd4bf" stroke-width="1.5"/>
+    <rect x="603" y="90" width="4" height="68" rx="2" fill="#2dd4bf"/>
+    <circle cx="621" cy="100" r="4.8" fill="#2dd4bf" class="led-1"/>
+    <text x="634" y="105" fill="#f1f5f9" font-size="13.2" class="lbl">ChatGPT 白龙娘 · Codex Native</text>
+    <text x="617" y="128" fill="#2dd4bf" font-size="11" class="mono">deep / strong / quick / fast · 全部 17 席</text>
+    <text x="617" y="150" fill="#94a3b8" font-size="11.3" class="body">主力实现与编排 · 可选 lyrastack-poteto-agent 档案</text>
+  </g>
+
+  <g>
+    <rect x="594" y="186" width="316" height="92" rx="12" fill="#0e1528" stroke="#38bdf8" stroke-width="1.5"/>
+    <rect x="603" y="198" width="4" height="68" rx="2" fill="#38bdf8"/>
+    <circle cx="621" cy="208" r="4.8" fill="#38bdf8" class="led-2"/>
+    <text x="634" y="213" fill="#f1f5f9" font-size="13.2" class="lbl">DeepSeek 大肥鱼 · DSH Crew X</text>
+    <text x="617" y="236" fill="#38bdf8" font-size="11" class="mono">dsh-crew-x · MCP read-only · dsh-watch</text>
+    <text x="617" y="258" fill="#94a3b8" font-size="11.3" class="body">跨家族评委首选 + 对抗审查 · Desktop 自检唤醒</text>
+  </g>
+
+  <g>
+    <rect x="594" y="294" width="316" height="92" rx="12" fill="#0e1528" stroke="#fbbf24" stroke-width="1.5"/>
+    <rect x="603" y="306" width="4" height="68" rx="2" fill="#fbbf24"/>
+    <circle cx="621" cy="316" r="4.8" fill="#fbbf24" class="led-3"/>
+    <text x="634" y="321" fill="#f1f5f9" font-size="13.2" class="lbl">Kimi 娘 · Kimi Code CLI</text>
+    <text x="617" y="344" fill="#fbbf24" font-size="11" class="mono">k3.1-pro · k3.2-flash (max) · kimi.mjs</text>
+    <text x="617" y="366" fill="#94a3b8" font-size="11.3" class="body">独立 detached HEAD 克隆 · 竞技场 / 评委 / 审查</text>
+  </g>
+
+  <g>
+    <rect x="594" y="402" width="316" height="92" rx="12" fill="#0e1528" stroke="#c084fc" stroke-width="1.5"/>
+    <rect x="603" y="414" width="4" height="68" rx="2" fill="#c084fc"/>
+    <circle cx="621" cy="424" r="4.8" fill="#c084fc" class="led-4"/>
+    <text x="634" y="429" fill="#f1f5f9" font-size="13.2" class="lbl">Gemini 娘 · Antigravity CLI</text>
+    <text x="617" y="452" fill="#c084fc" font-size="11" class="mono">agy-neon (high) · agy-helium (medium)</text>
+    <text x="617" y="474" fill="#94a3b8" font-size="11.3" class="body">plan 模式只出建议 · 竞技场 / 评委 / 审查</text>
+  </g>
+
+  <!-- Convergence Conduits -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 910 124 C 940 124, 938 186, 964 186" stroke="#2dd4bf" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 910 124 C 940 124, 938 186, 964 186" stroke="#2dd4bf" stroke-width="2.2" class="flow-out"/>
+    <path d="M 910 232 C 938 232, 938 206, 964 206" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 910 232 C 938 232, 938 206, 964 206" stroke="#38bdf8" stroke-width="2.2" class="flow-out"/>
+    <path d="M 910 340 C 938 340, 938 370, 964 370" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 910 340 C 938 340, 938 370, 964 370" stroke="#fbbf24" stroke-width="2.2" class="flow-out"/>
+    <path d="M 910 448 C 940 448, 938 394, 964 394" stroke="#c084fc" stroke-width="2" stroke-opacity="0.28"/>
+    <path d="M 910 448 C 940 448, 938 394, 964 394" stroke="#c084fc" stroke-width="2.2" class="flow-out"/>
+  </g>
+
+  <!-- Column 4: Cross-Judge & Parent Verification -->
+  <g>
+    <rect x="964" y="100" width="210" height="176" rx="12" fill="#0e1528" stroke="#22d3ee" stroke-width="1.4"/>
+    <rect x="964" y="100" width="210" height="28" rx="12" fill="#15213a"/>
+    <rect x="964" y="116" width="210" height="12" fill="#15213a"/>
+    <circle cx="981" cy="114" r="4.5" fill="#22d3ee"/>
+    <text x="994" y="119" fill="#f1f5f9" font-size="12.5" class="lbl">跨家族评委池</text>
+    <text x="978" y="148" fill="#22d3ee" font-size="10.8" class="mono">arena cross-judge pool</text>
+    <text x="978" y="172" fill="#94a3b8" font-size="11.3" class="body">• 仅选 1 名非父代理家族</text>
+    <text x="978" y="194" fill="#94a3b8" font-size="11.3" class="body">• 跳过 inherit-parent</text>
+    <text x="978" y="216" fill="#94a3b8" font-size="11.3" class="body">• 不靠模型名盲猜家族</text>
+    <text x="978" y="238" fill="#94a3b8" font-size="11.3" class="body">• 缺家族证据则显式披露</text>
+    <text x="978" y="262" fill="#64748b" font-size="10.5" class="mono">skills/arena/SKILL.md</text>
+
+    <rect x="964" y="298" width="210" height="184" rx="12" fill="#0e1528" stroke="#34d399" stroke-width="1.4"/>
+    <rect x="964" y="298" width="210" height="28" rx="12" fill="#092b22"/>
+    <rect x="964" y="314" width="210" height="12" fill="#092b22"/>
+    <circle cx="981" cy="312" r="4.5" fill="#34d399"/>
+    <text x="994" y="317" fill="#f1f5f9" font-size="12.5" class="lbl">父代理复跑与回执</text>
+    <text x="978" y="346" fill="#34d399" font-size="10.8" class="mono">check-panel.mjs --live</text>
+    <text x="978" y="370" fill="#94a3b8" font-size="11.3" class="body">• 外部输出均视为不可信</text>
+    <text x="978" y="392" fill="#94a3b8" font-size="11.3" class="body">• $interrogate 复跑实锤</text>
+    <text x="978" y="414" fill="#94a3b8" font-size="11.3" class="body">• 单调计时 durationMs</text>
+    <text x="978" y="436" fill="#94a3b8" font-size="11.3" class="body">• 仅父代理集成与落盘</text>
+    <text x="978" y="464" fill="#64748b" font-size="10.5" class="mono">reportedModel · status</text>
+  </g>
+
+  <text x="600" y="528" text-anchor="middle" fill="#64748b" font-size="11.2" class="mono">Every external seat stays read-only or snapshot-isolated. Parent Codex keeps exclusive write &amp; merge authority.</text>
+</svg>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="LyraStack — Codex-Native pstack Multi-Model Harness">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090e1c"/>
+      <stop offset="52%" stop-color="#11192e"/>
+      <stop offset="100%" stop-color="#162038"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffd43b"/>
+      <stop offset="48%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="railGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="33%" stop-color="#38bdf8"/>
+      <stop offset="66%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <radialGradient id="vegaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd43b" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ffd43b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="centerAura" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.14"/>
+      <stop offset="65%" stop-color="#c084fc" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#090e1c" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dotGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#263554" opacity="0.45"/>
+    </pattern>
+  </defs>
+  <style>
+    .title { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 800; letter-spacing: 5px; }
+    .sub { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 600; }
+    .mono { font-family: 'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 600; }
+    .pulse-slow { animation: pulseSlow 6.5s ease-in-out infinite; }
+    .pulse-delay { animation: pulseSlow 7.5s ease-in-out 2.2s infinite; }
+    .rail-flow { stroke-dasharray: 90 260; animation: railFlow 8s linear infinite; }
+    .orb-1 { animation: orbPulse 5.2s ease-in-out 0s infinite; }
+    .orb-2 { animation: orbPulse 5.2s ease-in-out 1.3s infinite; }
+    .orb-3 { animation: orbPulse 5.2s ease-in-out 2.6s infinite; }
+    .orb-4 { animation: orbPulse 5.2s ease-in-out 3.9s infinite; }
+    @keyframes pulseSlow { 0%, 100% { opacity: 0.58; } 50% { opacity: 1; } }
+    @keyframes orbPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @keyframes railFlow { from { stroke-dashoffset: 350; } to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-slow, .pulse-delay, .rail-flow, .orb-1, .orb-2, .orb-3, .orb-4 { animation: none !important; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="1196" height="216" rx="18" fill="url(#bg)" stroke="#263554" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="216" rx="18" fill="url(#dotGrid)"/>
+  <rect x="2" y="2" width="1196" height="216" rx="18" fill="url(#centerAura)"/>
+
+  <line x1="36" y1="16" x2="1164" y2="16" stroke="#1e2c48" stroke-width="1"/>
+  <line x1="36" y1="16" x2="1164" y2="16" stroke="url(#railGrad)" stroke-width="2" class="rail-flow"/>
+
+  <!-- Left: Lyra Constellation -->
+  <g transform="translate(24, 10)">
+    <circle cx="88" cy="64" r="36" fill="url(#vegaGlow)" class="pulse-slow"/>
+    <g stroke="#22d3ee" stroke-width="1.2" stroke-opacity="0.55" fill="none">
+      <line x1="88" y1="64" x2="140" y2="54"/>
+      <line x1="88" y1="64" x2="128" y2="104"/>
+      <line x1="128" y1="104" x2="188" y2="96"/>
+      <line x1="188" y1="96" x2="168" y2="154"/>
+      <line x1="168" y1="154" x2="112" y2="162"/>
+      <line x1="112" y1="162" x2="128" y2="104"/>
+    </g>
+    <polygon points="88.0,49.0 91.2,60.8 103.0,64.0 91.2,67.2 88.0,79.0 84.8,67.2 73.0,64.0 84.8,60.8" fill="#ffd43b" stroke="#facc15" stroke-width="0.8" class="pulse-slow"/>
+    <circle cx="140" cy="54" r="3.4" fill="#22d3ee" class="pulse-delay"/>
+    <circle cx="128" cy="104" r="4.0" fill="#2dd4bf" class="orb-1"/>
+    <circle cx="188" cy="96" r="3.6" fill="#fbbf24" class="orb-2"/>
+    <circle cx="168" cy="154" r="4.2" fill="#c084fc" class="orb-4"/>
+    <circle cx="112" cy="162" r="4.0" fill="#38bdf8" class="orb-3"/>
+    <text x="58" y="42" fill="#64748b" font-size="10.5" class="mono">α Lyr · VEGA</text>
+  </g>
+
+  <!-- Right: Orbital 4-Channel Telemetry Dial -->
+  <g transform="translate(1062, 108)">
+    <circle cx="0" cy="0" r="66" fill="none" stroke="#1e2c48" stroke-width="1.2" stroke-dasharray="4 6"/>
+    <circle cx="0" cy="0" r="46" fill="none" stroke="#263554" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="25" fill="none" stroke="#ffd43b" stroke-width="1.2" stroke-opacity="0.55"/>
+    <polygon points="0.0,-12.0 2.7,-2.7 12.0,0.0 2.7,2.7 0.0,12.0 -2.7,2.7 -12.0,0.0 -2.7,-2.7" fill="#ffd43b" class="pulse-slow"/>
+    <circle cx="-46" cy="0" r="5.8" fill="#2dd4bf" class="orb-1"/>
+    <circle cx="0" cy="-46" r="5.8" fill="#fbbf24" class="orb-2"/>
+    <circle cx="46" cy="0" r="5.8" fill="#38bdf8" class="orb-3"/>
+    <circle cx="0" cy="46" r="5.8" fill="#c084fc" class="orb-4"/>
+    <text x="0" y="83" text-anchor="middle" fill="#64748b" font-size="10.5" class="mono">4 HARNESS LANES</text>
+  </g>
+
+  <!-- Center Brand Block (cleanly centered LYRASTACK without Chinese nickname) -->
+  <text x="600" y="52" text-anchor="middle" fill="#ffd43b" font-size="12" letter-spacing="2.6" class="mono">★  CODEX-NATIVE PSTACK  ·  MULTI-MODEL HARNESS  ★</text>
+
+  <text x="600" y="118" text-anchor="middle" fill="url(#titleGrad)" font-size="58" class="title">LYRASTACK</text>
+
+  <text x="600" y="152" text-anchor="middle" fill="#94a3b8" font-size="15.2" class="sub">61 Explicit Skills  ·  23 Poteto Playbooks  ·  17 Workflow Roles  ·  Authority-Bounded Panels</text>
+
+  <!-- 4 compact color pills (total width 668, centered at x=266) -->
+  <g transform="translate(266, 170)">
+    <rect x="0" y="0" width="146" height="24" rx="12" fill="#0b2a2a" stroke="#33476b" stroke-width="1"/>
+    <circle cx="15" cy="12" r="4" fill="#2dd4bf" class="orb-1"/>
+    <text x="81" y="16" text-anchor="middle" fill="#2dd4bf" font-size="11.2" class="mono">Codex 白龙娘</text>
+
+    <rect x="162" y="0" width="148" height="24" rx="12" fill="#2e220c" stroke="#33476b" stroke-width="1"/>
+    <circle cx="177" cy="12" r="4" fill="#fbbf24" class="orb-2"/>
+    <text x="244" y="16" text-anchor="middle" fill="#fbbf24" font-size="11.2" class="mono">Kimi Code CLI</text>
+
+    <rect x="326" y="0" width="168" height="24" rx="12" fill="#0c223d" stroke="#33476b" stroke-width="1"/>
+    <circle cx="341" cy="12" r="4" fill="#38bdf8" class="orb-3"/>
+    <text x="418" y="16" text-anchor="middle" fill="#38bdf8" font-size="11.2" class="mono">DSH Crew X 大肥鱼</text>
+
+    <rect x="510" y="0" width="158" height="24" rx="12" fill="#24133a" stroke="#33476b" stroke-width="1"/>
+    <circle cx="525" cy="12" r="4" fill="#c084fc" class="orb-4"/>
+    <text x="596" y="16" text-anchor="middle" fill="#c084fc" font-size="11.2" class="mono">Antigravity 娘</text>
+  </g>
+
+  <line x1="36" y1="205" x2="1164" y2="205" stroke="url(#railGrad)" stroke-width="2" stroke-opacity="0.35"/>
+  <line x1="36" y1="205" x2="1164" y2="205" stroke="url(#railGrad)" stroke-width="2.5" class="rail-flow"/>
+</svg>

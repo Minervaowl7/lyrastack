@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 138" width="1200" height="138" role="img" aria-label="LyraStack Footer — Write less, verify deeper">
+  <defs>
+    <linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#eef4fc"/>
+      <stop offset="100%" stop-color="#e2ecf8"/>
+    </linearGradient>
+    <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.1"/>
+      <stop offset="25%" stop-color="#2563eb" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#d97706" stop-opacity="0.95"/>
+      <stop offset="75%" stop-color="#b45309" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .hdr { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 800; letter-spacing: 3px; }
+    .sub { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; font-weight: 600; }
+    .twinkle { animation: tw 6s ease-in-out infinite; }
+    .twinkle2 { animation: tw 6s ease-in-out 2.5s infinite; }
+    @keyframes tw { 0%, 100% { opacity: 0.48; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .twinkle, .twinkle2 { animation: none !important; } }
+  </style>
+
+  <rect x="2" y="2" width="1196" height="134" rx="16" fill="url(#fbg)" stroke="#cbd5e1" stroke-width="1.3"/>
+  <!-- Graceful horizon arc cradling the motto from below -->
+  <path d="M 70 120 Q 600 84 1130 120" fill="none" stroke="url(#arcGrad)" stroke-width="1.8"/>
+
+  <circle cx="176" cy="44" r="2.2" fill="#0d9488" class="twinkle"/>
+  <circle cx="250" cy="76" r="1.8" fill="#2563eb" class="twinkle2"/>
+  <circle cx="950" cy="76" r="1.8" fill="#b45309" class="twinkle"/>
+  <circle cx="1024" cy="44" r="2.2" fill="#7c3aed" class="twinkle2"/>
+
+  <polygon points="600.0,17.0 602.5,25.5 611.0,28.0 602.5,30.5 600.0,39.0 597.5,30.5 589.0,28.0 597.5,25.5" fill="#d97706" class="twinkle"/>
+  <text x="600" y="58" text-anchor="middle" fill="#0f172a" font-size="16" class="hdr">LYRASTACK  ·  PSTACK × CODEX</text>
+  <text x="600" y="83" text-anchor="middle" fill="#475569" font-size="13.5" class="sub">写更少、更硬的代码，顺便让大肥鱼给 Codex 打工。  ·  Write less, verify deeper.</text>
+
+  <g transform="translate(546, 118)">
+    <circle cx="0" cy="0" r="3.6" fill="#0d9488"/>
+    <circle cx="36" cy="0" r="3.6" fill="#2563eb"/>
+    <circle cx="72" cy="0" r="3.6" fill="#b45309"/>
+    <circle cx="108" cy="0" r="3.6" fill="#7c3aed"/>
+  </g>
+</svg>

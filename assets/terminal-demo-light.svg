@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 392" width="1120" height="392" role="img" aria-label="Simulated LyraStack CLI install and multi-model panel check output">
+  <defs>
+    <linearGradient id="topBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="33%" stop-color="#2563eb"/>
+      <stop offset="66%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .mono { font-family: 'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12.8px; }
+    .mono-sm { font-family: 'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11.4px; }
+    .blink { animation: blink 1.15s step-end infinite; }
+    .scan { stroke-dasharray: 120 1000; animation: scan 7s linear infinite; }
+    .ok-glow { animation: okPulse 4.5s ease-in-out infinite; }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes scan { from { stroke-dashoffset: 1120; } to { stroke-dashoffset: 0; } }
+    @keyframes okPulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .blink, .scan, .ok-glow { animation: none !important; }
+    }
+  </style>
+
+  <rect x="2" y="2" width="1116" height="388" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M 16 2 H 1104 A 14 14 0 0 1 1118 16 V 42 H 2 V 16 A 14 14 0 0 1 16 2 Z" fill="#f1f5f9"/>
+  <line x1="2" y1="42" x2="1118" y2="42" stroke="#dbe4f0" stroke-width="1"/>
+  <line x1="16" y1="42" x2="1104" y2="42" stroke="url(#topBar)" stroke-width="2" class="scan"/>
+
+  <circle cx="24" cy="22" r="5.5" fill="#f87171"/>
+  <circle cx="44" cy="22" r="5.5" fill="#fbbf24"/>
+  <circle cx="64" cy="22" r="5.5" fill="#34d399"/>
+
+  <text x="88" y="26" fill="#475569" class="mono-sm">lyrastack — codex plugin &amp; multi-model panel receipt</text>
+
+  <rect x="780" y="10" width="320" height="24" rx="12" fill="#e8effa" stroke="#d97706" stroke-width="1"/>
+  <text x="940" y="26" text-anchor="middle" fill="#d97706" class="mono-sm">SIMULATED PREVIEW · 真实 CLI 输出结构</text>
+
+  <text x="26" y="72" fill="#0d9488" class="mono">❯</text>
+  <text x="44" y="72" fill="#0f172a" class="mono">codex plugin marketplace add https://github.com/Minervaowl7/lyrastack &amp;&amp; codex plugin add lyrastack@lyrastack-local</text>
+  <text x="44" y="96" fill="#059669" class="mono">✓</text>
+  <text x="62" y="96" fill="#475569" class="mono">Installed lyrastack@lyrastack-local (v0.1.3 · 61 explicit skills · 23 playbooks · 17 workflow roles)</text>
+
+  <text x="26" y="130" fill="#d97706" class="mono">❯</text>
+  <text x="44" y="130" fill="#0f172a" class="mono">node scripts/check-panel.mjs --live</text>
+  <text x="380" y="130" fill="#64748b" class="mono-sm"># synthetic interval check: x &gt; 2 &amp;&amp; x &lt;= 5 vs [2, 5) → expected [2, 5]</text>
+
+  <!-- Table Header -->
+  <rect x="26" y="148" width="1068" height="28" rx="6" fill="#e8effa" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="42" y="166" fill="#475569" class="mono-sm">PROVIDER</text>
+  <text x="210" y="166" fill="#475569" class="mono-sm">MODEL / EFFORT</text>
+  <text x="556" y="166" fill="#475569" class="mono-sm">ISOLATION / HUB</text>
+  <text x="812" y="166" fill="#475569" class="mono-sm">RECEIPT FIELD</text>
+  <text x="990" y="166" fill="#475569" class="mono-sm">STATUS</text>
+
+  <!-- Row 1: Codex -->
+  <rect x="26" y="182" width="1068" height="34" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="42" cy="199" r="4.5" fill="#0d9488"/>
+  <text x="56" y="203" fill="#0d9488" class="mono">codex</text>
+  <text x="210" y="203" fill="#0f172a" class="mono">strong-model (xhigh)</text>
+  <text x="556" y="203" fill="#475569" class="mono-sm">ephemeral --sandbox read-only</text>
+  <text x="812" y="203" fill="#475569" class="mono-sm">durationMs (live)</text>
+  <rect x="984" y="189" width="84" height="20" rx="10" fill="#e6f9f1" stroke="#059669" stroke-width="1"/>
+  <text x="1026" y="203" text-anchor="middle" fill="#059669" class="mono-sm ok-glow">ok [2,5]</text>
+
+  <!-- Row 2: DSH Crew X -->
+  <rect x="26" y="222" width="1068" height="34" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="42" cy="239" r="4.5" fill="#2563eb"/>
+  <text x="56" y="243" fill="#2563eb" class="mono">dsh-crew-x</text>
+  <text x="210" y="243" fill="#0f172a" class="mono">configured crew binding</text>
+  <text x="556" y="243" fill="#475569" class="mono-sm">MCP read-only · hub: desktop</text>
+  <text x="812" y="243" fill="#475569" class="mono-sm">durationMs (live)</text>
+  <rect x="984" y="229" width="84" height="20" rx="10" fill="#e6f9f1" stroke="#059669" stroke-width="1"/>
+  <text x="1026" y="243" text-anchor="middle" fill="#059669" class="mono-sm ok-glow">ok [2,5]</text>
+
+  <!-- Row 3: Kimi Code -->
+  <rect x="26" y="262" width="1068" height="34" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="42" cy="279" r="4.5" fill="#b45309"/>
+  <text x="56" y="283" fill="#b45309" class="mono">kimi-code</text>
+  <text x="210" y="283" fill="#0f172a" class="mono">kimi-code/k3.1-pro (+k3.2-flash max)</text>
+  <text x="556" y="283" fill="#475569" class="mono-sm">detached HEAD clone · no remote</text>
+  <text x="812" y="283" fill="#475569" class="mono-sm">durationMs (live)</text>
+  <rect x="984" y="269" width="84" height="20" rx="10" fill="#e6f9f1" stroke="#059669" stroke-width="1"/>
+  <text x="1026" y="283" text-anchor="middle" fill="#059669" class="mono-sm ok-glow">ok [2,5]</text>
+
+  <!-- Row 4: Antigravity -->
+  <rect x="26" y="302" width="1068" height="34" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="42" cy="319" r="4.5" fill="#7c3aed"/>
+  <text x="56" y="323" fill="#7c3aed" class="mono">agy-neon</text>
+  <text x="210" y="323" fill="#0f172a" class="mono">gemini-4-neon-high (+helium medium)</text>
+  <text x="556" y="323" fill="#475569" class="mono-sm">--mode plan · detached snapshot</text>
+  <text x="812" y="323" fill="#475569" class="mono-sm">durationMs (live)</text>
+  <rect x="984" y="309" width="84" height="20" rx="10" fill="#e6f9f1" stroke="#059669" stroke-width="1"/>
+  <text x="1026" y="323" text-anchor="middle" fill="#059669" class="mono-sm ok-glow">ok [2,5]</text>
+
+  <text x="26" y="366" fill="#0284c7" class="mono">❯</text>
+  <text x="44" y="366" fill="#475569" class="mono">$poteto-mode reproduce the retry duplicate-row bug, fix root cause, and verify both modes.</text>
+  <rect x="742" y="353" width="8.5" height="16" rx="1.5" fill="#d97706" class="blink"/>
+</svg>
