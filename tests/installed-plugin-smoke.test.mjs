@@ -84,7 +84,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   ]);
   await fs.cp(root, pluginSource, {
     recursive: true,
-    filter: (source) => !source.split(path.sep).some((part) => part === ".git" || part === "node_modules"),
+    filter: (source) => !source.split(path.sep).some((part) => part === ".git" || part === ".codegraph" || part === "node_modules"),
   });
   const sourceManifest = JSON.parse(await fs.readFile(path.join(pluginSource, ".codex-plugin/plugin.json"), "utf8"));
   const pluginId = `${sourceManifest.name}@lyrastack-local`;

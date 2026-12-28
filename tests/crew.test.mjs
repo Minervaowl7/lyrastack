@@ -48,7 +48,26 @@ test("Crew emits a one-shot, asynchronous read-only MCP call for the effective t
   }
 });
 
-test("Crew requires a live, enabled, explicitly allowed provider/model pair", () => {
+test("Crew defers cold start to dispatch only for an explicitly enabled web-capable target", () => {
+  const offline = { hub_reachable: false, hub_auto_start: true, hub_target: "auto" };
+  for (const hub_target of ["auto", "web"]) {
+    const result = build({ ...offline, hub_target });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), JSON.parse(build({}).stdout));
+  }
+  for (const option of [
+    { enabled: false },
+    { hub_target: "desktop" },
+    { hub_target: "typo" },
+    { hub_auto_start: false },
+    { hub_auto_start: "true" },
+    { hub_reachable: null },
+    { allowed_bindings: [] },
+  ])
+    assert.equal(build({ ...offline, ...option }).status, 1);
+});
+
+test("Crew requires an enabled session and an explicitly allowed provider/model pair", () => {
   for (const override of [
     { enabled: false },
     { hub_reachable: false },

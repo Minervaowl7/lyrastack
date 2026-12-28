@@ -7,6 +7,8 @@ description: "Configure LyraStack workflow roles, budgets, panels, DSH Crew X, K
 
 Start with [workflow setup](references/workflows.md) for a general setup or model request. Inspect current settings and present the 17 role choices including the four panel lists. A request for workflow settings does not require agent installation. Use [provider instructions](references/providers.md) only for external seats. Never initiate an external run during setup.
 
+For a requested connectivity check, read [provider instructions](references/providers.md) and preview the user panel first. A settings request alone never initiates a test.
+
 ## Optional named agents
 
 Install optional custom-agent profiles without making them part of the plugin manifest. Codex loads project profiles from `.codex/agents/*.toml` and user profiles from `~/.codex/agents/*.toml`. This skill's `agents/openai.yaml` is UI metadata only.

@@ -63,6 +63,33 @@ node scripts/routes.mjs resolve --role "how explorer" --project-root <repo>
 
 显式模型、推理强度及完整预设见[向导](../skills/setup-pstack/references/workflows.md)。配置写入使用同目录临时文件和排他锁。异常中断后若存在残留锁，先确认没有写入进程，再检查配置和锁文件。卸载插件会保留工作流设置。可移走对应层的配置文件恢复下一层默认值。
 
+## 多模型自检
+
+在受信任的插件根目录执行。只读取用户层的 `interrogate reviewers`，忽略项目覆盖。第一条只预览，后续命令会产生真实模型请求，可能计费。
+
+```text
+node scripts/check-panel.mjs
+node scripts/check-panel.mjs --live
+node scripts/check-panel.mjs --live --only dsh-crew-x
+node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
+```
+
+每席使用独立临时 Git 仓库和同一条合成区间题。席位可以并发，因此总耗时不等于各席之和。默认上限为 16 席。`--only` 接受 codex、dsh-crew-x、kimi-code、kimi-code-k3.2-flash-max、agy-neon、agy-helium。继承项没有可供独立 CLI 继承的父模型，返回 NO_PARENT。可用 `--codex` 指定受信任的宿主可执行文件。
+
+自检通过宿主读取原生模型目录，校验模型及推理档位，以只读临时会话提问。Crew 使用注册的只读 MCP，限定当前连接的目标为 Desktop。桌面关闭时默认报告 CREW_DESKTOP_OFFLINE。Windows 上显式启用 `--start-desktop` 后，若配置允许自动启动，会尝试打开当前用户安装的 DeepSeek Harness 并等待最多 45 秒。不会关闭已运行的桌面、启动 Web Hub 或写入全局设置。
+
+结果字段如下。自检不输出原始回答、命令、凭据或路径。
+
+| 字段 | 如何理解 |
+| --- | --- |
+| provider、model、effort | 通道、请求模型、推理档位。无法取得时留空 |
+| reportedModel | 运行时元数据报告的模型。空值表示缺少独立证据 |
+| durationMs | 本地端到端用时，含准备、等待与清理。不是纯推理耗时 |
+| status | ok 为答案匹配，unexpected_answer 为已应答但格式或内容不符，error 为调用失败 |
+| code、hubBefore、hubAfter | 失败类型或 Crew 派发前后的 Hub 状态 |
+
+退出码 0 表示预览完成或全部回答通过，1 表示至少一个席位未通过，2 表示参数或配置不可用。自检不自动重试。检查超时作业状态后再决定是否重跑。单次小题不能代表模型的总体能力。
+
 ## 外部能力
 
 - [DSH Crew X](../skills/setup-pstack/references/crew.md) 使用 MCP，要求 Hub 可达、已配置的档位及允许的绑定。只读并发，异步收集。普通 DSH CLI 不充当替代通道。

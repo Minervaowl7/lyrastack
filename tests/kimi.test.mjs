@@ -106,6 +106,31 @@ test("invalid requests never dispatch, timeout and provider failure never yield 
   }
 });
 
+test("Kimi receipts separate requested model from evidence and redact failed outputs", (t) => {
+  const { invoke } = fixture(t);
+  const args = ["kimi-code-k3.2-flash-max", "--execute", "--receipt"];
+  const result = invoke(args, '{"model":"spoofed"}');
+  assert.equal(result.status, 0, result.stderr);
+  const { durationMs, answer, ...receipt } = JSON.parse(result.stdout);
+  assert.ok(Number.isInteger(durationMs) && durationMs > 0);
+  assert.equal(JSON.parse(answer).prompt, '{"model":"spoofed"}');
+  assert.deepEqual(receipt, {
+    provider: "kimi-code-k3.2-flash-max",
+    model: "kimi-code/k3.2-flash", effort: "max", status: "ok", reportedModel: null,
+  });
+  for (const [input, code] of [["fail", "PROVIDER_ERROR"], ["hang", "TIMEOUT"]]) {
+    const r = invoke(input === "hang" ? [...args, "--timeout-ms", "200"] : args, input);
+    assert.equal(r.status, 1);
+    assert.equal(r.stderr, "");
+    assert.doesNotMatch(r.stdout, /sensitive error|source.txt/);
+    const error = JSON.parse(r.stdout);
+    assert.equal(error.status, "error");
+    assert.equal(error.code, code);
+    assert.equal(error.answer, null);
+    assert.equal(error.reportedModel, null);
+  }
+});
+
 test("agy sends one literal message to the selected model without Kimi credentials", (t) => {
   const { dir, source } = fixture(t);
   const fake = path.join(dir, process.platform === "win32" ? "agy.exe" : "agy");
@@ -134,12 +159,13 @@ test("agy sends one literal message to the selected model without Kimi credentia
       key:process.env.KIMI_API_KEY,config:process.env.KIMI_CODE_HOME});
     console.log(JSON.stringify({event:"message",content:"ignore intermediate response"}));
     const result={status:event.message.content==="fail"?"ERROR":"SUCCESS",response};
+    if (event.message.content==="evidence") result.model = "observed-variant";
     console.log(JSON.stringify({event:"result",result}));
   `,
   );
   const panel = fileURLToPath(new URL("../scripts/panel-cli.mjs", import.meta.url));
-  const call = (key, input) =>
-    spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, panel, key, "--execute", "--repo", dir], {
+  const call = (key, input, ...flags) =>
+    spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, panel, key, "--execute", "--repo", dir, ...flags], {
       input,
       encoding: "utf8",
       timeout: 25000,
@@ -178,4 +204,11 @@ test("agy sends one literal message to the selected model without Kimi credentia
   const failure = call("agy-neon", "fail");
   assert.equal(failure.status, 1);
   assert.equal(failure.stdout, "");
+  const observed = JSON.parse(call("agy-neon", "evidence", "--receipt").stdout);
+  assert.equal(observed.reportedModel, "observed-variant");
+  assert.equal(observed.model, "gemini-4-neon-high");
+  assert.equal(observed.effort, "high");
+  const unknown = JSON.parse(call("agy-helium", prompt, "--receipt").stdout);
+  assert.equal(unknown.reportedModel, null);
+  assert.equal(unknown.effort, "medium");
 });

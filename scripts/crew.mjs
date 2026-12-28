@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-function request(input, cwd) {
+export function canStartHub(config) {
+  return config?.hub_auto_start === true && ["auto", "web"].includes(config.hub_target);
+}
+
+export function crewRequest(input, cwd) {
   const { config, task } = input;
   if (
     Object.keys(input).some((key) => key !== "config" && key !== "task") ||
@@ -11,8 +16,9 @@ function request(input, cwd) {
   ) {
     throw new Error("Provide only config and a nonempty task");
   }
-  if (config?.enabled !== true || config.hub_reachable !== true) {
-    throw new Error("Crew requires an enabled session and a reachable hub");
+  const offline = config?.hub_reachable === false && canStartHub(config);
+  if (config?.enabled !== true || !(config.hub_reachable === true || offline)) {
+    throw new Error("Crew requires an enabled session and a reachable or auto-startable hub");
   }
 
   const tiers = new Map([
@@ -44,14 +50,15 @@ function request(input, cwd) {
   };
 }
 
-try {
-  const [flag, repo, ...extra] = process.argv.slice(2);
-  if (flag !== "--repo" || !repo || extra.length || !statSync(repo).isDirectory()) {
-    throw new Error("Usage: node scripts/crew.mjs --repo <directory> with JSON on stdin");
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  try {
+    const [flag, repo, ...extra] = process.argv.slice(2);
+    if (flag !== "--repo" || !repo || extra.length || !statSync(repo).isDirectory()) {
+      throw new Error("Usage: node scripts/crew.mjs --repo <directory> with JSON on stdin");
+    }
+    const input = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, ""));
+    console.log(JSON.stringify(crewRequest(input, realpathSync(repo))));
+  } catch (error) {
+    console.error(error instanceof SyntaxError ? "Invalid Crew input JSON" : error.message);
+    process.exitCode = 1;
   }
-  const input = JSON.parse(readFileSync(0, "utf8").replace(/^\uFEFF/, ""));
-  console.log(JSON.stringify(request(input, realpathSync(repo))));
-} catch (error) {
-  console.error(error instanceof SyntaxError ? "Invalid Crew input JSON" : error.message);
-  process.exitCode = 1;
-}

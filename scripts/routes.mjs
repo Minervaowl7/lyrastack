@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -223,9 +224,14 @@ function main() {
   return save(paths[args.scope], patch);
 }
 
-try {
-  console.log(JSON.stringify(main(), null, 2));
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
+export function userReviewers(home = homedir()) {
+  return layer(path.join(home, ".lyrastack/config.json"))["interrogate reviewers"] ?? [];
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  try {
+    console.log(JSON.stringify(main(), null, 2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }

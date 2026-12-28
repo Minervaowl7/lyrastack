@@ -1,11 +1,12 @@
 {
   "name": "lyrastack",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Verification entry point for the Codex-native pstack derivative",
   "type": "module",
   "scripts": {
     "test": "npm run verify:release",
+    "check:panel": "node scripts/check-panel.mjs",
     "test:offline": "node --test $(find tests -maxdepth 1 -name '*.test.mjs' ! -name 'installed-plugin-smoke.test.mjs' | sort)",
     "test:bun": "bun test --cwd skills/poteto-mode/scripts --timeout 30000 check-plan.test.ts watch-pr",
     "typecheck": "bun run --cwd skills/poteto-mode/scripts typecheck && npm --prefix skills/statechart/scripts run typecheck",

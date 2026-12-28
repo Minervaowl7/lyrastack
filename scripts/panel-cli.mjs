@@ -7,10 +7,17 @@ import { parseArgs } from "node:util";
 const models = new Map([
   ["kimi-code", { cli: "kimi", model: "kimi-code/k3.1-pro" }],
   ["kimi-code-k3.2-flash-max", { cli: "kimi", model: "kimi-code/k3.2-flash", effort: "max" }],
-  ["agy-neon", { cli: "agy", model: "gemini-4-neon-high" }],
-  ["agy-helium", { cli: "agy", model: "gemini-helium-medium" }],
+  ["agy-neon", { cli: "agy", model: "gemini-4-neon-high", effort: "high" }],
+  ["agy-helium", { cli: "agy", model: "gemini-helium-medium", effort: "medium" }],
 ]);
 const windows = process.platform === "win32";
+
+class PanelError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
 
 function executable(name) {
   for (const dir of process.env.PATH.split(path.delimiter).filter(path.isAbsolute)) {
@@ -21,7 +28,7 @@ function executable(name) {
     const binary = path.join(dir, windows ? name + ".exe" : name);
     if (existsSync(binary)) return [binary];
   }
-  throw new Error(name + " executable unavailable");
+  throw new PanelError("CLI_UNAVAILABLE", name + " executable unavailable");
 }
 
 async function readPrompt() {
@@ -45,9 +52,11 @@ function agyAnswer(output) {
     .filter((item) => item.event === "result");
   const result = turns[0]?.result;
   if (turns.length === 1 && result?.status === "SUCCESS" && typeof result.response === "string") {
-    return result.response;
+    const reportedModel = typeof result.model === "string" && /^[\w./:+-]{1,128}$/.test(result.model)
+      ? result.model : null;
+    return { answer: result.response, reportedModel };
   }
-  return "";
+  return null;
 }
 
 function ask(cwd, env, { cli, model, effort }, prompt, timeout) {
@@ -70,8 +79,8 @@ function ask(cwd, env, { cli, model, effort }, prompt, timeout) {
     for (const key of ["KIMI_CODE_HOME", "KIMI_API_KEY"]) {
       if (process.env[key]) env[key] = process.env[key];
     }
+    if (effort) env.KIMI_MODEL_THINKING_EFFORT = effort;
   }
-  if (effort) env.KIMI_MODEL_THINKING_EFFORT = effort;
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, {
       cwd,
@@ -101,43 +110,49 @@ function ask(cwd, env, { cli, model, effort }, prompt, timeout) {
         }
       }
     }
-    const timer = setTimeout(() => stop(cli + " timed out"), timeout);
+    const timer = setTimeout(() => stop(new PanelError("TIMEOUT", cli + " timed out")), timeout);
     child.on("error", () => {
-      failure = cli + " failed to start";
+      failure = new PanelError("CLI_UNAVAILABLE", cli + " failed to start");
     });
-    child.stdin.on("error", () => stop(cli + " rejected stdin"));
+    child.stdin.on("error", () => stop(new PanelError("STDIN_ERROR", cli + " rejected stdin")));
     child.stdin.end(prompt);
     child.stdout.on("data", (chunk) => {
-      if ((size += chunk.length) > 4 * 1024 * 1024) stop(cli + " response exceeds 4 MiB");
+      if ((size += chunk.length) > 4 * 1024 * 1024)
+        stop(new PanelError("OUTPUT_LIMIT", cli + " response exceeds 4 MiB"));
       else chunks.push(chunk);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      let answer = Buffer.concat(chunks).toString("utf8");
-      if (cli === "agy" && !failure && code === 0) {
-        try {
-          answer = agyAnswer(answer);
-        } catch {
-          failure = "agy returned malformed events";
-        }
+      if (failure) return reject(failure);
+      if (code !== 0) return reject(new PanelError("PROVIDER_ERROR", cli + " returned no valid response"));
+      const output = Buffer.concat(chunks).toString("utf8");
+      try {
+        const result = cli === "agy" ? agyAnswer(output) : { answer: output, reportedModel: null };
+        if (!result?.answer.trim()) return reject(new PanelError("INVALID_RESPONSE", cli + " returned no valid response"));
+        resolve(result);
+      } catch {
+        reject(new PanelError("INVALID_RESPONSE", "agy returned malformed events"));
       }
-      if (failure || code !== 0 || !answer.trim())
-        reject(new Error(failure || cli + " returned no valid response"));
-      else resolve(answer);
     });
   });
 }
 
-async function run() {
+async function run(receipt) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       execute: { type: "boolean" },
+      receipt: { type: "boolean" },
       repo: { type: "string" },
       "timeout-ms": { type: "string", default: "300000" },
     },
   });
   const route = models.get(positionals[0]);
+  if (route) {
+    receipt.provider = positionals[0];
+    receipt.model = route.model;
+    receipt.effort = route.effort ?? null;
+  }
   const timeout = Number(values["timeout-ms"]);
   if (
     !route ||
@@ -148,7 +163,8 @@ async function run() {
     timeout < 1 ||
     timeout > 1800000
   ) {
-    throw new Error(
+    throw new PanelError(
+      "INVALID_ARGUMENTS",
       "expected a panel route, --execute --repo <local path> and optional --timeout-ms (1..1800000)",
     );
   }
@@ -197,7 +213,7 @@ async function run() {
       execFileSync(git, ["-C", snapshot, "remote", "remove", "origin"], options);
       execFileSync(git, ["-C", snapshot, "-c", "core.symlinks=false", "checkout", "--detach", "HEAD"], options);
     } catch {
-      throw new Error("unable to prepare detached Git snapshot");
+      throw new PanelError("SNAPSHOT_ERROR", "unable to prepare detached Git snapshot");
     }
     return await ask(snapshot, env, route, prompt, timeout);
   } finally {
@@ -205,9 +221,19 @@ async function run() {
   }
 }
 
+const started = performance.now();
+const structured = process.argv.slice(2).includes("--receipt");
+const receipt = { provider: null, model: null, effort: null, answer: null, reportedModel: null };
 try {
-  process.stdout.write(await run());
+  Object.assign(receipt, await run(receipt), { status: "ok" });
+  if (!structured) process.stdout.write(receipt.answer);
 } catch (error) {
-  console.error(error.message);
+  receipt.status = "error";
+  receipt.code = error instanceof PanelError ? error.code : "PANEL_ERROR";
+  if (!structured) console.error(error.message);
   process.exitCode = 1;
+}
+if (structured) {
+  receipt.durationMs = Math.round(performance.now() - started);
+  console.log(JSON.stringify(receipt));
 }

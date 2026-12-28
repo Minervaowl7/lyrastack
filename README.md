@@ -37,6 +37,10 @@ $poteto-mode add a --json flag to this command. Keep text output byte-identical.
 
 Start a new task after installation so Codex reloads the plugin catalog. See [Set up pstack](./docs/guide/01-setup.md) for the complete walkthrough.
 
+## 多模型连通性自检
+
+在插件根目录运行 `node scripts/check-panel.mjs` 预览用户级审查席位。加 `--live` 才会真实调用模型，可能计费。自检使用临时样例，每席独立计时。DSH 仅连 Desktop。[自检与回执说明](docs/lyrastack.md#多模型自检)
+
 ## Optional agent profiles
 
 The skills work without custom agent profiles. Use `$setup-pstack` to configure workflow roles independently of these two optional profiles:

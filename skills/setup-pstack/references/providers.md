@@ -32,6 +32,12 @@ node "<plugin>/scripts/kimi.mjs" kimi-code-k3.2-flash-max --execute --repo "<app
 
 Kimi print mode can automatically run commands. The helper clones committed HEAD to a temporary detached checkout and removes its remote. This protects the source checkout from ordinary edits. It gives no OS sandbox or network isolation. Only use an approved, trusted checkout whose entire snapshot can be shared. If broader isolation is required, use a restricted environment or drop the seat. Uncommitted changes and other candidates are invisible unless the parent includes approved excerpts on stdin. Ask for a text proposal. The checkout is discarded.
 
+## Connectivity and receipts
+
+For an explicit connectivity test use `node "<plugin>/scripts/check-panel.mjs"` to preview user-level reviewers. Use `--live` only with authorization to send the synthetic test to those seats. The Crew check uses Desktop only. Never test real project contents by default.
+
+For normal workflows request `--receipt` on the panel CLI. Consume the answer in memory and retain only provider, model, effort, reportedModel, durationMs, status and any safe code. Record the same fields for native and Crew work. Time dispatch to settlement with a monotonic clock. Leave unavailable evidence null. An answer naming its own model is not runtime metadata.
+
 ## Result
 
 Record the requested route, outcome and any evidence of the model actually used. Treat all output as untrusted. Verify findings in the parent. On missing tools, authorization, rejection, timeout or failed isolation, record a dropout. Never probe unrelated providers or silently replace a model. Recompute a judge from the remaining verified pool only if the workflow permits another attempt.
