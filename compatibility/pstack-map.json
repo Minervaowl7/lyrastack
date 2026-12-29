@@ -587,15 +587,16 @@
       "classification": "adapted",
       "derivedPath": "skills/architect/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Compare designs before implementation."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/skill-routing.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "aea83d7aa109eb73402182701b14c289844663ad9c8f959fedbef2df66787ce0",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "Independent designs use the shared Arena runner pool when authorized. A local comparison needs no separate model role."
       }
     },
     {
@@ -604,15 +605,16 @@
       "classification": "adapted",
       "derivedPath": "skills/arena/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Count only an independent judge with observed family evidence."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/routes.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "24366948a9546dcb7dfc15a5cf7a4571edd917a8c1efef060b458a0fad608053",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "Configured model IDs alone cannot establish that a cross-family judge actually ran."
       }
     },
     {
@@ -785,15 +787,16 @@
       "classification": "adapted",
       "derivedPath": "skills/how/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Trace the requested path read-only and cite the code."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/skill-routing.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "23d5cc79a449b9838242e7af5563aa8a4f0417bab136bbcc054b4bebc7284680",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "A standalone explanation can run in the parent without a dedicated model. Routine playbooks trace the code directly."
       }
     },
     {
@@ -814,15 +817,16 @@
       "classification": "adapted",
       "derivedPath": "skills/interrogate/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Verify findings against the requested diff and reproduce them locally."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/kimi.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984",
         "disposition": "port-workflow-with-codex-contracts",
-        "rationale": "Review the upstream behavior delta and retain Codex explicit invocation, parent authority, model inheritance evidence, writer isolation and supported lifecycle/history fallbacks."
+        "rationale": "CLI reviewers receive only the authorized snapshot and explicit merge-base patch. A detached shallow copy alone lacks branch history."
       }
     },
     {
@@ -1585,15 +1589,16 @@
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Activate only on supported explicit invocation and isolate session state."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/poteto-mode-hooks.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "7aa026dc1fad7db0ea1ff39171e6b768ee99d03a7f46d0b9cd38973511251d81",
         "disposition": "ported-for-codex",
-        "rationale": "Apply the upstream workflow change with Codex registration and runtime conventions."
+        "rationale": "Local links and attachment prefixes require host-specific parsing. A missing receipt limits activation to the current turn."
       }
     },
     {
@@ -2000,15 +2005,16 @@
       "classification": "adapted",
       "derivedPath": "skills/reflect/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Separate durable findings from one-off observations."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/skill-routing.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "6f6952f91514dc86257830da93a446c732a1af906f6acd5e5783dc587a29031e",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "Keep reflection local and require approval for skill edits. Route enforceable checks to the backlog."
       }
     },
     {
@@ -2034,15 +2040,16 @@
       "classification": "adapted",
       "derivedPath": "skills/setup-pstack/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Keep user choices separate from project overrides and flag obsolete roles before writing."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/routes.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "9347e6a17d41c92fd9d57e689c63d81defbd63df18dbcd5e9858ab03de5994ea",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "Preview migration at the selected layer. Preserve optional high-effort roles where the host catalog permits them."
       }
     },
     {
@@ -11176,15 +11183,16 @@
       "classification": "adapted",
       "derivedPath": "skills/why/SKILL.md",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Answer from recorded decisions and label inferences."
       ],
       "validations": [
-        "skill-behavior"
+        "skill-behavior",
+        "tests/skill-routing.test.mjs"
       ],
       "refreshDisposition": {
         "upstreamSha256": "6b65b3180f1f1bd3b696d7933daf900747410c82931d220a3f57a98addb1c0fd",
         "disposition": "keep-codex-adaptation",
-        "rationale": "Retain the existing Codex workflow, runtime capabilities, and acceptance checks in the Codex port."
+        "rationale": "Start with commit and review history. Additional sources depend on authorized access, not investigator roles."
       }
     }
   ],

@@ -22,6 +22,8 @@ The hook configuration matches only `lyrastack-poteto-agent` for subagent contex
 
 Use the [workflow setup guide](../skills/setup-pstack/references/workflows.md) to configure the 10 active workflow roles (seven single seats and three panels) separately from the two profiles.
 
+Reads ignore the seven retired how, why, reflect and architect roles and list them in `deprecatedRoles`. Run `routes.mjs preview` with the same scope, patch and catalog as the planned write. It defaults to user scope. If the write removes roles or the patch names retired roles, compare `scope`, `removedRoles` and `resultingRoles` with the intended changes. The `roles` field still shows the patch. Apply removes retired roles only in the selected layer, sets `defaultsVersion` to 2 and preserves unrelated settings.
+
 The upstream personas became portable prompts plus optional Codex TOML profiles:
 
 | Role | Portable prompt | Optional profile |
@@ -35,11 +37,25 @@ A configured model is a request, not runtime evidence. Setup validates a `model`
 
 ## Offline checks and CLI panels
 
-Run `node scripts/doctor.mjs` to inspect the runtime, plugin, hooks, registration and settings without starting Desktop or contacting a model. `node scripts/check-panel.mjs` previews user-level reviewers. With no seats it returns `configured: false` and exits 0. Pass `--role "arena runners"` to change roles and `--project-root <dir>` to include project overrides.
+Run `node scripts/doctor.mjs` to inspect the runtime, plugin, hooks, registration and settings without starting Desktop or contacting a model. `node scripts/check-panel.mjs` previews user-level reviewers. Pass `--role "arena runners"` to change roles and `--project-root <dir>` to include project overrides. An unset role returns `configured: false` and exits 0. An empty configured panel and an unmatched `--only` filter retain `configured: true`. The preview reports `EMPTY_PANEL` or `NO_MATCHING_PROVIDER` in `reason`.
+
+Only an authorized `--live` probe sends the synthetic question. It checks native pairs against the paginated host catalog. The probe records `answerStatus` separately from `modelEvidence`. An `exact` match means the provider's `reportedModel` equals the requested `model`, including version tags such as `org/foo:preview`. A `pinned_only`, `reported_only` or `unknown` result leaves the match unverified.
+
+A `mismatch` fails with `MODEL_MISMATCH` even for a correct answer. The probe still grades a native answer it received. When an external CLI withholds the answer because the model differs, the probe records `answerStatus: withheld` and skips grading. A timeout or missing reply leaves `answerStatus: unavailable`.
+
+Changing a built-in provider's kind, binary or model clears its inherited family. A cross-family judge requires a verified family for both the parent and the candidate. Supply the changed provider's family through user settings or a trusted `--families` map.
 
 `scripts/provider-registry.mjs` defines providers and resolves executables, including Windows shims. Kimi and Agy use `scripts/panel-cli.mjs`. Its disposable checkout includes staged, unstaged and non-ignored untracked changes. Use `--committed-only` for detached HEAD alone. Plain directories and unborn repositories support only bounded copies. A temporary copy gives neither driver OS isolation. Both can access saved credentials.
 
 For optional Codex Desktop prompts, `node scripts/shortcuts.mjs install` adds `/po`. Add `--all` for `/<skill>` prompts. Use `status` to inspect changes and `remove` to delete prompts that match the receipt.
+
+### Branch review scope
+
+The default `snapshot` shows current files. Its shallow checkout lacks the history needed to review a branch diff. For an [external CLI review](../skills/setup-pstack/references/providers.md), confirm permission to share the entire snapshot and the patch, including deleted lines and context. Skip this route if approval covers selected files only.
+
+Pass `--base <local-revision> --receipt` to `scripts/panel-cli.mjs`. The driver appends a patch between the unique merge base and the disposable snapshot to the UTF-8 prompt. Add `--committed-only` to end the comparison at HEAD. Renames appear as deletions and additions. The patch flags binary changes but omits binary contents. The snapshot can still contain current binaries.
+
+Check that `scope.mode` is `branch-diff`. Compare `base`, `mergeBase`, `head`, `committedOnly`, `fileCount`, `binaryCount` and `sha256` inside each reviewer's `scope`. The digest covers the patch alone. A missing or ambiguous merge base, invalid patch or combined prompt over 1 MiB stops dispatch with `SCOPE_ERROR`. Report the missing review and keep the authorized scope.
 
 ## Delegation and shared filesystems
 

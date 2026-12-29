@@ -5,8 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkCrew } from "./crew-check.mjs";
-import { hostQuery } from "./host-query.mjs";
+import { normalizeModels, queryModels } from "./host-query.mjs";
 import { isNodeCommand } from "./crew.mjs";
+import { modelIdentity, safeId } from "./model-identity.mjs";
+import { nativeTurn } from "./native-turn.mjs";
 import { invocation, resolveBinary } from "./provider-registry.mjs";
 import { workflowSeats } from "./routes.mjs";
 
@@ -16,10 +18,6 @@ const prompt =
   "Review only this synthetic JS expression. No tools, network or files. For integers x, x>2 && x<=5 is supposed to accept [2,5). Return only the two wrong inputs in ascending order as a JSON array.";
 const fail = (code) => Object.assign(new Error(code), { code });
 const provider = (seat) => (typeof seat === "string" ? seat : "codex");
-const safeId = (value) =>
-  typeof value === "string" && /^[a-z0-9_.+-]+(?:\/[a-z0-9_.+-]+)?$/i.test(value) && value.length <= 128
-    ? value
-    : null;
 
 function invoke(bin, args, cwd, input = "", timeout = timeoutMs) {
   if (!bin) throw fail("CLI_UNAVAILABLE");
@@ -37,14 +35,9 @@ function invoke(bin, args, cwd, input = "", timeout = timeoutMs) {
 }
 
 export async function native(binary, repo, seat, catalog) {
-  if (
-    !catalog?.some(
-      (m) =>
-        m.model === seat.model &&
-        m.supportedReasoningEfforts.some((e) => e.reasoningEffort === seat.reasoning_effort),
-    )
-  )
-    throw fail(catalog ? "PAIR_UNAVAILABLE" : "CATALOG_UNAVAILABLE");
+  if (!catalog) throw fail("CATALOG_UNAVAILABLE");
+  if (!normalizeModels(catalog).some((m) => m.slug === seat.model && m.reasoning_efforts.includes(seat.reasoning_effort)))
+    throw fail("PAIR_UNAVAILABLE");
   const r = await invoke(
     binary,
     [
@@ -65,20 +58,8 @@ export async function native(binary, repo, seat, catalog) {
     prompt,
   );
   if (!r.ok) throw fail("NATIVE_EXIT");
-  const events = [];
-  for (const line of r.stdout.split(/\r?\n/)) {
-    if (!line.trimStart().startsWith("{")) continue;
-    try {
-      events.push(JSON.parse(line));
-    } catch {
-      continue;
-    }
-  }
-  const turn = events.findLast((e) => e.type === "turn.completed");
-  if (!turn || events.some((e) => e.type === "turn.failed")) throw fail("NATIVE_FAILED");
-  const answer = events.findLast((e) => e.type === "item.completed" && e.item?.type === "agent_message")?.item
-    .text;
-  return { answer, reportedModel: turn.model ?? null };
+  const { answer, reportedModel } = nativeTurn(r.stdout);
+  return { answer, reportedModel };
 }
 
 function launchDesktop() {
@@ -165,27 +146,34 @@ export async function measure(seat, run) {
   const start = performance.now();
   const row = {
     provider: provider(seat),
-    model: safeId(seat.model),
+    ...modelIdentity(seat.model, null),
     effort: safeId(seat.reasoning_effort),
-    reportedModel: null,
+    answerStatus: "unavailable",
     status: "error",
   };
   try {
     const data = await run();
-    row.model = safeId(data.model) ?? row.model;
-    row.effort = safeId(data.effort) ?? row.effort;
-    row.reportedModel = safeId(data.reportedModel);
+    Object.assign(row, modelIdentity(seat.model ?? data.model, data.reportedModel));
+    row.effort = safeId(seat.reasoning_effort ?? data.effort);
     if (row.provider === "dsh-crew-x") {
       row.hubBefore = safeId(data.hubBefore);
       row.hubAfter = safeId(data.hubAfter);
     }
-    if (data.status === "error") throw fail(data.code);
-    if (typeof data.answer !== "string" || !data.answer.trim()) throw fail("EMPTY_REPLY");
-    let answer = data.answer.trim();
+    if (data.status === "error") {
+      if (data.code === "MODEL_MISMATCH") {
+        row.modelEvidence = "mismatch";
+        row.answerStatus = "withheld";
+      }
+      throw fail(data.code);
+    }
+    let answer = typeof data.answer === "string" ? data.answer.trim() : "";
     if (row.provider === "dsh-crew-x" && /^VERDICT:\s*(?:FAIL|PASS)\s*\r?\nFINDINGS:/i.test(answer)) {
       answer = answer.split(/\r?\n/).at(-1).trim();
     }
-    row.status = /^(?:•\s*)?\[\s*2\s*,\s*5\s*\]$/.test(answer) ? "ok" : "unexpected_answer";
+    if (answer) row.answerStatus = /^(?:•\s*)?\[\s*2\s*,\s*5\s*\]$/.test(answer) ? "ok" : "unexpected_answer";
+    if (row.modelEvidence === "mismatch") throw fail("MODEL_MISMATCH");
+    if (!answer) throw fail("EMPTY_REPLY");
+    row.status = row.answerStatus;
   } catch (error) {
     row.code = /^[A-Z][A-Z_0-9]{1,48}$/.test(error?.code ?? "") ? error.code : "CHECK_FAILED";
   }
@@ -207,13 +195,14 @@ async function main() {
   const { role, only, "project-root": root } = values;
   if (root === "" || root?.split(/[\\/]/).includes("..") || only === "" || values.codex === "")
     throw fail("INVALID_ARGUMENTS");
-  const { seats: configured, providers } = workflowSeats(role, root);
-  const seats = configured.filter((seat) => only === undefined || provider(seat) === only);
+  const { seats: allSeats, configured, providers } = workflowSeats(role, root);
+  const seats = allSeats.filter((seat) => only === undefined || provider(seat) === only);
   if ((!seats.length && values.live) || seats.length > 16) throw fail("SELECT_ONE_TO_SIXTEEN_CONFIGURED_SEATS");
   if (!values.live) {
-    const preview = { live: false, configured: seats.length > 0, role, seats };
-    if (!seats.length)
+    const preview = { live: false, configured, role, seats };
+    if (!configured)
       preview.nextStep = "Run $lyrastack:setup-pstack or node scripts/routes.mjs apply --scope user --preset portable";
+    else if (!seats.length) preview.reason = allSeats.length ? "NO_MATCHING_PROVIDER" : "EMPTY_PANEL";
     return preview;
   }
   let binary;
@@ -229,7 +218,7 @@ async function main() {
   if (binary && seats.some((s) => provider(s) === "codex")) {
     const cwd = mkdtempSync(path.join(tmpdir(), "lyra-catalog-"));
     try {
-      catalog = (await hostQuery(binary.resolvedPath, { cwd, env: process.env }, "model/list", { limit: 100 })).data;
+      catalog = await queryModels(binary.resolvedPath, { cwd, env: process.env, format: "raw" });
     } catch {
       catalog = null;
     } finally {
