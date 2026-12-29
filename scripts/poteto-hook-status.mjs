@@ -1,32 +1,10 @@
 #!/usr/bin/env node
 
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isEntrypoint, readSession } from "../hooks/scripts/poteto-mode-state.mjs";
 
-import { DEFAULT_TTL_MS, STATE_SCHEMA, projectFingerprint, readActiveState, statePaths } from "../hooks/scripts/poteto-mode-state.mjs";
-
-export async function hookStatus({ pluginData, sessionId, cwd, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
-  const targets = statePaths(pluginData, sessionId);
-  const fingerprint = projectFingerprint(cwd);
-  if (!targets || !fingerprint) return { status: "current-turn-only", reason: "stable-session-context-unavailable" };
-  const state = await readActiveState({ pluginData, sessionId, cwd, now, ttlMs });
-  if (!state) return { status: "current-turn-only", reason: "inactive-or-invalid-state" };
-  let receipt;
-  try {
-    receipt = JSON.parse(await fs.readFile(targets.receipt, "utf8"));
-  } catch {
-    return { status: "current-turn-only", reason: "trusted-hook-receipt-missing" };
-  }
-  const timestamp = Date.parse(receipt?.lastHookAt ?? "");
-  if (
-    receipt?.schema !== STATE_SCHEMA ||
-    receipt?.projectFingerprint !== fingerprint ||
-    !Number.isFinite(timestamp) ||
-    now - timestamp > ttlMs
-  ) {
-    return { status: "current-turn-only", reason: "trusted-hook-receipt-invalid" };
-  }
+export async function hookStatus(options) {
+  const { receipt, reason } = await readSession(options);
+  if (!receipt) return { status: "current-turn-only", reason };
   return { status: "active", reason: "trusted-hook-receipt-present", lastHookAt: receipt.lastHookAt };
 }
 
@@ -49,7 +27,7 @@ async function main() {
   if (result.status !== "active") process.exitCode = 2;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isEntrypoint(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

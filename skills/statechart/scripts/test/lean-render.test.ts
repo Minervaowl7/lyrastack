@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import fc from "fast-check";
 import { encodeText, renderFlow } from "../lean/backends/mermaid.ts";
 import type { Flow, FlowShape } from "../lean/ir.ts";
 
@@ -21,7 +20,7 @@ const PELE_OPTS = { limit: 1_000_000, outputLimit: 8_000_000, maxEdges: 10_000 }
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.join(here, "lean-corpus");
 const guide = fs.readFileSync(path.join(here, "../../references/render.md"), "utf8");
-const cssMatch = guide.match(/```css\n([\s\S]*?)```/);
+const cssMatch = guide.match(/```css\r?\n([\s\S]*?)```/);
 assert.ok(cssMatch, "references/render.md has no css block");
 const theme = cssMatch[1];
 
@@ -30,37 +29,56 @@ const cache = path.join(
   "statechart",
 );
 
-const install = (name: string, checkPkg: string, ...packages: string[]) => {
+const renderer = (name: string, ...packages: string[]) => {
   const dir = path.join(cache, name);
   const pkgJson = path.join(dir, "package.json");
   if (fs.existsSync(pkgJson)) {
     try {
       const req = createRequire(pkgJson);
-      req.resolve(checkPkg);
+      for (const pkg of packages) req.resolve(pkg.slice(0, pkg.lastIndexOf("@")));
       return req;
     } catch {}
   }
+  if (process.env.STATECHART_ALLOW_INSTALL !== "1") return;
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "npm_config_allow_scripts"),
+  );
+  let npm = "npm";
+  const prefix: string[] = [];
+  if (process.platform === "win32") {
+    const npmCli = [
+      process.env.npm_execpath,
+      path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"),
+    ].find((cli) => cli && /^npm-cli\.c?js$/i.test(path.basename(cli)) && fs.existsSync(cli));
+    if (npmCli) {
+      npm = process.execPath;
+      prefix.push(npmCli);
+    } else {
+      npm = "npm.cmd";
+    }
+  }
+  const shell = npm === "npm.cmd";
+  const installDir = shell ? `"${dir}"` : dir;
   execFileSync(
-    "npm",
-    ["install", "--prefix", dir, "--no-audit", "--no-fund", "--save-exact", ...packages],
-    { stdio: ["ignore", "pipe", "pipe"] },
+    npm,
+    [...prefix, "install", "--prefix", installDir, "--no-audit", "--no-fund", "--save-exact", ...packages],
+    { env, shell, stdio: ["ignore", "pipe", "pipe"] },
   );
   return createRequire(pkgJson);
+};
+
+const pele = renderer("test-lean-pele-1.9.0", "pele@1.9.0");
+const parser = renderer("test-lean-mermaid-11.16.0", "mermaid@11.16.0", "jsdom@26.1.0");
+const renderOptions = {
+  skip: (!pele || !parser) && "requires cached renderers or STATECHART_ALLOW_INSTALL=1",
 };
 
 let render: RenderFn;
 let mermaid: MermaidApi;
 
 before(async () => {
-  const pele = install("test-lean-pele-1.9.0", "pele", "pele@1.9.0");
+  if (!pele || !parser) return;
   ({ render } = await import(pathToFileURL(pele.resolve("pele")).href));
-
-  const parser = install(
-    "test-lean-mermaid-11.16.0",
-    "mermaid",
-    "mermaid@11.16.0",
-    "jsdom@26.1.0",
-  );
   const { window } = new (parser("jsdom").JSDOM)("");
   Object.assign(globalThis, { window, document: window.document, DOMParser: window.DOMParser });
   mermaid = (await import(pathToFileURL(parser.resolve("mermaid")).href)).default;
@@ -82,7 +100,7 @@ for (const chart of chartFiles) {
   const marks = [...text.matchAll(/^ {2}class (\w+) (\w+)$/gm)];
   for (const [, , cls] of marks) usedClasses.add(cls);
 
-  test(`${rel} renders in Pele 1.9.0 with every class on its SVG node`, () => {
+  test(`${rel} renders in Pele 1.9.0 with every class on its SVG node`, renderOptions, () => {
     const { svg } = render(text, PELE_OPTS);
     assert.match(svg, /^<svg /);
     for (const [, id, cls] of marks) {
@@ -97,7 +115,7 @@ for (const chart of chartFiles) {
     }
   });
 
-  test(`${rel} parses cleanly in mermaid 11.16.0`, async () => {
+  test(`${rel} parses cleanly in mermaid 11.16.0`, renderOptions, async () => {
     await mermaid.parse(text);
   });
 }
@@ -185,7 +203,14 @@ const HOSTILE_TOKENS = [
 
 const SHAPES: readonly FlowShape[] = ["box", "round", "hexagon", "circle", "stub"];
 
-test("fast-check: hostile labels across all flowchart shapes parse in mermaid 11.16.0 and render in Pele 1.9.0", async () => {
+test("fast-check: hostile labels across all flowchart shapes parse in mermaid 11.16.0 and render in Pele 1.9.0", renderOptions, async (t) => {
+  try {
+    import.meta.resolve("fast-check");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND") throw error;
+    return t.skip("requires the statechart fast-check dev dependency");
+  }
+  const { default: fc } = await import("fast-check");
   const hostileString = fc
     .array(fc.oneof(fc.constantFrom(...HOSTILE_TOKENS), fc.string({ maxLength: 16 })), {
       minLength: 1,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ import { installAgents, uninstallAgents } from "../skills/setup-pstack/scripts/m
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 async function fixture(t) {
-  const temporary = await fs.mkdtemp(path.join(process.env.TMPDIR ?? "/tmp", "pstack-receipt-"));
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-receipt-"));
   t.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const projectRoot = path.join(temporary, "project");
   const userHome = path.join(temporary, "home");
@@ -43,7 +44,7 @@ test("a locally modified installed profile requires review and remains untouched
 
   await assert.rejects(
     installAgents({ pluginRoot: root, projectRoot, userHome, scope: "project" }),
-    /review required for divergent pstack-owned files.*modified.*run uninstall to preserve changed files/,
+    /review required for divergent lyrastack-owned files.*modified.*run uninstall to preserve changed files/,
   );
 
   const removed = await uninstallAgents({ projectRoot, userHome, scope: "project" });
@@ -119,4 +120,55 @@ test("user-scoped installs write only beneath the supplied Codex home", async (t
   assert.ok(installed.files.every((file) => file.path.startsWith("agents/")));
   for (const file of installed.files) await fs.stat(path.join(userHome, ".codex", file.path));
   await assert.rejects(fs.stat(path.join(projectRoot, ".codex/agents")), { code: "ENOENT" });
+});
+
+test("agent installs respect active receipt locks and reclaim expired ones", async (t) => {
+  const options = { ...await fixture(t), pluginRoot: root };
+  const dir = path.join(options.projectRoot, ".codex");
+  const lock = path.join(dir, "lyrastack-agent-receipt.json.lock");
+  await fs.mkdir(dir);
+  await fs.writeFile(lock, "active");
+  await assert.rejects(installAgents(options), { code: "EEXIST" });
+  await assert.rejects(uninstallAgents(options), { code: "EEXIST" });
+  assert.equal(await fs.readFile(lock, "utf8"), "active");
+  await fs.utimes(lock, 0, 0);
+  const installed = await installAgents({
+    ...options,
+    async beforeReplace() {
+      const owner = JSON.parse(await fs.readFile(lock, "utf8"));
+      assert.equal(owner.pid, process.pid);
+      assert.ok(owner.createdAt > 0);
+    },
+  });
+  assert.equal(installed.status, "installed");
+  await assert.rejects(fs.stat(lock), { code: "ENOENT" });
+});
+
+test("failed installs remove new profiles and restore existing profiles with the original receipt", async (t) => {
+  const options = { ...await fixture(t), pluginRoot: root };
+  const dir = path.join(options.projectRoot, ".codex");
+  const agents = path.join(dir, "agents");
+  const failAt = (index) => {
+    let count = 0;
+    return () => {
+      if (++count === index) throw Error("injected replacement failure");
+    };
+  };
+  await assert.rejects(installAgents({ ...options, beforeReplace: failAt(2) }), /injected replacement/);
+  assert.deepEqual(await fs.readdir(dir), ["agents"]);
+  assert.deepEqual(await fs.readdir(agents), []);
+  const installed = await installAgents(options);
+  const snapshot = async () => Promise.all([
+    fs.readdir(dir), fs.readdir(agents),
+    fs.readFile(path.join(options.projectRoot, installed.receiptPath)),
+    ...installed.files.map((record) => fs.readFile(path.join(options.projectRoot, record.path))),
+  ]);
+  const before = await snapshot();
+  await assert.rejects(installAgents({
+    ...options,
+    profile: { "lyrastack-poteto-agent": { model: "a", reasoning_effort: "high" } },
+    observableModels: [{ slug: "a", reasoning_efforts: ["high"] }],
+    beforeReplace: failAt(3),
+  }), /injected replacement/);
+  assert.deepEqual(await snapshot(), before);
 });

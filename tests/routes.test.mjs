@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-function fixture(t) {
+import { normalizeModels } from "../scripts/host-query.mjs";
+import { userReviewers } from "../scripts/routes.mjs";
+
+function fixture(t, catalog = true) {
   const root = mkdtempSync(path.join(tmpdir(), "lyra-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = (name, data) => {
@@ -32,8 +35,7 @@ function fixture(t) {
         root,
         "--project-root",
         path.join(root, "project"),
-        "--models",
-        models,
+        ...(catalog ? ["--models", models] : []),
         ...args,
       ],
       { encoding: "utf8" },
@@ -47,10 +49,11 @@ function fixture(t) {
   return { file, run, apply, resolve, preset, models, root };
 }
 
-test("preview, save and override one of seventeen roles without replacing siblings", (t) => {
+test("preview, save and override one of ten roles without replacing siblings", (t) => {
   const { run, apply, resolve, preset, root } = fixture(t);
   const plan = run("preview", ...preset);
-  assert.equal(Object.keys(plan.roles).length, 17);
+  assert.equal(Object.keys(plan.roles).length, 10);
+  assert.equal(Object.values(plan.roles).filter(Array.isArray).length, 3);
   assert.equal(existsSync(path.join(root, ".lyrastack")), false);
   assert.equal(resolve("bug-fix").configured, false);
   run("apply", "--scope", "user", ...preset);
@@ -66,7 +69,7 @@ test("preview, save and override one of seventeen roles without replacing siblin
   assert.throws(() => apply("project", { "bug-fix": "agy-neon" }), /explicit model/);
   apply("project", { "bug-fix": "inherit-parent" });
   assert.equal(resolve("bug-fix").seats[0].provider, "inherit");
-  assert.equal(resolve("how explorer").seats[0].model, "b");
+  assert.equal(resolve("swarm workers").seats[0].model, "b");
   apply("project", { "bug-fix": null });
   assert.equal(resolve("bug-fix").seats[0].model, "a");
 });
@@ -76,19 +79,18 @@ test("judge is one verified outside-family seat in preference order", (t) => {
   run("apply", "--scope", "user", ...preset);
   const judge = (...args) => resolve("arena cross-judge pool", ...args).seats;
   assert.deepEqual(judge(), []);
-  assert.deepEqual(
-    judge("--family", "a", "--families", file("families", { "agy-neon": "a", "agy-helium": "b" }))
-      .map((s) => s.provider),
-    ["agy-helium"],
-  );
-  assert.deepEqual(
-    judge("--family", "a").map((s) => s.model),
-    ["b"],
-  );
-  assert.deepEqual(
-    judge("--family", "a", "--families", file("families", { "kimi-code": "other" })).map((s) => s.provider),
-    ["kimi-code"],
-  );
+  const pick = (...args) => judge("--family", ...args).map((seat) => seat.provider);
+  assert.deepEqual(pick("a"), ["kimi-code"]);
+  assert.deepEqual(pick("KIMI"), ["agy-neon"]);
+  assert.deepEqual(pick("gemini"), ["kimi-code"]);
+  assert.deepEqual(pick("a", "--families", file("crew", { "dsh-crew-x": "other" })), ["dsh-crew-x"]);
+  assert.deepEqual(pick("a", "--families", file("families", {
+    "kimi-code": null, "kimi-code-k3.2-flash-max": "A", "agy-neon": "a",
+  })), ["agy-helium"]);
+  const external = Object.fromEntries(["kimi-code", "kimi-code-k3.2-flash-max", "agy-neon", "agy-helium"].map((id) => [id, null]));
+  assert.deepEqual(judge("--family", "a", "--families", file("none", external)).map((s) => s.model), ["b"]);
+  file("models.json", ["a", "b"].map((slug) => ({ slug, reasoning_efforts: ["high", "xhigh"] })));
+  assert.deepEqual(pick("a", "--families", file("unknown", external)), []);
 });
 
 test("bad profiles fail before changing the existing layer", (t) => {
@@ -107,13 +109,14 @@ test("bad profiles fail before changing the existing layer", (t) => {
     assert.throws(() => apply("user", role));
   assert.deepEqual(readFileSync(saved), before);
   file("models.json", []);
-  assert.deepEqual(resolve("bug-fix").seats, []);
+  assert.equal(resolve("bug-fix").seats[0].verified, false);
+  assert.deepEqual(resolve("bug-fix", "--strict-catalog").seats, []);
 });
 
 test("portable preset needs no models and never selects inherited judges", (t) => {
   const { run, resolve } = fixture(t);
   run("apply", "--scope", "user", "--preset", "portable");
-  assert.equal(resolve("architect runners").seats.length, 4);
+  assert.equal(resolve("arena runners").seats.length, 3);
   assert.deepEqual(resolve("arena cross-judge pool", "--family", "a").seats, []);
 });
 
@@ -133,7 +136,9 @@ test("native budgets honor the ceiling and never dispatch outside the host", (t)
         .every((seat) => ["a", "b"].includes(seat.model)),
     );
   }
-  assert.throws(() => run("preview", ...args, "--budget", "unlimited"), /unsupported/);
+  const unlimited = run("preview", ...args, "--budget", "unlimited");
+  assert.equal(unlimited.roles.hillclimb.reasoning_effort, "xhigh");
+  assert.match(unlimited.warnings.join(), /clamped.*max.*xhigh/);
 });
 
 test("a held lock blocks even a valid change and leaves the active file intact", (t) => {
@@ -146,13 +151,14 @@ test("a held lock blocks even a valid change and leaves the active file intact",
   assert.equal(resolve("bug-fix").seats[0].provider, "inherit");
 });
 
-test("every configured role is named in its consuming skill or playbook", (t) => {
+test("every configured role is named in its consuming workflow", (t) => {
   const { run, preset } = fixture(t);
   const keys = Object.keys(run("preview", ...preset).roles);
-  const sources = ["how", "why", "reflect", "swarm", "arena", "architect", "interrogate"]
+  const sources = ["swarm", "arena", "interrogate"]
     .map((name) => name + "/SKILL.md")
     .concat(
-      ["feature", "refactoring", "bug-fix", "perf-issue", "hillclimb", "orchestrate"].map(
+      "poteto-mode/references/worker-principles.md",
+      ["feature", "refactoring", "bug-fix", "perf-issue", "hillclimb"].map(
         (name) => "poteto-mode/playbooks/" + name + ".md",
       ),
     )
@@ -162,4 +168,182 @@ test("every configured role is named in its consuming skill or playbook", (t) =>
       sources.some((text) => text.includes("`" + key + "`")),
       key,
     );
+});
+
+test("legacy roles are ignored per layer, reported once and removed only on a write to that layer", (t) => {
+  const { run, apply, resolve, root, file } = fixture(t);
+  const retired = [
+    "how explorer", "how explainer", "why investigators", "why synthesizer", "reflect tooling",
+    "reflect judgment, divergent, synthesizer", "architect runners",
+  ];
+  const roles = run("preview", "--preset", "portable").roles;
+  for (const role of retired) roles[role] = role === "architect runners" ? ["inherit-parent"] : "inherit-parent";
+  const providers = { reviewer: { kind: "mcp", defaultPanels: ["interrogate reviewers"] } };
+  roles["interrogate reviewers"] = ["reviewer"];
+  mkdirSync(path.join(root, ".lyrastack"));
+  mkdirSync(path.join(root, "project/.lyrastack"), { recursive: true });
+  const user = file(".lyrastack/config.json", { version: 1, defaultsVersion: 1, session_hook: false, providers, roles });
+  const project = file("project/.lyrastack/config.json", { version: 1, roles: { "how explorer": "inherit-parent" } });
+  assert.deepEqual(userReviewers(root), ["reviewer"]);
+  const show = run("show");
+  assert.equal(Object.keys(show.roles).length, 10);
+  assert.deepEqual(show.project, {});
+  for (const result of [show, resolve("bug-fix"), resolve("how explorer")]) {
+    assert.deepEqual(result.deprecatedRoles, retired);
+    for (const role of retired) assert.ok(result.warnings.some((warning) => warning.includes(role)));
+  }
+  const deprecated = resolve("architect runners");
+  assert.equal(deprecated.deprecated, true);
+  assert.equal(deprecated.configured, false);
+  assert.deepEqual(deprecated.seats, []);
+  assert.throws(() => resolve("bug"), /unknown workflow role/);
+  const load = (name) => JSON.parse(readFileSync(name, "utf8"));
+  assert.equal(Object.keys(load(user).roles).length, 17);
+  apply("user", {});
+  const saved = load(user);
+  assert.equal(saved.defaultsVersion, 2);
+  assert.equal(saved.session_hook, false);
+  assert.deepEqual(saved.providers, providers);
+  assert.deepEqual(saved.roles, show.user);
+  assert.ok(load(project).roles["how explorer"]);
+  apply("project", {});
+  assert.deepEqual(load(project), { version: 1, roles: {}, defaultsVersion: 2 });
+  assert.deepEqual(run("show").deprecatedRoles, []);
+  assert.equal(resolve("how explorer").deprecated, true);
+});
+
+test("only trusted user settings can register custom panel seats", (t) => {
+  const { root, file, run, apply, resolve, preset } = fixture(t);
+  const providers = { fast: { kind: "cli", binary: "tool", model: "org/one", family: "other", defaultPanels: ["arena runners"] } };
+  const patch = file("custom", { version: 1, providers, roles: {} });
+  assert.throws(() => run("apply", "--scope", "project", "--file", patch), /providers/);
+  for (const invalid of [null, false, [], ""]) {
+    const bad = file("bad", { version: 1, providers: invalid, roles: {} });
+    assert.throws(() => run("apply", "--scope", "user", "--file", bad), /providers object/);
+  }
+  run("apply", "--scope", "user", "--file", patch);
+  assert.equal(run("preview", ...preset).roles["arena runners"].at(-1), "fast");
+  apply("project", { "arena runners": ["fast"] });
+  assert.deepEqual(resolve("arena runners").seats, [{ provider: "fast", family: "other" }]);
+  for (const metadata of [{ providers }, { version: 2 }, { defaultsVersion: 0 }, { session_hook: "no" }, { unknown: 1 }]) {
+    file("project/.lyrastack/config.json", { version: 1, roles: {}, ...metadata });
+    assert.throws(() => run("show"));
+  }
+  assert.ok(existsSync(path.join(root, ".lyrastack/config.json")));
+});
+
+test("offline preview and resolution keep requests visible while writes require evidence", (t) => {
+  const { run, apply, resolve, preset, file, models } = fixture(t, false);
+  assert.equal(Object.keys(run("preview", "--preset", "portable").roles).length, 10);
+  const preview = run("preview", ...preset);
+  assert.equal(Object.keys(preview.roles).length, 10);
+  assert.match(preview.warnings.join(), /catalog not supplied.*unverified/);
+  assert.throws(() => run("preview", ...preset, "--strict-catalog"), /unverified/);
+  assert.throws(() => run("preview", ...preset, "--models", file("empty", [])), /unverified/);
+  assert.throws(() => run("apply", "--scope", "user", ...preset), /unverified/);
+  assert.throws(() => apply("user", { "bug-fix": preview.roles["bug-fix"] }), /unverified/);
+  apply("user", { "arena runners": ["agy-neon"], "swarm workers": "inherit-parent", hillclimb: null });
+  run("apply", "--scope", "user", ...preset, "--models", models);
+  for (const args of [[], ["--models", file("empty", [])]]) {
+    const result = resolve("bug-fix", ...args);
+    assert.deepEqual(result.seats, [{ provider: "codex", model: "a", reasoning_effort: "high", family: null, verified: false }]);
+    assert.match(result.warnings.join(), /catalog unavailable.*not verified/);
+    const strict = resolve("bug-fix", ...args, "--strict-catalog");
+    assert.deepEqual(strict.seats, []);
+    assert.match(strict.warnings.join(), /unverified/);
+  }
+  assert.equal(resolve("bug-fix", "--models", models).seats[0].verified, true);
+  const short = file("short", [{ slug: "a", reasoning_efforts: ["medium"] }]);
+  assert.deepEqual(resolve("bug-fix", "--models", short).seats, []);
+});
+
+test("small fast tier uses low only with catalog evidence", (t) => {
+  const { run, preset, file } = fixture(t);
+  const fast = () => run("preview", ...preset, "--budget", "small").roles["swarm workers"];
+  assert.equal(fast().reasoning_effort, "medium");
+  file("models.json", ["a", "b"].map((slug) => ({ slug, reasoning_efforts: ["low", "medium"] })));
+  assert.equal(fast().reasoning_effort, "low");
+});
+
+test("expired and dead-owner locks are reclaimed, live locks and traversal are rejected", (t) => {
+  const { apply, root, run } = fixture(t);
+  apply("user", {});
+  const lock = path.join(root, ".lyrastack/config.json.lock");
+  writeFileSync(lock, "old");
+  utimesSync(lock, 0, 0);
+  apply("user", { "bug-fix": "inherit-parent" });
+  assert.ok(!existsSync(lock));
+  const dead = spawnSync(process.execPath, ["-e", ""]);
+  writeFileSync(lock, JSON.stringify({ pid: dead.pid }));
+  apply("user", { "bug-fix": null });
+  assert.ok(!existsSync(lock));
+  writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+  assert.throws(() => apply("user", {}), /EEXIST/);
+  assert.throws(() => run("apply", "--scope", "project", "--project-root", root + "/../repo", "--preset", "portable"), /traversal/);
+});
+
+test("only the user settings directory can be a link", (t) => {
+  const { apply, root } = fixture(t);
+  const target = path.join(root, "settings");
+  mkdirSync(target);
+  mkdirSync(path.join(root, "project"));
+  for (const dir of [".lyrastack", "project/.lyrastack"]) symlinkSync(target, path.join(root, dir), "junction");
+  apply("user", { "bug-fix": "inherit-parent" });
+  assert.ok(existsSync(path.join(target, "config.json")));
+  assert.throws(() => apply("project", {}), /redirected/);
+});
+
+test("settings and lock symlinks cannot redirect writes", (t) => {
+  const { apply, root, file } = fixture(t);
+  const target = file("target", { version: 1, roles: {} });
+  mkdirSync(path.join(root, ".lyrastack"));
+  for (const suffix of [".lock", ""]) {
+    const link = path.join(root, ".lyrastack/config.json" + suffix);
+    try {
+      symlinkSync(target, link);
+    } catch (error) {
+      if (process.platform === "win32" && error.code === "EPERM") return t.skip("file symlinks require Windows privileges");
+      throw error;
+    }
+    assert.throws(() => apply("user", {}), /redirected/);
+    rmSync(link);
+  }
+});
+
+test("host models CLI pages through a local app-server and never infers families", (t) => {
+  const { root } = fixture(t);
+  const first = { model: "gpt-example", family: "guess", supportedReasoningEfforts: [{ reasoningEffort: "high" }, "high"] };
+  const second = { slug: "b", reasoning_efforts: ["low", "low", null] };
+  const expected = [
+    { slug: "gpt-example", reasoning_efforts: ["high"], family: null },
+    { slug: "b", reasoning_efforts: ["low"], family: null },
+  ];
+  assert.deepEqual(normalizeModels([first, second]), expected);
+  const script = path.join(root, "host.mjs");
+  writeFileSync(script, [
+    "#!/usr/bin/env node",
+    'import { createInterface } from "node:readline";',
+    'for await (const line of createInterface({ input: process.stdin })) {',
+    '  const { id, method, params } = JSON.parse(line);',
+    '  if (!id) continue;',
+    '  const result = method === "initialize" ? {} : params.cursor === "page2"',
+    '    ? { data: [' + JSON.stringify(second) + '] }',
+    '    : { data: [' + JSON.stringify(first) + '], nextCursor: "page2" };',
+    '  console.log(JSON.stringify({ id, result }));',
+    '}',
+  ].join("\n"));
+  chmodSync(script, 0o755);
+  const bin = process.platform === "win32" ? path.join(root, "codex.cmd") : script;
+  if (bin !== script) writeFileSync(bin, 'node "%dp0%\\host.mjs" %*');
+  const query = (...args) => {
+    const cli = fileURLToPath(new URL("../scripts/host-query.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [cli, "models", "--codex", bin, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.deepEqual(query("--format", "routes"), expected);
+  assert.deepEqual(query(), expected);
+  assert.deepEqual(query("--format", "raw"), [first, second]);
+  writeFileSync(script, readFileSync(script, "utf8").replace('params.cursor === "page2"', "false"));
+  assert.throws(() => query(), /repeated model\/list cursor/);
 });

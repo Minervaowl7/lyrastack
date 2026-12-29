@@ -31,15 +31,14 @@ test("capacity fallback is deterministic and never drops a skill", async () => {
     records.every((record) => `${report.plugin}:${record.name}`.length <= report.inventory.capacity.identityLimit),
     true,
   );
-  assert.equal(report.inventory.capacity.status, "fits-with-normalized-aliases");
-  assert.deepEqual(report.inventory.capacity.aliases, {
-    "principle-migrate-callers-then-delete-legacy-apis": "principle-migrate-callers-delete-legacy-apis",
-    "principle-separate-before-serializing-shared-state": "principle-separate-shared-state",
-  });
+  assert.equal(report.inventory.capacity.status, "fits-without-aliases");
+  assert.deepEqual(report.inventory.capacity.aliases, {});
   assert.equal(report.inventory.capacity.dropped.length, 0);
 });
 
 test("capacity results are computed from the plugin identity and discovered records", () => {
+  const aliased = assessSkillCapacity("lyrastack", [{ directory: "original", name: "short" }]);
+  assert.equal(aliased.status, "fits-with-normalized-aliases");
   const overLimitName = "x".repeat(65);
   const report = assessSkillCapacity("lyrastack", [
     { directory: "long-upstream-name", name: "short-name" },

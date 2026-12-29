@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { promisify } from "node:util";
-import { crewRequest } from "./crew.mjs";
+import { crewRequest, isNodeCommand } from "./crew.mjs";
 
 const execute = promisify(execFile);
 const failure = (code) => Object.assign(new Error(code), { code });
@@ -59,6 +59,19 @@ function connect(server, repo, signal) {
   };
 }
 
+function watcherTokens(command) {
+  if (typeof command !== "string" || /[\0\r\n]/.test(command)) throw failure("CREW_BAD_WATCHER");
+  const token = /[ \t]*(?:"([^"]*)"|'([^']*)'|([^ \t"']+))(?=[ \t]|$)/y;
+  const tokens = [];
+  const line = command.trim();
+  while (token.lastIndex < line.length) {
+    const match = token.exec(line);
+    if (!match) throw failure("CREW_BAD_WATCHER");
+    tokens.push(match[1] ?? match[2] ?? match[3]);
+  }
+  return tokens;
+}
+
 async function watch(server, dispatch, signal, cwd) {
   const { id, hub_url: hub, watch_cmd: command } = dispatch;
   if (
@@ -76,18 +89,23 @@ async function watch(server, dispatch, signal, cwd) {
     !Number(new URL(hub).port)
   )
     throw failure("CREW_BAD_HUB");
-  // Build arguments from the accepted job's route. Discovery can change while a worker runs.
-  const quoted = /[\s"'\x60$&|;<>()^%]/.test(watcher)
-    ? '"' + watcher.replace(/(["$\x60])/g, "\\$1") + '"'
-    : watcher;
   const args = ["--job", id, "--mode", "any", "--coalesce", "0", "--deadline", "0", "--hub-url", hub];
-  if (command !== ["node", quoted, ...args].join(" ")) throw failure("CREW_BAD_WATCHER");
+  const [node, script, ...received] = watcherTokens(command);
+  if (
+    !isNodeCommand(node) ||
+    !script ||
+    path.relative(watcher, path.resolve(cwd, script.replaceAll("\\", "/"))) !== "" ||
+    received.length !== args.length ||
+    received.some((arg, i) => arg !== args[i])
+  )
+    throw failure("CREW_BAD_WATCHER");
   await execute(process.execPath, [watcher, ...args], { cwd, windowsHide: true, signal });
 }
 
 export async function checkCrew({ server, repo, prompt, timeoutMs = 180000, desktopOnly = false, startDesktop }) {
   const signal = AbortSignal.timeout(timeoutMs);
   let mcp;
+  let originalTarget;
   let stage = "CREW_CONNECTION";
   try {
     const entry = realpathSync(server);
@@ -101,7 +119,10 @@ export async function checkCrew({ server, repo, prompt, timeoutMs = 180000, desk
     if (desktopOnly) {
       if (!config.enabled || config.max_permission !== "read-only" || config.hub_target === "web")
         throw failure("CREW_DESKTOP_DISABLED");
-      if (config.hub_target === "auto") config = await mcp.invoke("dsh_worker_config", { hub_target: "desktop" });
+      if (config.hub_target === "auto") {
+        originalTarget = config.hub_target;
+        config = await mcp.invoke("dsh_worker_config", { hub_target: "desktop" });
+      }
       if (config.hub_target !== "desktop") throw failure("CREW_DESKTOP_DISABLED");
       if (
         config.hub_reachable === false &&
@@ -150,6 +171,7 @@ export async function checkCrew({ server, repo, prompt, timeoutMs = 180000, desk
     if (signal.aborted) throw failure("CREW_TIMEOUT");
     throw failure(/^CREW_[A-Z_]+$/.test(error.code) ? error.code : stage);
   } finally {
+    if (originalTarget) await mcp.invoke("dsh_worker_config", { hub_target: originalTarget }).catch(() => {});
     mcp?.close();
   }
 }

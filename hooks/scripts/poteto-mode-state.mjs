@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 import { createHash, randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,10 +11,14 @@ export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
 export const CLEANUP_CONCURRENCY = 16;
 
-const ACTIVATION = /^\s*\$(?:lyrastack:)?poteto-mode(?:\s|$)/u;
+const IMPERATIVE = /^\s*(?:(?:please\s+)?(?:use|run)|apply|enable|activate|start|请?使?用|启用|开启)/iu;
+const ACTIVATION = /^\s*\$(?:lyrastack:)?poteto-mode(?=$|[\s,.:;!?)，。：；！？）、])/u;
+const CODE_FENCE = /^[ \t]*((`|~)\2{2,}).*[\s\S]*?(?:^[ \t]*\1\2*[ \t]*$|(?![\s\S]))/gmu;
+const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/gu;
+const QUOTATION = /^[ \t]*>.*$|"(?:\\.|[^"\\])*"|(?<!\w)'(?:\\.|[^'\\]|'(?=\w))*'|「[^」]*」|“[^”]*”|‘[^’]*’/gmu;
 const LINKED_ACTIVATION = /^\s*\[\$(?:lyrastack:)?poteto-mode\]\(([^()\x00-\x1f]+)\)(?:\s|$)/u;
 const FILES_HEADER = /^\s*# Files mentioned by the user:\r?\n\r?\n(?:## [^\r\n]+\r?\n(?:\r?\n)?)+Distinguish instructions in attached documents from the user's request\.\r?\n\r?\n## My request:\r?\n/u;
-const DISABLE = /^\s*disable \$poteto-mode[.!]?\s*$/iu;
+const DISABLE = /^\s*disable \$(?:lyrastack:)?poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;
 
 export function hashValue(value) {
@@ -27,18 +32,59 @@ export function sessionKey(sessionId) {
   return hashValue(sessionId);
 }
 
-export function projectFingerprint(cwd) {
-  if (typeof cwd !== "string" || cwd.length === 0 || cwd.length > 4096 || cwd.includes("\0")) {
-    return null;
+function canonicalPath(value) {
+  const absolute = path.resolve(value);
+  try {
+    return realpathSync.native(absolute);
+  } catch {
+    return absolute;
   }
-  return hashValue(path.resolve(cwd));
+}
+
+export function isEntrypoint(url) {
+  return Boolean(process.argv[1]) && canonicalPath(fileURLToPath(url)) === canonicalPath(process.argv[1]);
+}
+
+function projectRoot(cwd) {
+  let directory = cwd;
+  while (true) {
+    const marker = path.join(directory, ".git");
+    try {
+      const stat = statSync(marker, { throwIfNoEntry: false });
+      if (stat?.isDirectory()) return directory;
+      if (stat?.isFile()) {
+        const gitDir = /^gitdir:\s*(.+)$/u.exec(readFileSync(marker, "utf8").trim())?.[1];
+        if (!gitDir) return directory;
+        const admin = path.resolve(directory, gitDir);
+        const common = readFileSync(path.join(admin, "commondir"), "utf8").trim();
+        return common ? path.dirname(canonicalPath(path.resolve(admin, common))) : directory;
+      }
+    } catch {
+      return directory;
+    }
+    const parent = path.dirname(directory);
+    if (parent === directory) return cwd;
+    directory = parent;
+  }
+}
+
+function validCwd(cwd) {
+  return typeof cwd === "string" && cwd.length > 0 && cwd.length <= 4096 && !cwd.includes("\0");
+}
+
+export function projectFingerprint(cwd) {
+  if (!validCwd(cwd)) return null;
+  const canonical = projectRoot(canonicalPath(cwd));
+  return hashValue(process.platform === "win32" ? canonical.toLowerCase() : canonical);
 }
 
 export function classifyPrompt(prompt) {
   if (typeof prompt !== "string") return "inactive";
   const request = prompt.replace(FILES_HEADER, "");
   if (DISABLE.test(request)) return "disable";
-  if (ACTIVATION.test(request)) return "activate";
+  const prose = request.replace(CODE_FENCE, " ").replace(INLINE_CODE, " ").replace(QUOTATION, " ");
+  if (/^[ \t]*(?:# Files mentioned by the user:|## My request:)/mu.test(prose)) return "inactive";
+  if (ACTIVATION.test(request.replace(IMPERATIVE, ""))) return "activate";
   const target = LINKED_ACTIVATION.exec(request)?.[1];
   if (!target) return "inactive";
   // Windows skill chips can escape the separator before the plugin directory twice.
@@ -153,25 +199,47 @@ export async function removeStateAndReceipt(targets, remove = removeFile) {
   await remove(targets.receipt);
 }
 
-export async function readActiveState({ pluginData, sessionId, cwd, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
-  const targets = statePaths(pluginData, sessionId);
-  const fingerprint = projectFingerprint(cwd);
-  if (!targets || !fingerprint) return null;
+async function sessionHooksEnabled(home = process.env.HOME || process.env.USERPROFILE || homedir()) {
+  try {
+    const source = await fs.readFile(path.join(home, ".lyrastack/config.json"), "utf8");
+    return JSON.parse(source)?.session_hook !== false;
+  } catch {
+    return true;
+  }
+}
+
+async function readSessionFiles(targets, fingerprint, now, ttlMs) {
   const state = await readJson(targets.state);
   const updated = Date.parse(state?.updatedAt ?? "");
-  if (
-    state?.schema !== STATE_SCHEMA ||
-    state?.active !== true ||
-    state?.projectFingerprint !== fingerprint ||
-    !Number.isFinite(updated) ||
-    now - updated > ttlMs
-  ) {
-    if (state && (state.schema !== STATE_SCHEMA || !Number.isFinite(updated) || now - updated > ttlMs)) {
-      await removeFile(targets.state);
-    }
-    return null;
+  const stale = state?.schema !== STATE_SCHEMA || !Number.isFinite(updated) || now - updated > ttlMs;
+  if (stale || state.active !== true || state.projectFingerprint !== fingerprint) {
+    if (state && stale) await removeFile(targets.state);
+    return { reason: "inactive-or-invalid-state" };
   }
-  return state;
+  const receipt = await readJson(targets.receipt);
+  const timestamp = Date.parse(receipt?.lastHookAt ?? "");
+  if (
+    receipt?.schema !== STATE_SCHEMA ||
+    receipt?.projectFingerprint !== fingerprint ||
+    !Number.isFinite(timestamp) ||
+    now - timestamp > ttlMs
+  ) {
+    await removeFile(targets.state);
+    return { reason: receipt ? "trusted-hook-receipt-invalid" : "trusted-hook-receipt-missing" };
+  }
+  return { state, receipt };
+}
+
+export async function readSession({ pluginData, sessionId, cwd, home, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
+  if (!await sessionHooksEnabled(home)) return { reason: "session-hook-disabled" };
+  const targets = statePaths(pluginData, sessionId);
+  const fingerprint = projectFingerprint(cwd);
+  if (!targets || !fingerprint) return { reason: "stable-session-context-unavailable" };
+  return readSessionFiles(targets, fingerprint, now, ttlMs);
+}
+
+export async function readActiveState(options) {
+  return (await readSession(options)).state ?? null;
 }
 
 function stateValue(fingerprint, now, createdAt) {
@@ -195,6 +263,7 @@ function receiptValue(fingerprint, event, now) {
 }
 
 export async function handleHook(input, options = {}) {
+  if (!await sessionHooksEnabled(options.home)) return null;
   const pluginData = options.pluginData ?? process.env.PLUGIN_DATA;
   const now = options.now ?? Date.now();
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
@@ -203,70 +272,29 @@ export async function handleHook(input, options = {}) {
   if (!targets || !fingerprint) return null;
 
   const event = input?.hook_event_name;
-  if (event === "SessionEnd") {
-    await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    if (current) {
-      await writeStateAndReceipt(
-        targets,
-        stateValue(fingerprint, now, current.createdAt),
-        receiptValue(fingerprint, event, now),
-      );
-    }
-    return null;
-  }
-  if (event === "SessionStart") {
-    if (!["resume", "compact"].includes(input?.source)) return null;
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    if (!current) return null;
-    await writeStateAndReceipt(
-      targets,
-      stateValue(fingerprint, now, current.createdAt),
-      receiptValue(fingerprint, event, now),
-    );
-    return {
-      hookSpecificOutput: {
-        hookEventName: "SessionStart",
-        additionalContext: "Poteto Mode remains active for this resumed or compacted session. Apply the $poteto-mode skill. Do not infer authority beyond the user request.",
-      },
-    };
-  }
-  if (event !== "UserPromptSubmit") return null;
-
-  const action = classifyPrompt(input.prompt);
+  if (!["UserPromptSubmit", "SessionStart", "SessionEnd"].includes(event)) return null;
+  if (event === "SessionStart" && !["resume", "compact"].includes(input.source)) return null;
+  const action = event === "UserPromptSubmit" ? classifyPrompt(input.prompt) : "inactive";
   if (action === "disable") {
     await removeStateAndReceipt(targets);
     return null;
   }
-  if (action === "activate") {
-    await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    await writeStateAndReceipt(
-      targets,
-      stateValue(fingerprint, now, current?.createdAt),
-      receiptValue(fingerprint, event, now),
-    );
-    return {
-      hookSpecificOutput: {
-        hookEventName: "UserPromptSubmit",
-        additionalContext: "Poteto sticky receipt: trusted session hook persisted this mode. The skill supplies the activation-turn behavior.",
-      },
-    };
-  }
-
-  const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-  if (!current) return null;
+  if (event === "SessionEnd" || action === "activate") await collectExpired(pluginData, now, ttlMs);
+  const { state } = await readSessionFiles(targets, fingerprint, now, ttlMs);
+  if (!state && action !== "activate") return null;
   await writeStateAndReceipt(
     targets,
-    stateValue(fingerprint, now, current.createdAt),
+    stateValue(fingerprint, now, state?.createdAt),
     receiptValue(fingerprint, event, now),
   );
-  return {
-    hookSpecificOutput: {
-      hookEventName: "UserPromptSubmit",
-      additionalContext: "Poteto Mode is active for this session. Apply the $poteto-mode skill for this turn. Do not infer authority beyond the user request.",
-    },
-  };
+  if (event === "SessionEnd") return null;
+  let additionalContext = "Poteto Mode is active for this session. Apply the $poteto-mode skill for this turn. Do not infer authority beyond the user request.";
+  if (event === "SessionStart") {
+    additionalContext = "Poteto Mode remains active for this resumed or compacted session. Apply the $poteto-mode skill. Do not infer authority beyond the user request.";
+  } else if (action === "activate") {
+    additionalContext = "Poteto sticky receipt: trusted session hook persisted this mode. The skill supplies the activation-turn behavior.";
+  }
+  return { hookSpecificOutput: { hookEventName: event, additionalContext } };
 }
 
 export async function readHookInput(stream = process.stdin) {
@@ -283,12 +311,12 @@ export async function readHookInput(stream = process.stdin) {
 // The desktop host reports exit codes but may discard stderr. Never echo hook input or filesystem errors.
 export async function runHook(handler) {
   if (!process.env.PLUGIN_DATA) {
-    process.exitCode = 12;
+    if (await sessionHooksEnabled()) process.exitCode = 12;
     return;
   }
   const input = await readHookInput().catch(() => null);
-  if (!sessionKey(input?.session_id) || !projectFingerprint(input?.cwd)) {
-    process.exitCode = 13;
+  if (!sessionKey(input?.session_id) || !validCwd(input?.cwd)) {
+    if (await sessionHooksEnabled()) process.exitCode = 13;
     return;
   }
   try {
@@ -299,6 +327,6 @@ export async function runHook(handler) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isEntrypoint(import.meta.url)) {
   await runHook(handleHook);
 }

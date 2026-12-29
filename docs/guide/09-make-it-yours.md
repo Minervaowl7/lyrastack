@@ -22,7 +22,7 @@ $reflect review this task for a reusable workflow correction.
 
 ## Create a focused skill
 
-Use the installed `skill-creator` when available, or ask Codex to follow the repository's skill-authoring requirements. Keep the skill explicit-only unless you have a clear reason for automatic invocation. Add `agents/openai.yaml`, use relative resource paths, and test from an installed cache-like copy.
+Follow the [skill authoring playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md) and the repository’s requirements. Keep the skill explicit-only unless you have a clear reason for automatic invocation. Add `agents/openai.yaml`, use relative resource paths, and test from an installed cache-like copy.
 
 Use `$technical-writing` for documentation and `$unslop` for the final prose pass. Use the [authoring-a-skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md) when the change needs a full plan and evaluation.
 

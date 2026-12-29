@@ -30,7 +30,7 @@ Type "node scripts/validate-plugin.mjs --no-bun-probe"
 Enter
 Sleep 2500ms
 
-Type "# 2. Preview all 17 workflow roles (zero-dependency portable preset)"
+Type "# 2. Preview all 10 workflow roles (zero-dependency portable preset)"
 Enter
 Sleep 400ms
 Type "node scripts/routes.mjs preview --preset portable"

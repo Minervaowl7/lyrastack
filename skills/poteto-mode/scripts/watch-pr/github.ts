@@ -31,7 +31,10 @@ const firstLine = (value: string): string =>
   value.trim().split(/\r?\n/, 1)[0]?.slice(0, 240) ?? "";
 function run(argv: readonly [string, ...string[]]): Promise<CommandResult> {
   return new Promise((resolve, reject) => {
+    const timeout = Number(process.env.LYRASTACK_WATCH_PR_TIMEOUT_MS);
     const child = spawn(argv[0], argv.slice(1), {
+      timeout: Number.isSafeInteger(timeout) && timeout > 0 && timeout <= 2_147_483_647 ? timeout : 60_000,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -161,12 +164,13 @@ const reviewDecision = (value: unknown): T.ReviewDecision =>
     REVIEW_DECISIONS,
     "pull request.reviewDecision"
   );
+function isGitHubHost(hostname: string): boolean {
+  return hostname === "github.com" || hostname === process.env.GH_HOST?.toLowerCase();
+}
 function parseRemote(value: string): T.Repository | null {
-  let normalized = value.trim();
-  if (normalized.startsWith("git@github.com:"))
-    normalized = `https://github.com/${normalized.slice(15)}`;
-  if (normalized.startsWith("ssh://git@github.com/"))
-    normalized = `https://github.com/${normalized.slice(21)}`;
+  const normalized = value.trim()
+    .replace(/^git@([a-z0-9.-]+):/i, "https://$1/")
+    .replace(/^ssh:\/\/git@([a-z0-9.-]+)\//i, "https://$1/");
   try {
     const url = new URL(normalized);
     const parts = url.pathname
@@ -175,7 +179,7 @@ function parseRemote(value: string): T.Repository | null {
       .filter(Boolean);
     if (
       url.protocol !== "https:" ||
-      url.hostname !== "github.com" ||
+      !isGitHubHost(url.hostname) ||
       url.port ||
       url.username ||
       url.password ||
@@ -195,7 +199,7 @@ function parsePrUrl(value: string): T.PrContext {
     const parts = url.pathname.split("/").filter(Boolean);
     if (
       url.protocol !== "https:" ||
-      url.hostname !== "github.com" ||
+      !isGitHubHost(url.hostname) ||
       url.port ||
       url.username ||
       url.password ||
@@ -267,6 +271,7 @@ function gateOr(
     : { ...details, kind, reportedState };
 }
 export function mapRollupNode(value: unknown): T.Check | null {
+  if (value == null) return null;
   const object = record(value, "rollup node");
   const typename = object.__typename;
   if (typename !== "CheckRun" && typename !== "StatusContext") return null;
@@ -301,6 +306,8 @@ export function mapRollupNode(value: unknown): T.Check | null {
     ? { ...details, link, kind: "passed", reportedState: state }
     : { ...details, link, kind: "failed", reportedState: state || "FAILURE" };
 }
+const cleanText = (value: string): string =>
+  value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
 function parseComment(value: unknown): T.ReviewComment {
   const object = record(value, "review comment");
   const author =
@@ -312,8 +319,8 @@ function parseComment(value: unknown): T.ReviewComment {
       author === null
         ? null
         : optionalString(author.login, "review comment.author.login"),
-    body: string(object.body, "review comment.body"),
-    path: optionalString(object.path, "review comment.path"),
+    body: cleanText(string(object.body, "review comment.body")),
+    path: object.path === null ? null : cleanText(string(object.path, "review comment.path")),
     line:
       object.line === null
         ? null
@@ -556,21 +563,21 @@ export class GhGitHubReader implements T.GitHubReader {
     if (after !== null) argv.push("-f", `after=${after}`);
     const value = await runJson(argv);
     const commits = list(
-      at(value, ["data", "repository", "pullRequest", "commits", "nodes"]),
+      at(value, ["data", "repository", "pullRequest", "commits", "nodes"]) ?? [],
       "commits.nodes"
     );
-    if (commits.length === 0) return { checks: [], endCursor: null };
-    const commit = record(
-      at(commits[commits.length - 1], ["commit"]),
-      "commit"
-    );
-    if (commit.statusCheckRollup === null)
+    const last = commits.at(-1);
+    const commit = last == null ? null : at(last, ["commit"]);
+    const rollup = commit == null ? null : record(commit, "commit").statusCheckRollup;
+    const data = rollup == null ? null : record(rollup, "statusCheckRollup").contexts;
+    if (data == null) {
+      if (after !== null) throw new ChecksUnavailable("check rollup disappeared during pagination");
       return { checks: [], endCursor: null };
-    const contexts = record(
-      at(commit, ["statusCheckRollup", "contexts"]),
-      "contexts"
-    );
-    const checks = list(contexts.nodes, "contexts.nodes")
+    }
+    const contexts = record(data, "contexts");
+    if (contexts.nodes == null && after !== null)
+      throw new ChecksUnavailable("check nodes disappeared during pagination");
+    const checks = list(contexts.nodes ?? [], "contexts.nodes")
       .map(mapRollupNode)
       .filter((check): check is T.Check => check !== null);
     const page = record(contexts.pageInfo, "contexts.pageInfo");
@@ -580,7 +587,9 @@ export class GhGitHubReader implements T.GitHubReader {
       page.endCursor,
       "contexts.pageInfo.endCursor"
     );
-    return { checks, endCursor: page.hasNextPage && cursor ? cursor : null };
+    if (page.hasNextPage && !cursor)
+      missing("contexts.pageInfo.endCursor for next page", page.endCursor);
+    return { checks, endCursor: page.hasNextPage ? cursor : null };
   }
   async reviewThreadPage(
     context: T.PrContext,
@@ -595,16 +604,18 @@ export class GhGitHubReader implements T.GitHubReader {
   ): Promise<readonly T.CommitRollup[]> {
     const value = await runJson(graphqlArgs(PR_COMMIT_STATUS_QUERY, context));
     const commits = list(
-      at(value, ["data", "repository", "pullRequest", "commits", "nodes"]),
+      at(value, ["data", "repository", "pullRequest", "commits", "nodes"]) ?? [],
       "commits.nodes"
     );
-    return commits.map((item, index) => {
-      const commit = record(at(item, ["commit"]), `commits[${index}].commit`);
+    return commits.flatMap((item, index) => {
+      const node = item == null ? null : at(item, ["commit"]);
+      if (node == null) return [];
+      const commit = record(node, `commits[${index}].commit`);
       const rollup = commit.statusCheckRollup;
       return {
         oid: string(commit.oid, `commits[${index}].oid`),
         state:
-          rollup === null
+          rollup == null
             ? null
             : nullableEnum(
                 at(rollup, ["state"]),
@@ -624,11 +635,16 @@ export async function resolveChecks(
   const direct = fast.kind === "checks" ? nonEmpty(fast.checks) : null;
   if (direct !== null) return { source: "gh-pr-checks", checks: direct };
   const checks: T.Check[] = [];
+  const seen = new Set<string>();
   let after: string | null = null;
   do {
     const page = await reader.checkRollupPage(context, after);
     checks.push(...page.checks);
     after = page.endCursor;
+    if (after !== null) {
+      if (seen.has(after)) missing("check rollup pagination repeated a cursor", after);
+      seen.add(after);
+    }
   } while (after !== null);
   const fallback = nonEmpty(checks);
   if (fallback !== null) return { source: "graphql-rollup", checks: fallback };
@@ -684,34 +700,27 @@ export function orderStack(
   context: T.PrContext,
   open: readonly T.OpenPullRequest[]
 ): T.NonEmpty<T.PrContext> {
-  const byNumber = new Map(open.map((pr) => [pr.number, pr]));
-  // A base ref belongs to this repository. A fork head with the same name
-  // cannot be its parent, even when that name is the default branch.
-  const byHead = new Map(
-    open.filter((pr) => !pr.isCrossRepository).map((pr) => [pr.headRefName, pr])
-  );
+  const local = open.filter((pr) => !pr.isCrossRepository);
+  const start = local.find((pr) => pr.number === context.number);
+  if (start === undefined) return [context];
+  const byHead = new Map(local.map((pr) => [pr.headRefName, pr]));
   const children = new Map<string, T.OpenPullRequest[]>();
-  for (const pr of open)
+  for (const pr of local)
     children.set(pr.baseRefName, [...(children.get(pr.baseRefName) ?? []), pr]);
   for (const values of children.values())
     values.sort((a, b) => a.number - b.number);
-  const start = byNumber.get(context.number);
-  if (start === undefined) return [context];
   const down: T.OpenPullRequest[] = [];
+  const seen = new Set<T.PrNumber>([start.number]);
   let current = start;
-  while (byHead.has(current.baseRefName)) {
+  while (true) {
     const parent = byHead.get(current.baseRefName);
-    if (parent === undefined) break;
+    if (parent === undefined || seen.has(parent.number)) break;
+    seen.add(parent.number);
     down.push(parent);
     current = parent;
   }
-  const seen = new Set<T.PrNumber>([
-    ...down.map((pr) => pr.number),
-    start.number,
-  ]);
   const up: T.OpenPullRequest[] = [];
   const visit = (parent: T.OpenPullRequest): void => {
-    if (parent.isCrossRepository) return;
     for (const child of children.get(parent.headRefName) ?? []) {
       if (seen.has(child.number)) continue;
       seen.add(child.number);

@@ -3,6 +3,14 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { isNodeCommand } from "../scripts/crew.mjs";
+
+test("Node commands must be literal node or absolute executable paths", () => {
+  for (const command of ["node", "/usr/bin/node", "C:\\Program Files\\nodejs\\node.exe", "D:/Bin/NODE.EXE"])
+    assert.equal(isNodeCommand(command), true, command);
+  for (const command of [null, {}, "node.exe", "./node", "bin/node", "C:node.exe", "/usr/bin/notnode", "node -e"])
+    assert.equal(isNodeCommand(command), false, String(command));
+});
 
 const script = fileURLToPath(new URL("../scripts/crew.mjs", import.meta.url));
 const task = 'Review the diff. Report "unsafe" inputs and 证据.';

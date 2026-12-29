@@ -12,8 +12,8 @@
 
 | Classification | Files |
 |---|---:|
-| preserved | 500 |
-| adapted | 140 |
+| preserved | 496 |
+| adapted | 144 |
 | replaced | 3 |
 | provenance-only | 0 |
 
@@ -57,9 +57,9 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/statechart/scripts/lean/pipeline.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/lean/run.ts` | added | ported-for-codex | Port Lean proof diagrams and preserve the opt-in installation and local execution boundaries. |
 | `skills/statechart/scripts/lean/toolchain.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
-| `skills/statechart/scripts/statechart.ts` | changed | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
+| `skills/statechart/scripts/statechart.ts` | changed | adapted-for-windows | Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes. |
 | `skills/statechart/scripts/test/lean-attribute.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
-| `skills/statechart/scripts/test/lean-cli.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
+| `skills/statechart/scripts/test/lean-cli.test.ts` | added | adapted-for-windows | Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes. |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/expected.exit` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/facts.json` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
@@ -121,10 +121,10 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/test/lean-deps.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/test/lean-live.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
-| `skills/statechart/scripts/test/lean-render.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
+| `skills/statechart/scripts/test/lean-render.test.ts` | added | adapted-for-windows | Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes. |
 | `skills/statechart/scripts/test/lean-steps.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/scripts/test/lean-view.test.ts` | added | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
-| `skills/statechart/scripts/test/pipeline.test.ts` | changed | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
+| `skills/statechart/scripts/test/pipeline.test.ts` | changed | adapted-for-windows | Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes. |
 | `skills/statechart/scripts/worker.ts` | changed | preserved-byte-identical | Import the reviewed Statechart implementation, test, or fixture verbatim. |
 | `skills/statechart/SKILL.md` | changed | ported-for-codex | Port Lean proof diagrams and preserve the opt-in installation and local execution boundaries. |
 
@@ -320,7 +320,7 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/statechart/scripts/pipeline.ts` | preserved | `skills/statechart/scripts/pipeline.ts` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/run.ts` | adapted | `skills/statechart/scripts/run.ts` | skill-behavior |
 | `skills/statechart/scripts/statechart` | preserved | `skills/statechart/scripts/statechart` | upstream-hash, statechart-tests |
-| `skills/statechart/scripts/statechart.ts` | preserved | `skills/statechart/scripts/statechart.ts` | statechart, upstream-hash |
+| `skills/statechart/scripts/statechart.ts` | adapted | `skills/statechart/scripts/statechart.ts` | statechart |
 | `skills/statechart/scripts/test/chart.test.ts` | preserved | `skills/statechart/scripts/test/chart.test.ts` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/test/charts/Braces.mmd` | preserved | `skills/statechart/scripts/test/charts/Braces.mmd` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/test/charts/Escapes.mmd` | preserved | `skills/statechart/scripts/test/charts/Escapes.mmd` | upstream-hash, statechart-tests |
@@ -693,7 +693,7 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/statechart/scripts/test/java.ts` | preserved | `skills/statechart/scripts/test/java.ts` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/test/labels.ts` | preserved | `skills/statechart/scripts/test/labels.ts` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/test/lean-attribute.test.ts` | preserved | `skills/statechart/scripts/test/lean-attribute.test.ts` | statechart, upstream-hash |
-| `skills/statechart/scripts/test/lean-cli.test.ts` | preserved | `skills/statechart/scripts/test/lean-cli.test.ts` | statechart, upstream-hash |
+| `skills/statechart/scripts/test/lean-cli.test.ts` | adapted | `skills/statechart/scripts/test/lean-cli.test.ts` | statechart |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean` | preserved | `skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/expected.exit` | preserved | `skills/statechart/scripts/test/lean-corpus/BranchFold/expected.exit` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/lean-corpus/BranchFold/facts.json` | preserved | `skills/statechart/scripts/test/lean-corpus/BranchFold/facts.json` | statechart, upstream-hash |
@@ -755,11 +755,11 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean` | preserved | `skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/lean-deps.test.ts` | preserved | `skills/statechart/scripts/test/lean-deps.test.ts` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/lean-live.test.ts` | preserved | `skills/statechart/scripts/test/lean-live.test.ts` | statechart, upstream-hash |
-| `skills/statechart/scripts/test/lean-render.test.ts` | preserved | `skills/statechart/scripts/test/lean-render.test.ts` | statechart, upstream-hash |
+| `skills/statechart/scripts/test/lean-render.test.ts` | adapted | `skills/statechart/scripts/test/lean-render.test.ts` | statechart |
 | `skills/statechart/scripts/test/lean-steps.test.ts` | preserved | `skills/statechart/scripts/test/lean-steps.test.ts` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/lean-view.test.ts` | preserved | `skills/statechart/scripts/test/lean-view.test.ts` | statechart, upstream-hash |
 | `skills/statechart/scripts/test/messages.test.ts` | preserved | `skills/statechart/scripts/test/messages.test.ts` | upstream-hash, statechart-tests |
-| `skills/statechart/scripts/test/pipeline.test.ts` | preserved | `skills/statechart/scripts/test/pipeline.test.ts` | statechart, upstream-hash |
+| `skills/statechart/scripts/test/pipeline.test.ts` | adapted | `skills/statechart/scripts/test/pipeline.test.ts` | statechart |
 | `skills/statechart/scripts/test/plain-tlc.test.ts` | preserved | `skills/statechart/scripts/test/plain-tlc.test.ts` | upstream-hash, statechart-tests |
 | `skills/statechart/scripts/test/render.test.ts` | adapted | `skills/statechart/scripts/test/render.test.ts` | skill-behavior |
 | `skills/statechart/scripts/test/tlc-out.test.ts` | preserved | `skills/statechart/scripts/test/tlc-out.test.ts` | upstream-hash, statechart-tests |

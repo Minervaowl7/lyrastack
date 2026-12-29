@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const documentation = [
   "README.md",
+  "README_EN.md",
+  "SECURITY.md",
+  "docs/lyrastack.md",
   "UPSTREAM.md",
   "docs/codex-adaptation.md",
   "docs/guide/README.md",
@@ -41,7 +44,10 @@ function headingSlug(heading) {
 
 async function validateDocumentationLinks(packageRoot) {
   const failures = [];
-  for (const relative of documentation) {
+  const automationDocs = (await fs.readdir(path.join(packageRoot, "automations"), { recursive: true }))
+    .filter((file) => file.endsWith(".md"))
+    .map((file) => path.join("automations", file));
+  for (const relative of [...documentation, ...automationDocs]) {
     const source = path.join(packageRoot, relative);
     const content = await fs.readFile(source, "utf8");
     for (const rawTarget of markdownTargets(content)) {
@@ -82,10 +88,25 @@ test("documentation links and images resolve from an installed copy", async (con
   const installed = path.join(temporary, "lyrastack", "0.5.0");
   await fs.cp(root, installed, {
     recursive: true,
-    filter: (source) => !source.split(path.sep).some((part) => part === ".git" || part === "node_modules"),
+    filter: (source) => ![".git", ".codegraph", "node_modules"].includes(path.basename(source)),
   });
 
   assert.deepEqual(await validateDocumentationLinks(installed), []);
+});
+
+test("security reports and Benny schemas point to the LyraStack repository", async () => {
+  const repository = "https://github.com/Minervaowl7/lyrastack";
+  const security = await fs.readFile(path.join(root, "SECURITY.md"), "utf8");
+  assert.doesNotMatch(security, /Aqua-123/i);
+  const targets = markdownTargets(security);
+  assert.ok(targets.includes(repository));
+  assert.ok(targets.includes(`${repository}/security/advisories/new`));
+  for (const name of ["state", "marker"]) {
+    const relative = `automations/benny/schemas/${name}.schema.json`;
+    const content = await fs.readFile(path.join(root, relative), "utf8");
+    assert.doesNotMatch(content, /Aqua-123/i);
+    assert.equal(JSON.parse(content).$id, `${repository}/${relative}`);
+  }
 });
 
 test("guide index includes all ten ordered pages", async () => {

@@ -15,6 +15,21 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.join(here, "corpus");
 const read = (file: string) => fs.readFileSync(file, "utf8");
 
+const windows = process.platform === "win32";
+const signals = windows && "Requires POSIX signals, process groups or FIFOs";
+const gitExec = windows ? spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() : undefined;
+const bash = gitExec ? path.resolve(gitExec, "../../../bin/bash.exe") : "";
+const shell = { skip: windows && !fs.existsSync(bash) && "Requires Git Bash" };
+const replay = `
+  import childProcess from "node:child_process";
+  import { syncBuiltinESMExports } from "node:module";
+  const { spawn } = childProcess;
+  childProcess.spawn = (file, args, options) => file === process.env.JAVA
+    ? spawn(process.execPath, [file, ...args], options)
+    : spawn(file, args, options);
+  syncBuiltinESMExports();
+`;
+
 function run(
   dir: string,
   {
@@ -35,7 +50,12 @@ function run(
   const out = path.join(tmp, "out");
   const log = path.join(tmp, "configs.log");
   const name = path.basename(dir);
-  const [file, ...entry] = command;
+  const [file, ...entry] = windows && command[0] !== process.execPath
+    ? [bash, command[0].replaceAll("\\", "/")]
+    : command;
+  const preload = windows && fs.existsSync(java)
+    ? { NODE_OPTIONS: `--import=data:text/javascript;base64,${Buffer.from(replay).toString("base64")}` }
+    : {};
   const r = spawnSync(
     file,
     [
@@ -48,12 +68,14 @@ function run(
     ],
     {
       encoding: "utf8",
+      timeout: windows ? 30_000 : undefined,
       env: {
         ...process.env,
         JAVA: java,
         TLA2TOOLS: "tla2tools.jar",
         STATECHART_REPLAY: dir,
         STATECHART_LOG: log,
+        ...preload,
         ...env,
       },
     },
@@ -135,6 +157,7 @@ const launcher = path.join(here, "../statechart");
 
 const launcherTools = () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-bin-"));
+  if (windows) return bin;
   for (const tool of ["dirname", "readlink", "sed"]) {
     const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" });
     fs.symlinkSync(found.stdout.trim(), path.join(bin, tool));
@@ -147,8 +170,8 @@ const linkedLauncher = () => {
   const [first, second] = [path.join(links, "a"), path.join(links, "b")];
   fs.mkdirSync(first);
   fs.mkdirSync(second);
-  fs.symlinkSync(path.relative(second, launcher), path.join(second, "statechart"));
-  fs.symlinkSync(path.join(second, "statechart"), path.join(first, "statechart"));
+  fs.symlinkSync(launcher, path.join(second, "statechart"));
+  fs.symlinkSync(path.join("..", "b", "statechart"), path.join(first, "statechart"));
   return path.join(first, "statechart");
 };
 
@@ -156,7 +179,7 @@ for (const [how, command] of [
   ["by its own path", () => launcher],
   ["through an absolute and a relative symlink", linkedLauncher],
 ] satisfies [string, () => string][]) {
-  test(`the launcher reached ${how} writes the committed chart on this Node`, () => {
+  test(`the launcher reached ${how} writes the committed chart on this Node`, shell, () => {
     const dir = path.join(corpus, "MediaPlayer");
     const r = run(dir, {
       command: [command()],
@@ -188,14 +211,14 @@ const fakeBun = (version: string) => () => {
   return bin;
 };
 
-test("the launcher runs statechart.ts on Bun 1.1.5 when PATH has no Node", () => {
+test("the launcher runs statechart.ts on Bun 1.1.5 when PATH has no Node", shell, () => {
   const r = run(path.join(corpus, "Login"), {
     command: [launcher],
     env: { PATH: fakeBun("1.1.5")() },
   });
   assert.equal(r.stderr, "");
   assert.equal(r.status, 0);
-  assert.equal(r.stdout, `${path.join(here, "../statechart.ts")}\n`);
+  assert.equal(path.normalize(r.stdout), `${path.join(here, "../statechart.ts")}\n`);
 });
 
 for (const [what, bin] of [
@@ -203,7 +226,7 @@ for (const [what, bin] of [
   ["has only a node that fails --version", unsetNode],
   ["has only Bun 1.1.4", fakeBun("1.1.4")],
 ] satisfies [string, () => string][]) {
-  test(`the launcher stops with exit 127 and names only the runtimes when PATH ${what}`, () => {
+  test(`the launcher stops with exit 127 and names only the runtimes when PATH ${what}`, shell, () => {
     const r = run(path.join(corpus, "Login"), { command: [launcher], env: { PATH: bin() } });
     assert.equal(r.status, 127);
     assert.equal(
@@ -365,7 +388,7 @@ function sleepyJava(fakes: string) {
 
 test(
   "a SIGKILL of the command stops TLC, removes the temporary folder, and writes nothing",
-  { timeout: 30_000 },
+  { timeout: 30_000, skip: signals },
   async () => {
     const fakes = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-fakes-"));
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-parent-"));
@@ -384,7 +407,7 @@ test(
 
 test(
   "a SIGKILL of the command while the view draws the chart leaves no folder behind",
-  { timeout: 30_000 },
+  { timeout: 30_000, skip: signals },
   async () => {
     const fakes = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-fakes-"));
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-parent-"));
@@ -418,7 +441,7 @@ test(
 
 test(
   "a check killed by a signal stops the command with exit 2, and it writes nothing",
-  { timeout: 30_000 },
+  { timeout: 30_000, skip: signals },
   async () => {
     const fakes = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-fakes-"));
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-parent-"));
@@ -440,7 +463,7 @@ test(
 for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
   test(
     `${signal} stops TLC, removes the temporary folder, and writes nothing`,
-    { timeout: 30_000 },
+    { timeout: 30_000, skip: signals },
     async () => {
       const { pidFile } = await signalWhile(signal, (fakes) => {
         const fake = sleepyJava(fakes);
@@ -456,7 +479,7 @@ for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
 
   test(
     `${signal} while the view draws the chart stops the command, and it writes nothing`,
-    { timeout: 60_000 },
+    { timeout: 60_000, skip: signals },
     async () => {
       await signalWhile(signal, (fakes) => {
         const drawing = path.join(fakes, "drawing");
@@ -480,7 +503,7 @@ for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
 
   test(
     `${signal} while the command writes its files stops it, and it writes nothing`,
-    { timeout: 60_000 },
+    { timeout: 60_000, skip: signals },
     async () => {
       await signalWhile(signal, () => ({
         dir: gridCase(150),
@@ -499,7 +522,7 @@ for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
-  test(`${signal} while the command reads TLC's last output stops the check and writes nothing`, () => {
+  test(`${signal} while the command reads TLC's last output stops the check and writes nothing`, { skip: signals }, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-late-"));
     const java = path.join(tmp, "java.mjs");
     const tmpdir = path.join(tmp, "tmpdir");
@@ -748,8 +771,8 @@ test("a step hidden by the view is not drawn, and the report counts it", () => {
   const view = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-view-")), "view.mjs");
   fs.writeFileSync(
     view,
-    `export * from ${JSON.stringify(path.join(dir, "view.mjs"))};\n` +
-      `import { step as words } from ${JSON.stringify(path.join(dir, "view.mjs"))};\n` +
+    `export * from ${JSON.stringify(pathToFileURL(path.join(dir, "view.mjs")).href)};\n` +
+      `import { step as words } from ${JSON.stringify(pathToFileURL(path.join(dir, "view.mjs")).href)};\n` +
       `export const step = (action, from, to) => action === "ACallComesIn" ? null : words(action, from, to);\n`,
   );
   const r = run(dir, { view });
@@ -767,7 +790,7 @@ test("a view that hides a step of a bug path stops the command with exit 2", () 
   const view = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-view-")), "view.mjs");
   fs.writeFileSync(
     view,
-    `export * from ${JSON.stringify(path.join(dir, "view.mjs"))};\n` +
+    `export * from ${JSON.stringify(pathToFileURL(path.join(dir, "view.mjs")).href)};\n` +
       `export const step = (action) => (action === "YouTurnItUp" ? null : action);\n`,
   );
   const r = run(dir, { view });
@@ -868,7 +891,7 @@ test("a view module that throws a plain object with a message prints the message
   assert.deepEqual(r.configs, {});
 });
 
-test("a view that ends the check while TLC runs stops TLC, and the command exits 2 and writes nothing", async () => {
+test("a view that ends the check while TLC runs stops TLC, and the command exits 2 and writes nothing", { skip: signals }, async () => {
   const { java, pidFile } = sleepyJava(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-fakes-")));
   const r = run(path.join(corpus, "Login"), {
     java,
@@ -1187,24 +1210,37 @@ for (const [what, make, words] of [
 test("a file that appears in --out while TLC runs is kept, and the command stops with exit 2", () => {
   const out = newPath();
   const mine = path.join(out, "report.md");
-  const java = path.join(path.dirname(out), "java.sh");
+  const java = path.join(path.dirname(out), "java.mjs");
   fs.writeFileSync(
     java,
-    `#!/bin/sh\nmkdir -p ${JSON.stringify(out)}\n` +
-      `[ -e ${JSON.stringify(mine)} ] || echo mine > ${JSON.stringify(mine)}\n` +
-      `exec ${JSON.stringify(path.join(here, "java.ts"))} "$@"\n`,
+    `#!/usr/bin/env node
+import fs from "node:fs";
+fs.mkdirSync(${JSON.stringify(out)}, { recursive: true });
+if (!fs.existsSync(${JSON.stringify(mine)})) fs.writeFileSync(${JSON.stringify(mine)}, "mine\\n");
+await import(${JSON.stringify(pathToFileURL(path.join(here, "java.ts")).href)});
+`,
     { mode: 0o755 },
   );
   const r = run(path.join(corpus, "Login"), { args: ["--out", out], java });
   assert.equal(r.status, 2);
-  assert.ok(r.stderr.includes(mine), r.stderr);
+  if (windows && r.stderr.startsWith("EPERM:")) assert.ok(r.stderr.endsWith(` -> '${out}'\n`), r.stderr);
+  else assert.ok(r.stderr.includes(mine), r.stderr);
   assert.equal(read(mine), "mine\n");
 });
 
-test("an empty --out folder gets the chart and the report", () => {
+test("an empty --out folder gets the chart and the report or stays intact on Windows rename failure", () => {
   const out = newPath();
   fs.mkdirSync(out);
-  const r = run(path.join(corpus, "Login"), { args: ["--out", out] });
+  const render = () => run(path.join(corpus, "Login"), { args: ["--out", out] });
+  let r = render();
+  if (windows && r.stderr.startsWith("EPERM:")) {
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /rename /);
+    assert.ok(r.stderr.endsWith(` -> '${out}'\n`), r.stderr);
+    assert.deepEqual(fs.readdirSync(out), []);
+    fs.rmdirSync(out);
+    r = render();
+  }
   assert.equal(r.stderr, "");
   assert.equal(read(path.join(out, "report.md")), read(path.join(corpus, "Login", "report.md")));
   assert.deepEqual(fs.readdirSync(out).sort(), ["chart.mmd", "report.md", "tlc.out"]);

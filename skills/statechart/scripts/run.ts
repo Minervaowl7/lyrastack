@@ -101,27 +101,25 @@ export const messageOf = (error: unknown) =>
     ? error.message
     : inspect(error);
 
-const joined = (files: string[]): Output => {
-  const fds: number[] = [];
-  const sizes: number[] = [];
-  for (const f of files) {
-    const fd = fs.openSync(f, "r");
-    fds.push(fd);
-    sizes.push(fs.fstatSync(fd).size);
-  }
-  return {
-    *[Symbol.iterator]() {
-      for (let f = 0; f < fds.length; f++)
-        for (let pos = 0; pos < sizes[f];) {
-          const buf = Buffer.allocUnsafe(Math.min(PART, sizes[f] - pos));
-          const n = fs.readSync(fds[f], buf, 0, buf.length, pos);
+const joined = (files: string[]): Output => ({
+  *[Symbol.iterator]() {
+    for (const file of files) {
+      const fd = fs.openSync(file, "r");
+      try {
+        const size = fs.fstatSync(fd).size;
+        for (let pos = 0; pos < size;) {
+          const buf = Buffer.allocUnsafe(Math.min(PART, size - pos));
+          const n = fs.readSync(fd, buf, 0, buf.length, pos);
           if (!n) break;
           pos += n;
           yield buf.subarray(0, n);
         }
-    },
-  };
-};
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+  },
+});
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
@@ -159,9 +157,9 @@ const runToFiles = (
   new Promise<FileResult>((resolve) => {
     const files = [`${out}.stdout`, `${out}.stderr`];
     const fds: number[] = [];
-    for (const f of files) fds.push(fs.openSync(f, "w"));
     let child: ChildProcess;
     try {
+      for (const f of files) fds.push(fs.openSync(f, "w"));
       child = spawn(file, args, { ...options, stdio: ["ignore", ...fds], windowsHide: true });
     } finally {
       for (const fd of fds) fs.closeSync(fd);
@@ -366,6 +364,7 @@ export async function check(specFile: string, configFile: string): Promise<Check
           ...config(name, spec.written, extra),
           bounded ? "ChartBound" : spec.module,
         ]);
+        r.output = [...r.output];
         first ??= r;
         const { broke, distinct, initial } = readVerdict(messagesOf(r.output));
         states.distinct = Math.max(states.distinct, distinct);

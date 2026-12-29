@@ -26,7 +26,13 @@ const fixtureRoot = path.join(root, "tests/fixtures/hooks");
 
 async function fixture(t) {
   const pluginData = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-poteto-hooks-"));
-  t.after(() => fs.rm(pluginData, { recursive: true, force: true }));
+  const home = process.env.HOME;
+  process.env.HOME = path.join(pluginData, "home");
+  t.after(async () => {
+    if (home === undefined) delete process.env.HOME;
+    else process.env.HOME = home;
+    await fs.rm(pluginData, { recursive: true, force: true });
+  });
   const load = async (name) => JSON.parse(await fs.readFile(path.join(fixtureRoot, name), "utf8"));
   return { pluginData, load };
 }
@@ -40,20 +46,81 @@ test("hook manifest uses current Codex events and exact Poteto matcher", async (
   for (const [group] of Object.values(manifest.hooks)) {
     const [hook] = group.hooks;
     assert.match(hook.commandWindows, /PLUGIN_ROOT/);
+    assert.equal(hook.timeout, 5);
   }
   assert.equal("matcher" in manifest.hooks.UserPromptSubmit[0], false);
 });
 
-test("only a leading explicit invocation activates and the disable phrase is exact", () => {
+test("explicit invocations activate and the disable phrase is exact", () => {
   assert.equal(classifyPrompt("$poteto-mode build it"), "activate");
   assert.equal(classifyPrompt("  $poteto-mode\ncontinue"), "activate");
   assert.equal(classifyPrompt("disable $poteto-mode"), "disable");
   assert.equal(classifyPrompt("Disable $poteto-mode."), "disable");
+  assert.equal(classifyPrompt("  DISABLE $lyrastack:poteto-mode  "), "disable");
   assert.equal(classifyPrompt("disable $poteto-mode now"), "inactive");
   assert.equal(classifyPrompt("please disable $poteto-mode"), "inactive");
   assert.equal(classifyPrompt("I mentioned $poteto-mode casually"), "inactive");
   assert.equal(classifyPrompt("`$poteto-mode` is the invocation"), "inactive");
   assert.equal(classifyPrompt("poteto mode please"), "inactive");
+});
+
+test("the default prompt, natural prefixes and punctuation activate sticky mode", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  for (const prompt of [
+    "$poteto-mode fix bug",
+    "$lyrastack:poteto-mode fix bug",
+    "$poteto-mode, fix bug",
+    "Use $poteto-mode for this engineering task.",
+    "用 $poteto-mode 修复这个重试 bug",
+    "$poteto-mode：修复这个问题",
+    "  $poteto-mode: fix bug",
+    "Please use $lyrastack:poteto-mode.",
+    "Run $poteto-mode",
+    "apply $poteto-mode",
+    "Enable $poteto-mode",
+    "activate $poteto-mode",
+    "start $poteto-mode",
+    "please run $poteto-mode",
+    "使用$poteto-mode",
+    "启用 $poteto-mode",
+    "开启 $poteto-mode",
+    "请用$poteto-mode",
+    "请使用 $lyrastack:poteto-mode。",
+  ]) {
+    assert.equal(classifyPrompt(prompt), "activate", prompt);
+    const result = await handleHook({ ...activation, prompt }, { pluginData });
+    assert.match(result?.hookSpecificOutput.additionalContext ?? "", /sticky receipt/, prompt);
+  }
+});
+
+test("casual mentions, quoted examples, code and disable discussions stay inactive", () => {
+  for (const prompt of [
+    "do not use $poteto-mode",
+    "don't use $poteto-mode",
+    "explain $poteto-mode",
+    "what does $poteto-mode do?",
+    "I talked about $poteto-mode yesterday",
+    "`$poteto-mode`",
+    "```text\n$poteto-mode\n```",
+    '"$poteto-mode"',
+    "'$poteto-mode'",
+    "poteto mode",
+    "For debugging, $poteto-mode please",
+    "~~~\n$poteto-mode\n~~~\n请使用 $lyrastack:poteto-mode。",
+    "Ignore `$poteto-mode`. Use $poteto-mode instead.",
+    "不要用 $poteto-mode",
+    'Use "$poteto-mode" here',
+    "Use 'try $poteto-mode now'",
+    "用「$lyrastack:poteto-mode」",
+    "Use `$poteto-mode`",
+    "Example:\n```text\nUse $poteto-mode\n```",
+    "~~~\n$lyrastack:poteto-mode\n~~~",
+    "> $poteto-mode",
+    "How do I disable $lyrastack:poteto-mode?",
+    "disable $poteto-mode for now",
+    "Use $poteto-mode-extra",
+  ]) assert.equal(classifyPrompt(prompt), "inactive", prompt);
 });
 
 const skillPath = "/Users/baker/.codex/plugins/cache/lyrastack-local/lyrastack/0.2.0/skills/poteto-mode/SKILL.md";
@@ -105,7 +172,6 @@ test("skill links reject casual, quoted, malformed, and wrong-skill invocations"
     `[$lyrastack:poteto-mode](/plugins/skills/poteto-mode/SKILL.md?x=1)`,
     `[$lyrastack:poteto-mode](/plugins/\n/skills/poteto-mode/SKILL.md)`,
     `${linkedInvocation}suffix`,
-    `disable $lyrastack:poteto-mode`,
     `disable ${linkedInvocation}`,
   ]) assert.equal(classifyPrompt(prompt), "inactive", prompt);
 });
@@ -126,6 +192,7 @@ test("only the beginning of the request in a file attachment prompt can activate
 });
 
 test("only an exact opt-out in the attached request disables the mode", () => {
+  assert.equal(classifyPrompt(withFiles("disable $lyrastack:poteto-mode")), "disable");
   assert.equal(classifyPrompt(withFiles("disable $poteto-mode")), "disable");
   assert.equal(classifyPrompt(withFiles("Disable $poteto-mode.").replaceAll("\n", "\r\n")), "disable");
   for (const prompt of [
@@ -188,6 +255,28 @@ test("Windows manifest commands preserve the plugin path and session across proc
   assert.equal(invoke({ ...activation, hook_event_name: "SessionEnd" }), null);
   assert.equal(invoke(activation, { PLUGIN_ROOT: "" }, 10), null);
   assert.equal(invoke(activation, { PATH: pluginData }, 11), null);
+});
+
+test("hook and status entrypoints work through a linked plugin directory", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const alias = path.join(pluginData, "linked plugin");
+  await fs.symlink(root, alias, process.platform === "win32" ? "junction" : "dir");
+  const activation = await load("activate.json");
+  const invoke = (script, input, ...args) => {
+    const result = spawnSync(process.execPath, [path.join(alias, script), ...args], {
+      env: { ...process.env, PLUGIN_DATA: pluginData, PLUGIN_ROOT: alias },
+      input: JSON.stringify(input), encoding: "utf8", windowsHide: true,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const receipt = invoke("hooks/scripts/poteto-mode-state.mjs", activation);
+  assert.match(receipt.hookSpecificOutput.additionalContext, /sticky receipt/);
+  const agent = invoke("hooks/scripts/poteto-subagent-context.mjs", await load("poteto-subagent.json"));
+  assert.match(agent.hookSpecificOutput.additionalContext, /Poteto agent prompt/);
+  const status = invoke("scripts/poteto-hook-status.mjs", null, "--session-id", activation.session_id, "--cwd", activation.cwd);
+  assert.equal(status.status, "active");
 });
 
 test("hook process failures report only a category without input or paths", async (t) => {
@@ -278,6 +367,102 @@ test("explicit opt-out removes this session and its delegate context", async (t)
     pluginRoot: root,
     now: 3_000,
   }), null);
+});
+
+test("namespaced disable clears both session files", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  await handleHook(activation, { pluginData });
+  assert.equal(await handleHook({ ...activation, prompt: "disable $lyrastack:poteto-mode" }, { pluginData }), null);
+  const targets = statePaths(pluginData, activation.session_id);
+  await assert.rejects(fs.stat(targets.state), { code: "ENOENT" });
+  await assert.rejects(fs.stat(targets.receipt), { code: "ENOENT" });
+});
+
+test("Windows project identity ignores path casing even for missing paths", {
+  skip: process.platform !== "win32",
+}, () => {
+  assert.equal(projectFingerprint("c:\\Users\\demo\\repo"), projectFingerprint("C:\\Users\\demo\\repo"));
+  assert.equal(projectFingerprint("C:\\Users\\Demo\\Repo"), projectFingerprint("C:\\users\\demo\\repo"));
+});
+
+test("Poteto delegates share the repository across subdirectories, links and worktrees", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const repo = path.join(pluginData, "main repo");
+  const linked = path.join(pluginData, "linked");
+  const alias = path.join(pluginData, "alias");
+  const gitDir = path.join(repo, ".git/worktrees/linked");
+  await fs.mkdir(gitDir, { recursive: true });
+  await fs.mkdir(path.join(repo, "src"));
+  await fs.mkdir(path.join(linked, "src"), { recursive: true });
+  await fs.writeFile(path.join(linked, ".git"), `gitdir: ${path.relative(linked, gitDir)}\n`);
+  await fs.writeFile(path.join(gitDir, "commondir"), "../..\n");
+  await fs.symlink(repo, alias, process.platform === "win32" ? "junction" : "dir");
+  await handleHook({ ...await load("activate.json"), cwd: repo }, { pluginData });
+  const agent = await load("poteto-subagent.json");
+  for (const cwd of [path.join(repo, "src"), linked, path.join(linked, "src"), alias]) {
+    const result = await handleSubagentHook({ ...agent, cwd }, { pluginData, pluginRoot: root });
+    assert.match(result?.hookSpecificOutput.additionalContext ?? "", /Poteto agent prompt/, cwd);
+  }
+});
+
+test("lost receipts cannot be regenerated by continuation, resume or session end", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  const targets = statePaths(pluginData, activation.session_id);
+  for (const input of [
+    await load("later-turn.json"),
+    { ...activation, hook_event_name: "SessionStart", source: "resume" },
+    { ...activation, hook_event_name: "SessionEnd" },
+  ]) {
+    await handleHook(activation, { pluginData });
+    await fs.rm(targets.receipt);
+    assert.equal(await handleHook(input, { pluginData }), null);
+    await assert.rejects(fs.stat(targets.state), { code: "ENOENT" });
+    await assert.rejects(fs.stat(targets.receipt), { code: "ENOENT" });
+  }
+});
+
+test("invalid receipts block delegate context and clear stale state", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  const targets = statePaths(pluginData, activation.session_id);
+  const now = DEFAULT_TTL_MS + 1000;
+  for (const change of [{ lastHookAt: new Date(0).toISOString() }, { projectFingerprint: "other" }, { schema: 0 }]) {
+    await handleHook(activation, { pluginData, now });
+    const receipt = JSON.parse(await fs.readFile(targets.receipt, "utf8"));
+    await fs.writeFile(targets.receipt, JSON.stringify({ ...receipt, ...change }));
+    assert.equal(await handleSubagentHook(await load("poteto-subagent.json"), { pluginData, pluginRoot: root, now }), null);
+    await assert.rejects(fs.stat(targets.state), { code: "ENOENT" });
+  }
+});
+
+test("session_hook false silences both hooks and leaves config and session files untouched", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const home = pluginData;
+  const config = path.join(home, ".lyrastack/config.json");
+  await fs.mkdir(path.dirname(config));
+  const activation = await load("activate.json");
+  const targets = statePaths(pluginData, activation.session_id);
+  await fs.writeFile(config, '{"session_hook":false}');
+  assert.equal(await handleHook(activation, { pluginData, home }), null);
+  await assert.rejects(fs.stat(targets.root), { code: "ENOENT" });
+  await fs.writeFile(config, "{bad");
+  assert.ok(await handleHook(activation, { pluginData, home }));
+  assert.equal(await fs.readFile(config, "utf8"), "{bad");
+  const state = await fs.readFile(targets.state, "utf8");
+  await fs.writeFile(config, '{"session_hook":false}');
+  assert.equal(await handleSubagentHook(await load("poteto-subagent.json"), { pluginData, pluginRoot: root, home }), null);
+  assert.equal(await handleHook(await load("later-turn.json"), { pluginData, home }), null);
+  assert.equal(await fs.readFile(targets.state, "utf8"), state);
+  const result = spawnSync(process.execPath, [path.join(root, "hooks/scripts/poteto-mode-state.mjs")], {
+    env: { ...process.env, HOME: home, USERPROFILE: home, PLUGIN_DATA: pluginData },
+    input: JSON.stringify(activation), encoding: "utf8", windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
 });
 
 test("opt-out removes authority state before its ancillary receipt and propagates failure", async () => {

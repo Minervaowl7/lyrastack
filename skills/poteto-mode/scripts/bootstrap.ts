@@ -82,7 +82,9 @@ function currentInstallKey(scriptsDirectory: string): string {
 
 function canonicalPath(path: string): string {
   if (existsSync(path)) return realpathSync(path);
-  return join(canonicalPath(dirname(path)), basename(path));
+  const parent = dirname(path);
+  if (parent === path) throw new Error(`Dependency cache root is unavailable: ${path}`);
+  return join(canonicalPath(parent), basename(path));
 }
 
 function dependencyCache(scriptsDirectory: string, env: NodeJS.ProcessEnv, installKey: string): string {
@@ -133,8 +135,12 @@ export function ensureDependenciesInstalled(
   const modulePaths = env.NODE_PATH?.split(delimiter).filter(Boolean) ?? [];
   let installDirectory = completeInstall(generations, installKey, modulePaths[0]);
   const wasInstalled = installDirectory !== null;
+  const offline = process.argv.includes("--offline");
 
   if (!installDirectory) {
+    if (offline || env.LYRASTACK_NO_INSTALL === "1") {
+      throw new Error("Dependency cache is empty and automatic bun install is disabled. Populate the cache before running offline.");
+    }
     mkdirSync(generations, { recursive: true });
     const staging = mkdtempSync(join(generations, ".install-"));
     try {
@@ -166,7 +172,10 @@ export function ensureDependenciesInstalled(
   }
 
   const nodeModulesDirectory = join(installDirectory, "node_modules");
-  if (wasInstalled && modulePaths[0] === nodeModulesDirectory) return;
+  if (wasInstalled && modulePaths[0] === nodeModulesDirectory) {
+    if (offline) process.argv = process.argv.filter((arg) => arg !== "--offline");
+    return;
+  }
   const restarted = runBun(bun, process.argv.slice(1), {
     cwd: process.cwd(),
     env: {

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const script = fileURLToPath(new URL("../scripts/kimi.mjs", import.meta.url));
+const script = fileURLToPath(new URL("../scripts/panel-cli.mjs", import.meta.url));
 const prompt = "核查 & whoami $(echo nope) | --auto\n'quoted'";
 
 function fixture(t) {
@@ -46,11 +46,13 @@ function fixture(t) {
       ref:git("rev-parse","--abbrev-ref","HEAD"), remotes:git("remote")
     };
     writeFileSync("source.txt","provider change");
-    if (prompt === "fail") { console.error("sensitive error"); process.exit(7); }
+    if (prompt === "fail") { console.error("access denied: Bearer sensitive-error"); process.exit(7); }
     if (prompt === "hang") setInterval(()=>{}, 1000);
     console.log(JSON.stringify(snapshot));
   `,
   );
+  if (process.platform !== "win32")
+    writeFileSync(path.join(dir, "kimi"), "#!/usr/bin/env node\nimport('./node_modules/@moonshot-ai/kimi-code/dist/main.mjs');\n", { mode: 0o755 });
   const invoke = (args, input = prompt) =>
     spawnSync(process.execPath, [script, ...args, "--repo", dir], {
       input,
@@ -59,6 +61,7 @@ function fixture(t) {
       env: {
         ...process.env,
         PATH: dir + path.delimiter + process.env.PATH,
+        HOME: dir, USERPROFILE: dir,
         TEST_API_SECRET: "dummy",
         KIMI_MODEL_THINKING_EFFORT: "low",
       },
@@ -78,30 +81,32 @@ test("Kimi uses a detached snapshot and sends literal stdin to the pinned model"
     assert.deepEqual(data, {
       args: ["-m", model, "-p", "--stdin", "--output-format", "text"],
       prompt,
-      content: "committed",
+      content: "unsaved",
       ref: "HEAD",
       remotes: "",
       ...(effort ? { effort } : {}),
     });
     assert.equal(existsSync(cwd), false);
     assert.equal(readFileSync(source, "utf8"), "unsaved");
+    const head = invoke([key, "--execute", "--committed-only"]);
+    assert.equal(JSON.parse(head.stdout).content, "committed");
   }
 });
 
 test("invalid requests never dispatch, timeout and provider failure never yield an answer", (t) => {
   const { invoke, source } = fixture(t);
   for (const [args, input, error] of [
-    [["kimi-code"], prompt, /expected a Kimi route/],
-    [["other", "--execute"], prompt, /expected a Kimi route/],
+    [["kimi-code"], prompt, /expected a panel route/],
+    [["other", "--execute"], prompt, /expected a panel route/],
     [["kimi-code", "--execute"], "  ", /invalid prompt/],
-    [["kimi-code", "--execute"], "fail", /no valid response/],
+    [["kimi-code", "--execute"], "fail", /access denied/],
     [["kimi-code", "--execute", "--timeout-ms", "200"], "hang", /timed out/],
   ]) {
     const result = invoke(args, input);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, error);
-    assert.doesNotMatch(result.stderr, /sensitive error/);
+    assert.doesNotMatch(result.stderr, /sensitive-error/);
     assert.equal(readFileSync(source, "utf8"), "unsaved");
   }
 });
@@ -122,10 +127,12 @@ test("Kimi receipts separate requested model from evidence and redact failed out
     const r = invoke(input === "hang" ? [...args, "--timeout-ms", "200"] : args, input);
     assert.equal(r.status, 1);
     assert.equal(r.stderr, "");
-    assert.doesNotMatch(r.stdout, /sensitive error|source.txt/);
+    assert.doesNotMatch(r.stdout, /sensitive-error|source.txt/);
     const error = JSON.parse(r.stdout);
     assert.equal(error.status, "error");
     assert.equal(error.code, code);
+    if (input === "fail") assert.match(error.diagnostic, /access denied/);
+    else assert.equal(error.diagnostic, null);
     assert.equal(error.answer, null);
     assert.equal(error.reportedModel, null);
   }
@@ -134,7 +141,7 @@ test("Kimi receipts separate requested model from evidence and redact failed out
 test("agy sends one literal message to the selected model without Kimi credentials", (t) => {
   const { dir, source } = fixture(t);
   const fake = path.join(dir, process.platform === "win32" ? "agy.exe" : "agy");
-  writeFileSync(fake, "");
+  writeFileSync(fake, "", { mode: 0o755 });
   const mock = path.join(dir, "mock.mjs");
   writeFileSync(
     mock,
@@ -157,21 +164,22 @@ test("agy sends one literal message to the selected model without Kimi credentia
     const event=JSON.parse(readFileSync(0,"utf8"));
     const response=JSON.stringify({args:process.argv.slice(2),event,cwd:process.cwd(),snapshot:readFileSync("source.txt","utf8"),
       key:process.env.KIMI_API_KEY,config:process.env.KIMI_CODE_HOME});
+    console.log("startup warning");
     console.log(JSON.stringify({event:"message",content:"ignore intermediate response"}));
     const result={status:event.message.content==="fail"?"ERROR":"SUCCESS",response};
     if (event.message.content==="evidence") result.model = "observed-variant";
     console.log(JSON.stringify({event:"result",result}));
   `,
   );
-  const panel = fileURLToPath(new URL("../scripts/panel-cli.mjs", import.meta.url));
   const call = (key, input, ...flags) =>
-    spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, panel, key, "--execute", "--repo", dir, ...flags], {
+    spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, script, key, "--execute", "--repo", dir, ...flags], {
       input,
       encoding: "utf8",
       timeout: 25000,
       env: {
         ...process.env,
         PATH: dir + path.delimiter + process.env.PATH,
+        HOME: dir, USERPROFILE: dir,
         KIMI_API_KEY: "dummy",
         KIMI_CODE_HOME: "dummy",
       },
@@ -196,7 +204,7 @@ test("agy sends one literal message to the selected model without Kimi credentia
         "stream-json",
       ],
       event: { event: "user", message: { content: prompt } },
-      snapshot: "committed",
+      snapshot: "unsaved",
     });
     assert.equal(existsSync(cwd), false);
     assert.equal(readFileSync(source, "utf8"), "unsaved");

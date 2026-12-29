@@ -21,17 +21,14 @@ test("interrogate instructs isolated reproductions and parent reruns, not voting
   }
 });
 
-test("orchestration is agent-driven while authority and isolation remain explicit", async () => {
-  const text = await source("poteto-mode/playbooks/orchestrate.md");
-  assert.doesNotMatch(text, /scripts\/orch|orch (?:init|inbox|ledger|frontier|status)/);
-  assert.match(text, /retired orchestration CLI or polling loops/);
-  assert.match(text, /exclusive paths, separate worktrees, or separate output directories/);
-  assert.match(text, /require explicit lifecycle authority/);
-  assert.match(text, /parent performs authorized external writes/);
-  assert.match(text, /supported task-history APIs/);
-  assert.match(text, /current head/);
-  assert.match(text, /After two retries/);
-  assert.match(text, /sequential-parent/);
+test("Poteto workers receive scope, isolation and verification instructions", async () => {
+  const mode = await source("poteto-mode/SKILL.md");
+  const brief = await source("poteto-mode/worker.md");
+  for (const text of [mode, brief]) assert.match(text, /references\/worker-principles\.md/);
+  const principles = await source("poteto-mode/references/worker-principles.md");
+  assert.match(principles, /distinct worktrees/);
+  assert.match(principles, /keep writes with the parent/);
+  assert.match(principles, /verifies it at the current revision/);
 });
 
 test("arena cannot silently claim an inherited or unobservable cross-family judge", async () => {

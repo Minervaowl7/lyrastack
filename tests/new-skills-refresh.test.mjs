@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const skills = ["statechart", "create-formal-verification-skill", "maintain-formal-verification-skill", "ketchup-video"];
@@ -14,7 +14,7 @@ test("new upstream skills retain explicit-only Codex discovery and bounded autho
   for (const name of skills) {
     const body = read(`skills/${name}/SKILL.md`);
     const metadata = read(`skills/${name}/agents/openai.yaml`);
-    assert.match(body, new RegExp(`name: ${name}\\n`));
+    assert.match(body, new RegExp(`name: ${name}\\r?\\n`));
     assert.ok(`lyrastack:${name}`.length <= 64);
     assert.match(metadata, /allow_implicit_invocation: false/);
     assert.match(metadata, /- CODEX/);
@@ -44,14 +44,27 @@ test("statechart missing tools fail closed without invoking mise install", (cont
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-no-install-"));
   context.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
   const log = path.join(temporary, "mise.log");
-  const mise = path.join(temporary, "mise");
-  fs.writeFileSync(mise, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$STATECHART_TEST_LOG"\nexit 1\n', { mode: 0o755 });
+  const windows = process.platform === "win32";
+  if (windows) {
+    fs.writeFileSync(path.join(temporary, "mise.cmd"), '@echo %*>>"%STATECHART_TEST_LOG%"\r\n@exit /b 1\r\n');
+  } else {
+    fs.writeFileSync(path.join(temporary, "mise"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$STATECHART_TEST_LOG"\nexit 1\n', { mode: 0o755 });
+  }
   const env = { ...process.env, PATH: `${temporary}${path.delimiter}${process.env.PATH}`, STATECHART_TEST_LOG: log };
   delete env.TLA2TOOLS;
   delete env.STATECHART_ALLOW_INSTALL;
   const module = path.join(root, "skills/statechart/scripts/run.ts");
   const fixture = path.join(root, "skills/statechart/scripts/test/corpus/Login/Login");
-  const script = `import { check } from ${JSON.stringify(module)}; await check(${JSON.stringify(fixture + ".tla")}, ${JSON.stringify(fixture + ".cfg")});`;
+  const shim = windows ? `
+    import childProcess from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    const { execFile } = childProcess;
+    childProcess.execFile = (file, args, options, callback) => file === "mise"
+      ? execFile("cmd.exe", ["/d", "/c", "mise.cmd", ...args], options, callback)
+      : execFile(file, args, options, callback);
+    syncBuiltinESMExports();
+  ` : "";
+  const script = `${shim}import { check } from ${JSON.stringify(pathToFileURL(module).href)}; await check(${JSON.stringify(fixture + ".tla")}, ${JSON.stringify(fixture + ".cfg")});`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env, encoding: "utf8" });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Automatic installation is disabled/);

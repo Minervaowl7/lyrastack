@@ -1,12 +1,14 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkCrew } from "./crew-check.mjs";
 import { hostQuery } from "./host-query.mjs";
-import { userReviewers } from "./routes.mjs";
+import { isNodeCommand } from "./crew.mjs";
+import { invocation, resolveBinary } from "./provider-registry.mjs";
+import { workflowSeats } from "./routes.mjs";
 
 const cli = fileURLToPath(new URL("./panel-cli.mjs", import.meta.url));
 const timeoutMs = 150000;
@@ -20,11 +22,10 @@ const safeId = (value) =>
     : null;
 
 function invoke(bin, args, cwd, input = "", timeout = timeoutMs) {
+  if (!bin) throw fail("CLI_UNAVAILABLE");
   return new Promise((resolve, reject) => {
     const child = execFile(
-      bin,
-      args,
-      { cwd, timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+      ...invocation(bin, args, { cwd, timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }),
       (err, stdout) => {
         if (err && !stdout) reject(fail(err.killed ? "TIMEOUT" : "PROCESS_FAILED"));
         else resolve({ ok: !err, stdout });
@@ -35,7 +36,7 @@ function invoke(bin, args, cwd, input = "", timeout = timeoutMs) {
   });
 }
 
-async function native(binary, repo, seat, catalog) {
+export async function native(binary, repo, seat, catalog) {
   if (
     !catalog?.some(
       (m) =>
@@ -64,10 +65,15 @@ async function native(binary, repo, seat, catalog) {
     prompt,
   );
   if (!r.ok) throw fail("NATIVE_EXIT");
-  const events = r.stdout
-    .trim()
-    .split(/\r?\n/)
-    .map((line) => JSON.parse(line));
+  const events = [];
+  for (const line of r.stdout.split(/\r?\n/)) {
+    if (!line.trimStart().startsWith("{")) continue;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      continue;
+    }
+  }
   const turn = events.findLast((e) => e.type === "turn.completed");
   if (!turn || events.some((e) => e.type === "turn.failed")) throw fail("NATIVE_FAILED");
   const answer = events.findLast((e) => e.type === "item.completed" && e.item?.type === "agent_message")?.item
@@ -96,7 +102,8 @@ async function crew(binary, repo, startDesktop) {
   if (
     !enabled ||
     !transport ||
-    transport.command !== "node" ||
+    !isNodeCommand(transport.command) ||
+    !Array.isArray(transport.args) ||
     transport.args.length !== 1 ||
     transport.env?.DSH_CREW_MAX_PERMISSION !== "read-only" ||
     !path.isAbsolute(server) ||
@@ -119,24 +126,28 @@ function fixture(repo) {
       )
     )
       delete env[key];
+  const binary = resolveBinary("git");
   const git = (...args) =>
-    execFileSync("git", args, { cwd: repo, env, windowsHide: true, timeout: 15000, stdio: "ignore" });
+    execFileSync(...invocation(binary, args, { cwd: repo, env, windowsHide: true, timeout: 15000, stdio: "ignore" }));
   git("init", "--quiet");
   writeFileSync(path.join(repo, "sample.js"), "const inside = x => x > 2 && x <= 5;\n");
   git("add", "sample.js");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "Test interval");
 }
 
-async function probe(seat, binary, catalog, startDesktop) {
+async function probe(seat, binary, catalog, startDesktop, providers) {
   const repo = mkdtempSync(path.join(tmpdir(), "lyra-check-"));
   try {
     fixture(repo);
     const id = provider(seat);
     if (id === "codex") return await native(binary, repo, seat, catalog);
-    if (id === "dsh-crew-x") return await crew(binary, repo, startDesktop);
     if (id === "inherit-parent") throw fail("NO_PARENT");
+    if (providers[id].kind === "mcp") {
+      if (id !== "dsh-crew-x") throw fail("UNSUPPORTED_PROVIDER");
+      return await crew(binary, repo, startDesktop);
+    }
     const r = await invoke(
-      process.execPath,
+      { command: process.execPath, args: [] },
       [cli, id, "--execute", "--receipt", "--repo", repo, "--timeout-ms", String(timeoutMs)],
       repo,
       prompt,
@@ -188,19 +199,37 @@ async function main() {
       "start-desktop": { type: "boolean" },
       live: { type: "boolean" },
       only: { type: "string" },
+      role: { type: "string", default: "interrogate reviewers" },
+      "project-root": { type: "string" },
       codex: { type: "string" },
     },
   });
-  const seats = userReviewers().filter((seat) => !values.only || provider(seat) === values.only);
-  if (!seats.length || seats.length > 16) throw fail("SELECT_ONE_TO_SIXTEEN_CONFIGURED_SEATS");
-  if (!values.live) return { live: false, role: "interrogate reviewers", seats };
-  const binary = values.codex ?? (process.platform === "win32" ? "codex.exe" : "codex");
+  const { role, only, "project-root": root } = values;
+  if (root === "" || root?.split(/[\\/]/).includes("..") || only === "" || values.codex === "")
+    throw fail("INVALID_ARGUMENTS");
+  const { seats: configured, providers } = workflowSeats(role, root);
+  const seats = configured.filter((seat) => only === undefined || provider(seat) === only);
+  if ((!seats.length && values.live) || seats.length > 16) throw fail("SELECT_ONE_TO_SIXTEEN_CONFIGURED_SEATS");
+  if (!values.live) {
+    const preview = { live: false, configured: seats.length > 0, role, seats };
+    if (!seats.length)
+      preview.nextStep = "Run $lyrastack:setup-pstack or node scripts/routes.mjs apply --scope user --preset portable";
+    return preview;
+  }
+  let binary;
+  if (seats.some((seat) => ["codex", "dsh-crew-x"].includes(provider(seat)))) {
+    try {
+      binary = resolveBinary(values.codex ?? "codex");
+    } catch {
+      binary = null;
+    }
+  }
   const started = performance.now();
   let catalog;
-  if (seats.some((s) => provider(s) === "codex")) {
+  if (binary && seats.some((s) => provider(s) === "codex")) {
     const cwd = mkdtempSync(path.join(tmpdir(), "lyra-catalog-"));
     try {
-      catalog = (await hostQuery(binary, { cwd, env: process.env }, "model/list", { limit: 100 })).data;
+      catalog = (await hostQuery(binary.resolvedPath, { cwd, env: process.env }, "model/list", { limit: 100 })).data;
     } catch {
       catalog = null;
     } finally {
@@ -209,21 +238,29 @@ async function main() {
   }
   const results = await Promise.all(
     seats.map((s) =>
-      measure(s, () => probe(s, binary, catalog, values["start-desktop"] ? launchDesktop : undefined)),
+      measure(s, () => probe(s, binary, catalog, values["start-desktop"] ? launchDesktop : undefined, providers)),
     ),
   );
   const passed = results.filter((r) => r.status === "ok").length;
   if (passed !== results.length) process.exitCode = 1;
   return {
     live: true,
-    role: "interrogate reviewers",
+    role,
     durationMs: Math.round(performance.now() - started),
     passed,
     results,
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url))) {
   try {
     console.log(JSON.stringify(await main(), null, 2));
   } catch (e) {

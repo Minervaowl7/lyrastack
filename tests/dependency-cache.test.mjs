@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 
@@ -37,9 +37,22 @@ if (args[0] === "install") {
 }
 process.exit(args[0] === "install" ? 0 : Number(process.env.TEST_EXIT || 0));
 `);
-  chmodSync(bun, 0o755);
+  if (process.platform === "win32") {
+    writeFileSync(join(bin, "bun.cmd"), `@"${process.execPath}" "%~dp0bun" %*\r\n`);
+  } else {
+    chmodSync(bun, 0o755);
+  }
   const env = { ...process.env, PATH: bin, XDG_CACHE_HOME: cache, TEST_LOG: log, NODE_PATH: join(directory, "existing modules") };
-  const args = ["--input-type=module", "--eval", `import { ensureDependenciesInstalled } from ${JSON.stringify(bootstrap)}; ensureDependenciesInstalled({ scriptsDirectory: ${JSON.stringify(scripts)} });`, "--", "--status-only"];
+  const shim = process.platform === "win32" ? `
+    import childProcess from "node:child_process";
+    import { syncBuiltinESMExports } from "node:module";
+    const { execFileSync } = childProcess;
+    childProcess.execFileSync = (file, args, options) => file === "bun"
+      ? execFileSync(${JSON.stringify(process.env.ComSpec || join(process.env.SystemRoot, "System32", "cmd.exe"))}, ["/d", "/c", "bun.cmd", ...args], options)
+      : execFileSync(file, args, options);
+    syncBuiltinESMExports();
+  ` : "";
+  const args = ["--input-type=module", "--eval", `${shim}import { ensureDependenciesInstalled } from ${JSON.stringify(bootstrap)}; ensureDependenciesInstalled({ scriptsDirectory: ${JSON.stringify(scripts)} });`, "--", "--status-only"];
   function run(overrides = {}) {
     return spawnSync(process.execPath, args, {
       cwd: directory, env: { ...env, ...overrides }, encoding: "utf8",
@@ -74,11 +87,11 @@ test("bootstrap caches dependencies outside the plugin and preserves launcher co
   assert.deepEqual(snapshot(join(f.directory, "plugin")), before);
   const [install, restart] = f.calls();
   assert.deepEqual(install.args, ["install", "--frozen-lockfile", "--production", "--ignore-scripts"]);
-  assert.ok(install.cwd.startsWith(f.cache + "/"));
+  assert.ok(install.cwd.startsWith(f.cache + sep));
   assert.equal(restart.cwd, f.directory);
   assert.deepEqual(restart.args, ["--status-only"]);
   const [modules, existing] = restart.nodePath.split(delimiter);
-  assert.ok(modules.startsWith(f.cache + "/"));
+  assert.ok(modules.startsWith(f.cache + sep));
   assert.equal(existsSync(join(modules, "commander/package.json")), true);
   assert.equal(existing, f.env.NODE_PATH);
   assert.equal(f.run({ NODE_PATH: restart.nodePath }).status, 0);
@@ -137,7 +150,7 @@ test("concurrent cold launches share a complete cache and clean up staging", asy
 test("a cache symlink into the plugin is rejected before writing", (context) => {
   const f = fixture(context);
   const plugin = join(f.directory, "plugin");
-  symlinkSync(plugin, f.cache, "dir");
+  symlinkSync(plugin, f.cache, process.platform === "win32" ? "junction" : "dir");
   const before = snapshot(plugin);
   const result = f.run();
   assert.notEqual(result.status, 0);
@@ -150,7 +163,7 @@ test("relative XDG cache paths fall back to the user's home", (context) => {
   const home = join(f.directory, "home");
   const result = f.run({ XDG_CACHE_HOME: "relative-cache", HOME: home });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(f.calls()[0].cwd.startsWith(join(home, ".cache") + "/"));
+  assert.ok(f.calls()[0].cwd.startsWith(join(home, ".cache") + sep));
 });
 
 

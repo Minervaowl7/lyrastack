@@ -13,6 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.join(here, "lean-corpus");
 const entryTs = path.join(here, "../statechart.ts");
 const launcher = path.join(here, "../statechart");
+const windows = process.platform === "win32";
 const read = (file: string) => fs.readFileSync(file, "utf8");
 
 function runCli(input: {
@@ -68,13 +69,17 @@ for (const name of fs.readdirSync(corpus).sort()) {
   });
 }
 
-test("POSIX launcher dispatches .lean files and writes default <short-name>-proof folder", () => {
+test("launcher dispatches .lean files and writes default <short-name>-proof folder", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-lean-launcher-"));
   try {
     const leanPath = path.join(tmp, "Clean.lean");
     fs.writeFileSync(leanPath, "");
+    const gitExec =
+      windows && spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim();
+    const bash = gitExec && path.resolve(gitExec, "../../../bin/bash.exe");
+    const command = windows ? [process.execPath, entryTs] : [launcher];
     const r = runCli({
-      command: [launcher],
+      command: bash && fs.existsSync(bash) ? [bash, launcher.replaceAll("\\", "/")] : command,
       args: [leanPath, "Clean.main"],
       env: { STATECHART_LEAN_REPLAY: path.join(corpus, "Clean") },
     });
@@ -161,7 +166,7 @@ test("lean CLI enforces --out safety for non-empty dir, existing file, broken li
     assert.match(rFile.stderr, /cannot be the output folder/);
 
     const brokenLink = path.join(tmp, "broken");
-    fs.symlinkSync(path.join(tmp, "missing-target"), brokenLink);
+    fs.symlinkSync(path.join(tmp, "missing-target"), brokenLink, windows ? "junction" : "dir");
     const rLink = runCli({ args: [leanPath, "main", "--out", brokenLink], env: replay });
     assert.equal(rLink.status, 2);
     assert.match(rLink.stderr, /broken link/);
@@ -169,8 +174,22 @@ test("lean CLI enforces --out safety for non-empty dir, existing file, broken li
     const emptyDir = path.join(tmp, "empty");
     fs.mkdirSync(emptyDir);
     const rEmpty = runCli({ args: [leanPath, "main", "--out", emptyDir], env: replay });
-    assert.equal(rEmpty.status, 0);
+    assert.equal(rEmpty.status, 0, rEmpty.stderr);
     assert.ok(fs.existsSync(path.join(emptyDir, "lemmas.mmd")));
+
+    const busy = path.join(tmp, "busy");
+    fs.mkdirSync(busy);
+    const keep = path.join(busy, "keep.txt");
+    const view = path.join(tmp, "view.mjs");
+    fs.writeFileSync(
+      view,
+      `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(keep)}, "safe");`,
+    );
+    const race = runCli({ args: [leanPath, "main", "--out", busy, "--view", view], env: replay });
+    assert.equal(race.status, 2);
+    assert.match(race.stderr, /keep\.txt appeared while the check ran/);
+    assert.deepEqual(fs.readdirSync(busy), ["keep.txt"]);
+    assert.equal(read(keep), "safe");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -180,7 +199,9 @@ for (const [sig, expectedCode] of [
   ["SIGINT", 130],
   ["SIGTERM", 143],
 ] as const) {
-  test(`lean CLI cleans up child group and writes nothing on ${sig} (exit ${expectedCode})`, async () => {
+  const skip = windows && "Requires POSIX signals and process groups";
+  const name = `lean CLI cleans up child group and writes nothing on ${sig} (exit ${expectedCode})`;
+  test(name, { skip }, async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-lean-sig-"));
     try {
       const leanPath = path.join(tmp, "Slow.lean");
@@ -231,18 +252,30 @@ test("LEAN_SYSROOT rejects mismatched Lean versions before running Extract.lean"
   try {
     const binDir = path.join(tmp, "fake-sysroot", "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(binDir, "lean"),
-      "#!/bin/sh\necho 'Lean (version 4.32.2, x86_64-unknown-linux-gnu, Release)'\n",
-      { mode: 0o755 },
-    );
-    fs.writeFileSync(path.join(binDir, "lake"), "#!/bin/sh\necho 'Lake version 5.0.0'\n", {
+    const lean = path.join(binDir, windows ? "lean.exe" : "lean");
+    const lake = path.join(binDir, windows ? "lake.exe" : "lake");
+    fs.writeFileSync(lean, '#!/usr/bin/env node\nconsole.log("Lean (version 4.32.2, Release)");\n', {
       mode: 0o755,
     });
+    fs.writeFileSync(lake, '#!/usr/bin/env node\nconsole.log("Lake version 5.0.0");\n', {
+      mode: 0o755,
+    });
+    const shim = `
+      import childProcess from "node:child_process";
+      import { syncBuiltinESMExports } from "node:module";
+      const { spawn } = childProcess;
+      const tools = ${JSON.stringify([lean, lake])};
+      childProcess.spawn = (file, args, options) => tools.includes(file)
+        ? spawn(process.execPath, [file, ...args], options)
+        : spawn(file, args, options);
+      syncBuiltinESMExports();
+    `;
+    const preload = `data:text/javascript;base64,${Buffer.from(shim).toString("base64")}`;
     const leanFile = path.join(tmp, "T.lean");
     fs.writeFileSync(leanFile, "theorem t : True := trivial\n");
     const r = runCli({
       args: [leanFile, "t", "--out", path.join(tmp, "out")],
+      command: windows ? [process.execPath, "--import", preload, entryTs] : undefined,
       env: { LEAN_SYSROOT: path.join(tmp, "fake-sysroot") },
     });
     assert.equal(r.status, 2);

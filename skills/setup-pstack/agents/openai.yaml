@@ -1,6 +1,6 @@
 interface:
   display_name: "Set up LyraStack"
-  short_description: "Configure 17 workflow roles, panels and optional agents"
+  short_description: "Configure 10 workflow roles, panels and optional agents"
   default_prompt: "Use $setup-pstack to configure LyraStack workflow roles and panel preferences."
 policy:
   products:

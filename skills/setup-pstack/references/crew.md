@@ -1,6 +1,6 @@
 # DSH Crew X review
 
-Use the Crew MCP server for a configured `dsh-crew-x` seat. The standalone `dsh` CLI has a different dispatch contract. If the host lacks Crew, report the missing seat. The provider name alone proves no model family.
+Use the Crew MCP server for a configured `dsh-crew-x` seat. The standalone `dsh` CLI has a different dispatch contract. If the host lacks Crew, report the missing seat. Crew binds dynamically. Its family defaults to null. For cross-judging supply the verified live family via `--families` or skip the seat.
 
 ## Connect
 
