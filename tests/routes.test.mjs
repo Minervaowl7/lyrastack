@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { normalizeModels } from "../scripts/host-query.mjs";
-import { userReviewers } from "../scripts/routes.mjs";
+import { userReviewers, workflowSeats } from "../scripts/routes.mjs";
 
 function fixture(t, catalog = true) {
   const root = mkdtempSync(path.join(tmpdir(), "lyra-"));
@@ -91,6 +91,18 @@ test("judge is one verified outside-family seat in preference order", (t) => {
   assert.deepEqual(judge("--family", "a", "--families", file("none", external)).map((s) => s.model), ["b"]);
   file("models.json", ["a", "b"].map((slug) => ({ slug, reasoning_efforts: ["high", "xhigh"] })));
   assert.deepEqual(pick("a", "--families", file("unknown", external)), []);
+});
+
+test("rebound providers require fresh family evidence to cross-judge", (t) => {
+  const { run, resolve, file } = fixture(t);
+  const role = "arena cross-judge pool";
+  const providers = { "kimi-code": { binary: "proxy" }, "agy-neon": { model: "other" } };
+  const patch = file("providers", { version: 1, roles: { [role]: Object.keys(providers) }, providers });
+  run("apply", "--scope", "user", "--file", patch);
+  const judge = (...args) => resolve(role, "--family", "parent", ...args).seats;
+  assert.deepEqual(judge(), []);
+  assert.deepEqual(judge("--families", file("proof", { "agy-neon": "outside" })),
+    [{ provider: "agy-neon", family: "outside" }]);
 });
 
 test("bad profiles fail before changing the existing layer", (t) => {
@@ -212,6 +224,46 @@ test("legacy roles are ignored per layer, reported once and removed only on a wr
   assert.equal(resolve("how explorer").deprecated, true);
 });
 
+test("preview identifies only the chosen layer's removals and matches apply", (t) => {
+  const { root, file, run } = fixture(t);
+  mkdirSync(path.join(root, ".lyrastack"));
+  mkdirSync(path.join(root, "project/.lyrastack"), { recursive: true });
+  const user = file(".lyrastack/config.json", { version: 1, roles: { "how explorer": "inherit-parent" } });
+  const project = file("project/.lyrastack/config.json", {
+    version: 1, session_hook: false,
+    roles: { "why investigators": "inherit-parent", "bug-fix": "inherit-parent", hillclimb: "inherit-parent" },
+  });
+  const original = [user, project].map((p) => readFileSync(p));
+  const patch = file("patch", { version: 1, roles: {
+    "bug-fix": null, "hardest tasks": null, "reflect tooling": "inherit-parent", "swarm workers": "inherit-parent",
+  } });
+  const args = ["--scope", "project", "--file", patch];
+  const plan = run("preview", ...args);
+  assert.equal(plan.scope, "project");
+  assert.deepEqual(plan.removedRoles, ["why investigators", "bug-fix"]);
+  assert.deepEqual(plan.deprecatedRoles, ["why investigators", "reflect tooling"]);
+  assert.match(plan.warnings.join(), /project.*why investigators/);
+  assert.match(plan.warnings.join(), /project.*bug-fix/);
+  assert.match(plan.warnings.join(), /patch.*reflect tooling/);
+  assert.doesNotMatch(plan.warnings.join(), /how explorer/);
+  assert.equal(plan.roles["bug-fix"], null);
+  assert.deepEqual(plan.resultingRoles, { hillclimb: "inherit-parent", "swarm workers": "inherit-parent" });
+  assert.deepEqual([user, project].map((p) => readFileSync(p)), original);
+  const saved = run("apply", ...args);
+  assert.deepEqual(saved.warnings, plan.warnings);
+  assert.deepEqual(saved.roles, plan.resultingRoles);
+  const after = readFileSync(project);
+  assert.deepEqual(JSON.parse(after), { version: 1, defaultsVersion: 2, session_hook: false, roles: plan.resultingRoles });
+  assert.deepEqual(run("preview", ...args).removedRoles, []);
+  run("apply", ...args);
+  assert.deepEqual(readFileSync(project), after);
+  assert.deepEqual(readFileSync(user), original[0]);
+  const portable = run("preview", "--preset", "portable");
+  assert.equal(portable.scope, "user");
+  assert.deepEqual(portable.removedRoles, ["how explorer"]);
+  assert.deepEqual(portable.resultingRoles, portable.roles);
+});
+
 test("only trusted user settings can register custom panel seats", (t) => {
   const { root, file, run, apply, resolve, preset } = fixture(t);
   const providers = { fast: { kind: "cli", binary: "tool", model: "org/one", family: "other", defaultPanels: ["arena runners"] } };
@@ -288,10 +340,37 @@ test("only the user settings directory can be a link", (t) => {
   mkdirSync(target);
   mkdirSync(path.join(root, "project"));
   for (const dir of [".lyrastack", "project/.lyrastack"]) symlinkSync(target, path.join(root, dir), "junction");
-  apply("user", { "bug-fix": "inherit-parent" });
+  apply("user", { "bug-fix": "inherit-parent", "interrogate reviewers": ["kimi-code"] });
   assert.ok(existsSync(path.join(target, "config.json")));
+  assert.deepEqual(userReviewers(root), ["kimi-code"]);
   assert.throws(() => apply("project", {}), /redirected/);
 });
+
+for (const redirected of ["directory", "file"]) {
+  test("project reads reject a redirected settings " + redirected, (t) => {
+    const { run, resolve, root, file } = fixture(t);
+    const project = path.join(root, "project");
+    const settings = path.join(project, ".lyrastack");
+    mkdirSync(project);
+    mkdirSync(path.join(root, "outside"));
+    const target = file("outside/config.json", { version: 1, roles: { "arena runners": ["kimi-code"] } });
+    if (redirected === "directory") symlinkSync(path.dirname(target), settings, "junction");
+    else {
+      mkdirSync(settings);
+      try {
+        symlinkSync(target, path.join(settings, "config.json"));
+      } catch (error) {
+        if (process.platform === "win32" && error.code === "EPERM") return t.skip("file symlinks require Windows privileges");
+        throw error;
+      }
+    }
+    assert.throws(() => run("show"), /redirected/);
+    assert.throws(() => resolve("arena runners"), /redirected/);
+    assert.throws(() => run("preview", "--scope", "project", "--preset", "portable"), /redirected/);
+    assert.throws(() => workflowSeats("arena runners", project, root), /redirected/);
+    assert.deepEqual(workflowSeats("arena runners", undefined, root).seats, []);
+  });
+}
 
 test("settings and lock symlinks cannot redirect writes", (t) => {
   const { apply, root, file } = fixture(t);

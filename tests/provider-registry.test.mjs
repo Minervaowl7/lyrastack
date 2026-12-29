@@ -57,9 +57,20 @@ test("user registry merges custom CLI, MCP and overrides without changing built-
   assert.equal(merged["kimi-code"].binary, "kimi");
   assert.equal(merged.remote.family, null);
   assert.equal(merged["kimi-code"].model, "other/model");
+  assert.equal(merged["kimi-code"].family, null);
   assert.equal(builtins["kimi-code"].model, "kimi-code/k3.1-pro");
   assert.deepEqual(getDefaultPanelProviders("arena runners", merged),
     ["kimi-code-k3.2-flash-max", "agy-neon", "agy-helium", "custom.1_x"]);
+});
+
+test("only an unchanged binding inherits the built-in family", () => {
+  const family = (spec) => mergeProviders({ "agy-neon": spec })["agy-neon"].family;
+  assert.equal(family({ binary: "proxy" }), null);
+  assert.equal(family({ model: "gemini-looking-id" }), null);
+  assert.equal(family({ kind: "mcp", binary: null }), null);
+  assert.equal(family({ binary: "proxy", family: "verified" }), "verified");
+  assert.equal(family({ binary: "agy", model: "gemini-4-neon-high", effort: "max" }), "gemini");
+  assert.equal(family({ family: null }), null);
 });
 
 test("provider validation rejects unsafe IDs, escalation and malformed fields", () => {

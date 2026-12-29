@@ -38,7 +38,11 @@ const record = (x) => x && typeof x === "object" && !Array.isArray(x);
 const safe = (x) => typeof x === "string" && /^[\p{L}\p{N}_][\p{L}\p{N}_.+:/-]*$/u.test(x) && !x.includes("..");
 
 function definition(id, spec) {
-  return { ...defaults, ...(Object.hasOwn(builtins, id) ? builtins[id] : {}), ...spec };
+  const base = Object.hasOwn(builtins, id) ? builtins[id] : defaults;
+  const result = { ...base, ...spec };
+  if (!Object.hasOwn(spec, "family") && ["kind", "binary", "model"].some((key) => result[key] !== base[key]))
+    result.family = null;
+  return result;
 }
 
 export function validateProviders(providers) {
