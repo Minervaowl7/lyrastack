@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 240" width="1000" height="240" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" fill="none">
+<title>Illustrative review routes. The parent reruns proposed reproductions.</title>
+<style>
+@keyframes move{to{stroke-dashoffset:-1.035}}
+@keyframes shine{0%,100%{opacity:.45}50%{opacity:1}}
+.pipe{stroke-linecap:round;stroke-width:3}
+.spark{stroke-dasharray:.035 1;stroke-linecap:round;stroke-width:4}
+@media (prefers-reduced-motion:no-preference){
+.spark{animation:move 6.4s linear infinite}
+.flare{animation:shine 5s ease-in-out infinite}
+}
+@media (prefers-reduced-motion:reduce){.spark{display:none}}
+</style>
+<defs><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#334a69"/></pattern></defs>
+<rect width="1000" height="240" fill="#09162d" rx="16"/>
+<rect width="1000" height="240" fill="url(#p)" rx="16" opacity=".55"/>
+<g transform="translate(156 120)"><circle r="97.5" stroke="#334a69" stroke-dasharray="2 6"/><circle r="85.5" stroke="#334a69" stroke-opacity=".65" fill="#102640"/></g>
+<path d="M0 -12 C1.8 -3.2 3.2 -1.8 12 0 C3.2 1.8 1.8 3.2 0 12 C-1.8 3.2 -3.2 1.8 -12 0 C-3.2 -1.8 -1.8 -3.2 0 -12Z" transform="translate(156 90) scale(0.96)" fill="#ffdb83"/>
+<text x="156" y="128" text-anchor="middle" font-size="30" font-weight="750" fill="#f3f6ff">Codex</text>
+<text x="156" y="158" text-anchor="middle" font-size="19" font-weight="650" fill="#57ddca">Dispatch</text>
+<g transform="translate(844 120)"><circle r="97.5" stroke="#334a69" stroke-dasharray="2 6"/><circle r="85.5" stroke="#334a69" stroke-opacity=".65" fill="#102640"/></g>
+<path d="M832 89l8 8 17 -18" stroke="#ffdb83" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="844" y="128" text-anchor="middle" font-size="27" font-weight="750" fill="#f3f6ff">Parent</text>
+<text x="844" y="158" text-anchor="middle" font-size="19" font-weight="650" fill="#57ddca">Rerun</text>
+<path d="M244 97.5C322.96 97.5 333.04 42 412 42" class="pipe" stroke="#57ddca" opacity=".54"/>
+<path d="M244 97.5C322.96 97.5 333.04 42 412 42" class="spark" stroke="#57ddca" pathLength="1" style="animation-delay:0.0s"/>
+<path d="M588 42C666.96 42 677.04 97.5 756 97.5" class="pipe" stroke="#57ddca" opacity=".54"/>
+<path d="M588 42C666.96 42 677.04 97.5 756 97.5" class="spark" stroke="#57ddca" pathLength="1" style="animation-delay:-3.2s"/>
+<rect x="412" y="22.5" width="176" height="39" fill="#102640" stroke="#57ddca" stroke-width="1.6" rx="19.5"/>
+<text x="500" y="49" text-anchor="middle" font-size="21" font-weight="700" fill="#57ddca">Codex</text>
+<circle cx="756" cy="97.5" fill="#57ddca" r="3"/>
+<path d="M244 112.5C322.96 112.5 333.04 94 412 94" class="pipe" stroke="#fed77b" opacity=".54"/>
+<path d="M244 112.5C322.96 112.5 333.04 94 412 94" class="spark" stroke="#fed77b" pathLength="1" style="animation-delay:-0.77s"/>
+<path d="M588 94C666.96 94 677.04 112.5 756 112.5" class="pipe" stroke="#fed77b" opacity=".54"/>
+<path d="M588 94C666.96 94 677.04 112.5 756 112.5" class="spark" stroke="#fed77b" pathLength="1" style="animation-delay:-3.97s"/>
+<rect x="412" y="74.5" width="176" height="39" fill="#102640" stroke="#fed77b" stroke-width="1.6" rx="19.5"/>
+<text x="500" y="101" text-anchor="middle" font-size="21" font-weight="700" fill="#fed77b">Kimi Code</text>
+<circle cx="756" cy="112.5" fill="#fed77b" r="3"/>
+<path d="M244 127.5C322.96 127.5 333.04 146 412 146" class="pipe" stroke="#7eb9ff" opacity=".54"/>
+<path d="M244 127.5C322.96 127.5 333.04 146 412 146" class="spark" stroke="#7eb9ff" pathLength="1" style="animation-delay:-1.54s"/>
+<path d="M588 146C666.96 146 677.04 127.5 756 127.5" class="pipe" stroke="#7eb9ff" opacity=".54"/>
+<path d="M588 146C666.96 146 677.04 127.5 756 127.5" class="spark" stroke="#7eb9ff" pathLength="1" style="animation-delay:-4.74s"/>
+<rect x="412" y="126.5" width="176" height="39" fill="#102640" stroke="#7eb9ff" stroke-width="1.6" rx="19.5"/>
+<text x="500" y="153" text-anchor="middle" font-size="21" font-weight="700" fill="#7eb9ff">Crew X</text>
+<circle cx="756" cy="127.5" fill="#7eb9ff" r="3"/>
+<path d="M244 142.5C322.96 142.5 333.04 198 412 198" class="pipe" stroke="#c5abff" opacity=".54"/>
+<path d="M244 142.5C322.96 142.5 333.04 198 412 198" class="spark" stroke="#c5abff" pathLength="1" style="animation-delay:-2.31s"/>
+<path d="M588 198C666.96 198 677.04 142.5 756 142.5" class="pipe" stroke="#c5abff" opacity=".54"/>
+<path d="M588 198C666.96 198 677.04 142.5 756 142.5" class="spark" stroke="#c5abff" pathLength="1" style="animation-delay:-5.51s"/>
+<rect x="412" y="178.5" width="176" height="39" fill="#102640" stroke="#c5abff" stroke-width="1.6" rx="19.5"/>
+<text x="500" y="205" text-anchor="middle" font-size="21" font-weight="700" fill="#c5abff">Antigravity</text>
+<circle cx="756" cy="142.5" fill="#c5abff" r="3"/>
+<g class="flare"><path d="M0 -12 C1.8 -3.2 3.2 -1.8 12 0 C3.2 1.8 1.8 3.2 0 12 C-1.8 3.2 -3.2 1.8 -12 0 C-3.2 -1.8 -1.8 -3.2 0 -12Z" transform="translate(40 36) scale(0.66)" fill="#ffdb83"/><path d="M0 -12 C1.8 -3.2 3.2 -1.8 12 0 C3.2 1.8 1.8 3.2 0 12 C-1.8 3.2 -3.2 1.8 -12 0 C-3.2 -1.8 -1.8 -3.2 0 -12Z" transform="translate(56 27) scale(0.26)" fill="#ffdb83"/></g>
+<g class="flare"><path d="M0 -12 C1.8 -3.2 3.2 -1.8 12 0 C3.2 1.8 1.8 3.2 0 12 C-1.8 3.2 -3.2 1.8 -12 0 C-3.2 -1.8 -1.8 -3.2 0 -12Z" transform="translate(960 208) scale(0.66)" fill="#ffdb83"/><path d="M0 -12 C1.8 -3.2 3.2 -1.8 12 0 C3.2 1.8 1.8 3.2 0 12 C-1.8 3.2 -3.2 1.8 -12 0 C-3.2 -1.8 -1.8 -3.2 0 -12Z" transform="translate(976 199) scale(0.26)" fill="#ffdb83"/></g>
+</svg>
