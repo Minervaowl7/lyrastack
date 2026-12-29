@@ -221,4 +221,10 @@ node scripts/check-panel.mjs --only agy-helium
 
 [安装与配置](../lyrastack.md) · [会话与 Hook](../guide/02-poteto-mode.md) · [外部通道及分享范围](../../skills/setup-pstack/references/providers.md) · [模型分工](../../skills/setup-pstack/references/workflows.md)
 
-交互版改编自 Pstack 速查。任务选择和提示词预览参考了 [poteto.fyi 的提示词诊所](https://poteto.fyi/#prompt-clinic)，示例按本项目的命令改写。横幅和头像的角色原案见 [ZipZipPipe](https://github.com/lmy414/ai-chan-sheets#出处与授权) 与 [上善无形](https://github.com/EDMOK/blue-fish-archive#版权与来源) 的署名记录。鲸鱼娘二创按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 非商业使用。项目采用 [MITNC-1.0](../../LICENSE-LYRASTACK)，保留 [pstack 的 MIT 声明](../../LICENSE)。
+## 鸣谢与许可
+
+交互版改编自 Pstack 速查。任务选择和提示词预览参考了 [poteto.fyi 的提示词诊所](https://poteto.fyi/#prompt-clinic)，示例按本项目的命令改写。
+
+白龙娘原案来自 ZipZipPipe。横幅与速查插画参考了 [model-muses 收录的成年三视图](https://github.com/saya-ch/model-muses/blob/3d973cea6ec6221c7a65db366e46e8bec633b12f/原画/画廊/设定/gpt-white-dragon-adult.jpg)和 [lmy414 的表情稿](https://github.com/lmy414/ai-chan-sheets/blob/43df3e7915423d8192678c9076ba55a64f80d0fa/设定图/02_GPT娘_白龙娘/便于查看/横版完整设定图_02_表情_查看用.jpg)。鲸鱼娘原型“溟月”由上善无形创作，DeepSeek 女仆二设由 ZipZipPipe 创作。角色二创插画遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，原画权利归各自作者。[完整鸣谢与素材出处](../../README.md#鸣谢)
+
+项目采用 [MITNC-1.0](../../LICENSE-LYRASTACK)，保留 [pstack 的 MIT 声明](../../LICENSE)。

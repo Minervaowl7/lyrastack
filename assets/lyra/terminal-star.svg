@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="80" viewBox="0 0 840 80" fill="none">
+  <title>LyraStack</title>
+  <style>
+    @keyframes pulse {0%,100% {opacity:.6} 50% {opacity:1}}
+    @keyframes cursor {0%,55%,100% {opacity:1} 73%,84% {opacity:.32}}
+    @media (prefers-reduced-motion:no-preference) {
+      .spark {animation:pulse 5s ease-in-out infinite}
+      .caret {animation:cursor 3s ease-in-out infinite}
+    }
+  </style>
+  <defs>
+    <linearGradient id="trail">
+      <stop stop-color="#2f999c" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#29a9ac"/>
+      <stop offset="1" stop-color="#dea33b"/>
+    </linearGradient>
+    <linearGradient id="pearl" x2=".4" y2="1">
+      <stop stop-color="#fcfcff"/>
+      <stop offset="1" stop-color="#bbb6f5"/>
+    </linearGradient>
+    <path id="star" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z" fill="#efb33e"/>
+    <g id="side">
+      <path d="M6 45H220Q265 45 290 38T348 35" stroke="url(#trail)" stroke-width="1.6"/>
+      <path d="M196 37Q233 38 265 44T338 43" stroke="#8197cd" stroke-dasharray="1 6" stroke-linecap="round"/>
+      <circle cx="325" cy="34" r="2.5" fill="#319f9f"/>
+      <use href="#star" x="278" y="41"/>
+      <g stroke="#817bc1" stroke-width="1.65" stroke-linejoin="round">
+        <path d="M397 40C375 27 380 20 349 14Q354 18 354 22C343 27 340 35 339 46Q351 36 362 46Q374 40 385 56L397 53Z" fill="url(#pearl)"/>
+        <path d="M354 22Q373 22 397 46M362 46Q362 34 354 22" stroke="#938bc7"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#side"/>
+  <use href="#side" transform="translate(840 0) scale(-1 1)"/>
+  <rect x="388" y="21" width="64" height="46" rx="10" fill="#102341" stroke="#299c9b" stroke-width="2"/>
+  <path d="M403 36L413 44L403 52" stroke="#8cf3db" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path class="caret" d="M422 52H435" stroke="#8cf3db" stroke-width="4" stroke-linecap="round"/>
+  <use class="spark" href="#star" transform="translate(420 19) scale(1.35)"/>
+</svg>

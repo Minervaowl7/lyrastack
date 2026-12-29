@@ -221,4 +221,10 @@ node scripts/check-panel.mjs --only agy-helium
 
 [Installation](../guide/01-setup.md) · [Sessions and hooks](../guide/02-poteto-mode.md) · [External review scope](../../skills/setup-pstack/references/providers.md) · [Role assignments](../../skills/setup-pstack/references/workflows.md)
 
-The interactive guide adapts the Pstack reference. Its task picker and prompt preview draw on the [prompt clinic at poteto.fyi](https://poteto.fyi/#prompt-clinic). The examples use LyraStack commands. The [character credits](https://github.com/lmy414/ai-chan-sheets#出处与授权) name ZipZipPipe. [Whale design credits](https://github.com/EDMOK/blue-fish-archive#版权与来源) name 上善无形 for the character and ZipZipPipe for the maid outfit. Whale adaptations use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). LyraStack uses [MITNC-1.0](../../LICENSE-LYRASTACK) and retains [pstack's MIT notice](../../LICENSE).
+## Credits and licensing
+
+The interactive guide adapts the Pstack reference. Its task picker and prompt preview draw on the [prompt clinic at poteto.fyi](https://poteto.fyi/#prompt-clinic). The examples use LyraStack commands.
+
+ZipZipPipe designed the white dragon. The banners and guide illustration draw on the [adult white dragon turnaround in model-muses](https://github.com/saya-ch/model-muses/blob/3d973cea6ec6221c7a65db366e46e8bec633b12f/原画/画廊/设定/gpt-white-dragon-adult.jpg) and [lmy414's expression sheet](https://github.com/lmy414/ai-chan-sheets/blob/43df3e7915423d8192678c9076ba55a64f80d0fa/设定图/02_GPT娘_白龙娘/便于查看/横版完整设定图_02_表情_查看用.jpg). 上善无形 created the whale character 溟月. ZipZipPipe designed her DeepSeek maid outfit. The character adaptations use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The original artists retain their rights. [Full credits and sources](../../README_EN.md#credits)
+
+LyraStack uses [MITNC-1.0](../../LICENSE-LYRASTACK) and retains [pstack's MIT notice](../../LICENSE).

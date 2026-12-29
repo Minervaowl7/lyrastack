@@ -1,11 +1,13 @@
 <h1 align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./assets/lyra/night-shift-small.webp">
+    <source media="(max-width: 600px)" srcset="./assets/lyra/day-shift-small.webp">
     <source media="(prefers-color-scheme: dark)" srcset="./assets/lyra/night-shift.webp">
-    <img src="./assets/lyra/day-shift.webp" alt="LyraStack · pstack × Codex | A whale maid on duty beside the observatory." width="100%">
+    <img src="./assets/lyra/day-shift.webp" alt="LyraStack · pstack × Codex | The white dragon writes code on her laptop by the observatory window." width="100%">
   </picture>
 </h1>
 
-<p align="center"><strong>LyraStack is a fork of <a href="./UPSTREAM.md">pstack</a> reworked for Codex.</strong><br>Have Poteto reproduce the bug. Ask other models what the fix missed.</p>
+<p align="center"><strong>LyraStack is a fork of <a href="./UPSTREAM.md">pstack</a> reworked for Codex.</strong><br>The white dragon fixes bugs with Poteto. Other models can review the patch.</p>
 
 <p align="center">
   <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.1"></a>
@@ -113,16 +115,18 @@ Unsure which skill to use? Open the [online guide in Chinese](https://minervaowl
 
 ## Meet the review panel
 
-Is Big Blue listed as a reviewer? Run this in the plugin root. It reads your settings without contacting a model.
+The white dragon represents the native Codex agent. She leads the fix and can also review patches. Run this in the plugin root to list reviewers with an explicit Codex model and reasoning effort.
 
 ```sh
-node scripts/check-panel.mjs --only dsh-crew-x
+node scripts/check-panel.mjs --only codex
 ```
+
+The preview reads settings only. With the `portable` preset, reviewers inherit the parent model (`inherit-parent`). In that case, `--only codex` returns `NO_MATCHING_PROVIDER` because no reviewer names a specific model. This command doesn't test whether Codex is installed or running.
 
 <table>
   <tr>
     <td align="center" width="88" valign="middle"><img width="64" src="./assets/avatars/dragon-chatgpt.png" alt="ChatGPT · White dragon"></td>
-    <td><strong>ChatGPT · White dragon</strong>　Codex<br>“Show me the repro.” Native agents can trace calls and edit code.<br><code>codex</code></td>
+    <td><strong>ChatGPT · White dragon</strong>　Codex<br>“Show me how to reproduce it.” She traces the retry and replays the request after the fix.<br><code>codex</code></td>
   </tr>
   <tr>
     <td align="center" width="88" valign="middle"><img width="64" src="./assets/avatars/kimi-flute.png" alt="Kimi · Moon flutist"></td>
@@ -138,10 +142,10 @@ node scripts/check-panel.mjs --only dsh-crew-x
   </tr>
 </table>
 
-Replace `dsh-crew-x` with another ID from the table. The preview reads `interrogate reviewers` from your user settings by default. Add `--project-root .` to include overrides in the current project. Mascots identify routes. Check the [provider registry](./scripts/provider-registry.mjs) for defaults and the run record for the model that answered.
+Replace `codex` with another ID from the table. The preview reads `interrogate reviewers` from your user settings by default. Add `--project-root .` to include overrides in the current project. Mascots identify routes. Check the [provider registry](./scripts/provider-registry.mjs) for defaults and the run record for the model that answered.
 
 <details>
-<summary><strong>Watch a real Crew X preview and find commands for every route</strong></summary>
+<summary><strong>Watch a local Crew X preview and find commands for every route</strong></summary>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./assets/lyra/panel.png">
@@ -212,9 +216,11 @@ Lauren Tan (poteto) published [pstack 0.15.51](https://github.com/cursor/plugins
 
 The task picker and prompt preview draw on the [interactive prompt clinic at poteto.fyi](https://poteto.fyi/#prompt-clinic). The examples here use LyraStack commands for Codex.
 
-The white dragon, Kimi and Gemini draw on [ZipZipPipe](https://github.com/lmy414/ai-chan-sheets#出处与授权)'s AI character series. [上善无形](https://github.com/EDMOK/blue-fish-archive#版权与来源) created the whale character 溟月. ZipZipPipe designed her DeepSeek maid outfit. The new header reimagines the [original comic](./assets/lyrastack-banner.jpg) with a new composition and setting.
+[ZipZipPipe](https://github.com/lmy414/ai-chan-sheets#出处与授权) designed the white dragon, Kimi and Gemini. The day and night banners and the quick reference illustration draw on the [adult white dragon turnaround in model-muses](https://github.com/saya-ch/model-muses/blob/3d973cea6ec6221c7a65db366e46e8bec633b12f/原画/画廊/设定/gpt-white-dragon-adult.jpg) and [lmy414's expression sheet](https://github.com/lmy414/ai-chan-sheets/blob/43df3e7915423d8192678c9076ba55a64f80d0fa/设定图/02_GPT娘_白龙娘/便于查看/横版完整设定图_02_表情_查看用.jpg). We designed a new outfit, seated pose and observatory setting for LyraStack.
 
-Thanks to [lmy414's character sheets](https://github.com/lmy414/ai-chan-sheets) and [EDMOK's Blue Fish Archive](https://github.com/EDMOK/blue-fish-archive) for documenting the sources. The whale adaptations and lmy414's [completed sheets](https://github.com/lmy414/ai-chan-sheets/blob/main/LICENSE) use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit the creators, keep use noncommercial and share adaptations under the same terms. The original artists retain their rights. This is an independent fan project.
+The avatars come from the [original comic](./assets/lyrastack-banner.jpg). [上善无形](https://github.com/EDMOK/blue-fish-archive#版权与来源) created the whale character 溟月. ZipZipPipe designed her DeepSeek maid outfit.
+
+Thanks to [lmy414's character sheets](https://github.com/lmy414/ai-chan-sheets) and [EDMOK's Blue Fish Archive](https://github.com/EDMOK/blue-fish-archive) for documenting the sources. The character adaptations here and lmy414's [sheet additions](https://github.com/lmy414/ai-chan-sheets/blob/main/LICENSE) use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit the creators, keep use noncommercial and share adaptations under the same terms. The artists retain the rights to their originals, including the [white dragon design](https://xn--pssy23gqgbz2d718b.com/works/gpt202610170004.html). This is an independent fan project.
 
 ## License
 
@@ -224,4 +230,4 @@ Licensees outside the exclusions in Section 2 may use, modify, distribute and se
 
 Independent users can choose their tools for their own non-Anthropic purposes. A tool choice grants Anthropic no rights.
 
-<p align="center"><img src="./assets/lyra/rice.svg" width="100%" alt=""></p>
+<p align="center"><img src="./assets/lyra/terminal-star.svg" width="100%" alt=""></p>

@@ -1,11 +1,13 @@
 <h1 align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./assets/lyra/night-shift-small.webp">
+    <source media="(max-width: 600px)" srcset="./assets/lyra/day-shift-small.webp">
     <source media="(prefers-color-scheme: dark)" srcset="./assets/lyra/night-shift.webp">
-    <img src="./assets/lyra/day-shift.webp" alt="LyraStack · pstack × Codex | 大肥鱼在天文台旁端着饭碗值班。" width="100%">
+    <img src="./assets/lyra/day-shift.webp" alt="LyraStack · pstack × Codex | 白龙娘坐在天文台的窗边，用笔记本写代码。" width="100%">
   </picture>
 </h1>
 
-<p align="center"><strong>LyraStack 是为 Codex 深度定制的 <a href="./UPSTREAM.md">pstack</a> 二改。</strong><br>用 Poteto 修 bug，按需请其他模型审补丁。</p>
+<p align="center"><strong>LyraStack 是为 Codex 深度定制的 <a href="./UPSTREAM.md">pstack</a> 二改。</strong><br>白龙娘用 Poteto 修 bug，其他模型按需评审。</p>
 
 <p align="center">
   <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.1"></a>
@@ -108,16 +110,18 @@ Poteto 会选[修复流程](./skills/poteto-mode/playbooks/bug-fix.md)，先证�
 
 ## 模型娘与 Harness
 
-大肥鱼在评审名单里吗？在插件根目录运行这条命令。它只查配置，不联网测试模型。
+白龙娘代表 Codex 原生代理。她能动手修 bug，也能审补丁。想看评审名单里谁明确指定了 Codex 模型和推理档位？在插件根目录运行这条命令。
 
 ```sh
-node scripts/check-panel.mjs --only dsh-crew-x
+node scripts/check-panel.mjs --only codex
 ```
+
+这条命令只读配置。用 `portable` 预设时，评审席位继承父模型（`inherit-parent`）。这时 `--only codex` 会返回 `NO_MATCHING_PROVIDER`，表示没有显式指定的席位。它不检测 Codex 是否安装或在线。
 
 <table>
   <tr>
     <td align="center" width="88" valign="middle"><img width="64" src="./assets/avatars/dragon-chatgpt.png" alt="ChatGPT · 白龙娘"></td>
-    <td><strong>ChatGPT · 白龙娘</strong>　Codex<br>“先把复现步骤给我。” 原生席位，适合追踪调用和修改代码。<br><code>codex</code></td>
+    <td><strong>ChatGPT · 白龙娘</strong>　Codex<br>“先把复现步骤给我。” 追踪重试路径，修好后重放原请求。<br><code>codex</code></td>
   </tr>
   <tr>
     <td align="center" width="88" valign="middle"><img width="64" src="./assets/avatars/kimi-flute.png" alt="Kimi · 月夜笛手"></td>
@@ -136,7 +140,7 @@ node scripts/check-panel.mjs --only dsh-crew-x
 把 `--only` 后的名字换成表中任一通道 ID。默认查用户层的 `interrogate reviewers`。加 `--project-root .` 才会读当前项目的设置。角色代表通道。默认型号和档位见[通道注册表](./scripts/provider-registry.mjs)，实际响应的模型看运行记录。
 
 <details>
-<summary><strong>看 Crew X 预览实录和各通道的命令</strong></summary>
+<summary><strong>看 Crew X 本地预览实录和各通道的命令</strong></summary>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./assets/lyra/panel.png">
@@ -207,9 +211,11 @@ node scripts/check-panel.mjs --role "arena runners" --project-root .
 
 交互速查的任务选择和提示词预览参考了 [poteto.fyi 的提示词诊所](https://poteto.fyi/#prompt-clinic)。示例按 LyraStack 的 Codex 调用方式编写。
 
-白龙娘、Kimi 娘和 Gemini 娘参考 [ZipZipPipe](https://github.com/lmy414/ai-chan-sheets#出处与授权) 的 AI 娘系列。鲸鱼娘原型“溟月”由 [上善无形](https://github.com/EDMOK/blue-fish-archive#版权与来源) 创作，DeepSeek 女仆二设由 ZipZipPipe 创作。本页横幅取材于[原版漫画](./assets/lyrastack-banner.jpg)，重新设计了构图和场景。
+白龙娘、Kimi 娘和 Gemini 娘的原案来自 [ZipZipPipe](https://github.com/lmy414/ai-chan-sheets#出处与授权)。昼夜横幅和速查插画参考了 [model-muses 收录的白龙娘成年三视图](https://github.com/saya-ch/model-muses/blob/3d973cea6ec6221c7a65db366e46e8bec633b12f/原画/画廊/设定/gpt-white-dragon-adult.jpg)与 [lmy414 的表情稿](https://github.com/lmy414/ai-chan-sheets/blob/43df3e7915423d8192678c9076ba55a64f80d0fa/设定图/02_GPT娘_白龙娘/便于查看/横版完整设定图_02_表情_查看用.jpg)，为 LyraStack 重新设计了服装、坐姿和天文台场景。
 
-感谢 [lmy414 的设定图集](https://github.com/lmy414/ai-chan-sheets) 和 [EDMOK 的蓝色大肥鱼档案馆](https://github.com/EDMOK/blue-fish-archive) 整理出处。鲸鱼娘二创与图集的[补全作品](https://github.com/lmy414/ai-chan-sheets/blob/main/LICENSE) 遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，须署名、非商业使用、以相同方式共享。原画权利归各自作者。项目与各厂商无隶属关系。
+头像取自[原版漫画](./assets/lyrastack-banner.jpg)。鲸鱼娘原型“溟月”由 [上善无形](https://github.com/EDMOK/blue-fish-archive#版权与来源) 创作，DeepSeek 女仆二设由 ZipZipPipe 创作。
+
+感谢 [lmy414 的设定图集](https://github.com/lmy414/ai-chan-sheets) 和 [EDMOK 的蓝色大肥鱼档案馆](https://github.com/EDMOK/blue-fish-archive) 整理出处。角色二创插画和图集的[补全部分](https://github.com/lmy414/ai-chan-sheets/blob/main/LICENSE) 遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，须署名、非商业使用、以相同方式共享。[白龙娘原画](https://xn--pssy23gqgbz2d718b.com/works/gpt202610170004.html)等原始作品的权利归各自作者。项目与各厂商无隶属关系。
 
 ## 许可证
 
@@ -219,4 +225,4 @@ LyraStack 整体采用 [MITNC-1.0（MIT + NO CLAUDE）](./LICENSE-LYRASTACK)。�
 
 独立用户为自己的非 Anthropic 目的仍可自选工具。这不授予 Anthropic 任何权利。
 
-<p align="center"><img src="./assets/lyra/rice.svg" width="100%" alt=""></p>
+<p align="center"><img src="./assets/lyra/terminal-star.svg" width="100%" alt=""></p>
