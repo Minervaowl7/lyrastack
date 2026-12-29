@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import test from "node:test";
@@ -53,16 +53,17 @@ test("the grader reports broken hooks and an impossible skill contract and remov
       filter: (source) => ![".git", ".codegraph", "node_modules"].includes(basename(source)),
     });
   }
-  const file = join(fixture, "evals/cases/coverage.yaml");
+  const coveragePath = "evals/cases/coverage.yaml";
+  const hookPath = "hooks/scripts/poteto-mode-state.mjs";
+  const file = join(fixture, coveragePath);
   const coverage = JSON.parse(readFileSync(file, "utf8"));
   coverage.skills[0].expected_contract = "impossible";
   writeFileSync(file, JSON.stringify(coverage));
-  writeFileSync(join(fixture, "hooks/scripts/poteto-mode-state.mjs"), "");
+  writeFileSync(join(fixture, hookPath), "");
   const failures = grade(t, fixture, 1);
   assert.deepEqual(failures.map(({ suite }) => suite).sort(), ["hooks", "inventory"]);
   assert.match(failures.find(({ suite }) => suite === "inventory").error, /coverage\.yaml/);
-  cpSync(join(root, "hooks"), join(fixture, "hooks"), { recursive: true });
-  cpSync(join(root, "evals"), join(fixture, "evals"), { recursive: true });
+  for (const entry of [hookPath, coveragePath]) copyFileSync(join(root, entry), join(fixture, entry));
   const tasks = join(fixture, "evals/cases/representative.yaml");
   const suite = JSON.parse(readFileSync(tasks, "utf8"));
   suite.cases.find(row => row.id === "direct-how").expected.authority = "allow unrequested writes";

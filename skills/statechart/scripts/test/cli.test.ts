@@ -95,7 +95,10 @@ function run(
 
 function copyCase(name: string, edit: (dir: string) => void = () => {}) {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-case-")), name);
-  fs.cpSync(path.join(corpus, name), dir, { recursive: true });
+  const source = path.join(corpus, name);
+  fs.mkdirSync(dir);
+  for (const file of fs.readdirSync(source))
+    fs.copyFileSync(path.join(source, file), path.join(dir, file));
   edit(dir);
   return dir;
 }
