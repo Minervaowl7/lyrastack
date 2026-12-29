@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
-import { createHash } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { constants, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { acquireLock } from "../../../scripts/routes.mjs";
 
 const ROLE_SPECS = [
   {
@@ -58,6 +60,37 @@ function layer(scope, projectRoot, userHome) {
   throw new Error(`unsupported scope "${scope}"; expected project or user`);
 }
 
+function topLevelName(content) {
+  let multiline;
+  for (const line of content.split(/\r?\n/)) {
+    if (!multiline) {
+      if (/^\s*\[/.test(line)) break;
+      const match = line.match(/^\s*name\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')\s*(?:#.*)?$/);
+      if (match) return match[1] === undefined ? match[2] : JSON.parse('"' + match[1] + '"');
+    }
+    for (let i = 0; i < line.length; i++) {
+      if (multiline) {
+        if (multiline === '"""' && line[i] === "\\") i++;
+        else if (line.startsWith(multiline, i)) {
+          i += 2;
+          multiline = undefined;
+        }
+      } else if (line[i] === "#") break;
+      else if (line[i] === '"' || line[i] === "'") {
+        const quote = line[i];
+        if (line.startsWith(quote.repeat(3), i)) {
+          multiline = quote.repeat(3);
+          i += 2;
+        } else {
+          while (++i < line.length && line[i] !== quote) {
+            if (quote === '"' && line[i] === "\\") i++;
+          }
+        }
+      }
+    }
+  }
+}
+
 async function listToml(directory, scope) {
   let filenames;
   try {
@@ -71,9 +104,8 @@ async function listToml(directory, scope) {
     if (!filename.endsWith(".toml")) continue;
     const file = path.join(directory, filename);
     const content = await fs.readFile(file, "utf8");
-    const match = content.match(/^\s*name\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')\s*(?:#.*)?$/m);
-    if (!match) continue;
-    records.push({ name: match[1] === undefined ? match[2] : JSON.parse(`"${match[1]}"`), file, scope });
+    const name = topLevelName(content);
+    if (name !== undefined) records.push({ name, file, scope });
   }
   return records;
 }
@@ -176,12 +208,65 @@ async function inspectOwnedFiles(receipt, target) {
   return diagnostics;
 }
 
-function renderTemplate(template, prompt, modelPolicy) {
+export function renderTemplate(template, prompt, modelPolicy) {
   if (prompt.includes('"""')) throw new Error("portable prompt cannot contain a TOML multiline-string terminator");
   const modelLines = Object.entries(modelPolicy.toml)
     .map(([key, value]) => `${key} = ${JSON.stringify(value)}`)
     .join("\n");
-  return template.replace("{{MODEL_CONFIG}}", modelLines).replace("{{PROMPT}}", prompt.trim());
+  return template.replace("{{MODEL_CONFIG}}", () => modelLines).replace("{{PROMPT}}", () => prompt.trim());
+}
+
+async function rename(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fs.rename(from, to);
+    } catch (error) {
+      if (process.platform !== "win32" || !["EPERM", "EBUSY", "EACCES"].includes(error.code) || attempt >= 7) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 4 * 2 ** attempt));
+    }
+  }
+}
+
+async function replaceFiles(files, managed, beforeReplace) {
+  const staged = [];
+  const written = [];
+  try {
+    for (const { file, content } of files) {
+      const temp = file + "." + randomUUID();
+      const entry = { file, temp };
+      staged.push(entry);
+      await fs.writeFile(temp, content, { flag: "wx", mode: 0o600 });
+      const existing = await fs.lstat(file).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (existing) {
+        if (!managed || !existing.isFile()) throw Error("refusing to overwrite unmanaged file: " + file);
+        entry.backup = temp + ".bak";
+        await fs.copyFile(file, entry.backup, constants.COPYFILE_EXCL);
+      }
+    }
+    for (const entry of staged) {
+      await beforeReplace?.(entry.file);
+      await rename(entry.temp, entry.file);
+      written.push(entry);
+    }
+  } catch (error) {
+    const failures = [error];
+    for (const entry of written.reverse()) {
+      try {
+        if (entry.backup) await rename(entry.backup, entry.file);
+        else await fs.rm(entry.file, { force: true });
+      } catch (failure) {
+        failures.push(failure);
+        entry.keepBackup = true;
+      }
+    }
+    if (failures.length > 1) throw new AggregateError(failures, "agent install rollback incomplete");
+    throw error;
+  } finally {
+    const cleanup = staged.flatMap(({ temp, backup, keepBackup }) => backup && !keepBackup ? [temp, backup] : [temp]);
+    await Promise.all(cleanup.map((file) => fs.rm(file, { force: true })));
+  }
 }
 
 export async function installAgents({
@@ -191,16 +276,27 @@ export async function installAgents({
   scope = "project",
   profile = {},
   observableModels = null,
+  beforeReplace,
 } = {}) {
   if (!pluginRoot) throw new Error("pluginRoot is required");
   const target = layer(scope, projectRoot, userHome);
+  await fs.mkdir(path.dirname(target.receipt), { recursive: true });
+  const release = acquireLock(target.receipt + ".lock");
+  try {
+    return await installLocked({ pluginRoot, projectRoot, userHome, scope, profile, observableModels, beforeReplace }, target);
+  } finally {
+    release();
+  }
+}
+
+async function installLocked({ pluginRoot, projectRoot, userHome, scope, profile, observableModels, beforeReplace }, target) {
   const currentReceipt = await readReceipt(target.receipt);
   validateReceipt(currentReceipt, scope, target);
   const divergence = await inspectOwnedFiles(currentReceipt, target);
   if (divergence.length) {
     const summary = divergence.map(({ path: file, status }) => `${file} (${status})`).join(", ");
     throw new Error(
-      `review required for divergent pstack-owned files: ${summary}; run uninstall to preserve changed files and archive the receipt`,
+      `review required for divergent lyrastack-owned files: ${summary}; run uninstall to preserve changed files and archive the receipt`,
     );
   }
 
@@ -230,7 +326,6 @@ export async function installAgents({
   }
 
   await fs.mkdir(target.agentsDir, { recursive: true });
-  for (const record of rendered) await fs.writeFile(record.file, record.content, { mode: 0o600 });
   const receipt = {
     schema_version: 1,
     owner: "lyrastack/setup-pstack",
@@ -245,13 +340,31 @@ export async function installAgents({
       model_policy: modelPolicy,
     })),
   };
-  await fs.mkdir(path.dirname(target.receipt), { recursive: true });
-  await fs.writeFile(target.receipt, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
+  await replaceFiles(
+    [...rendered, { file: target.receipt, content: JSON.stringify(receipt, null, 2) + "\n" }],
+    Boolean(currentReceipt),
+    beforeReplace,
+  );
   return { status: "installed", scope, receiptPath: target.relative(target.receipt), files: receipt.files };
 }
 
 export async function uninstallAgents({ projectRoot = process.cwd(), userHome = os.homedir(), scope = "project" } = {}) {
   const target = layer(scope, projectRoot, userHome);
+  let release;
+  try {
+    release = acquireLock(target.receipt + ".lock");
+  } catch (error) {
+    if (error.code === "ENOENT") return { status: "not-installed", scope, modified: [] };
+    throw error;
+  }
+  try {
+    return await uninstallLocked(target, scope);
+  } finally {
+    release();
+  }
+}
+
+async function uninstallLocked(target, scope) {
   const receipt = await readReceipt(target.receipt);
   if (!receipt) return { status: "not-installed", scope, modified: [] };
   validateReceipt(receipt, scope, target);
@@ -267,7 +380,7 @@ export async function uninstallAgents({ projectRoot = process.cwd(), userHome = 
   }
 
   const archive = `${target.receipt}.preserved-${Date.now()}`;
-  await fs.rename(target.receipt, archive);
+  await rename(target.receipt, archive);
   return {
     status: "uninstalled-with-preserved-files",
     scope,
@@ -304,7 +417,15 @@ async function main(argv) {
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).catch((error) => {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

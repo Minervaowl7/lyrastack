@@ -127,8 +127,8 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   const routes = path.join(installedRoot, "scripts/routes.mjs");
   const route = (...args) => JSON.parse(execFileSync(process.execPath, [routes, ...args,
     "--user-home", userHome, "--project-root", projectRoot], { encoding: "utf8", cwd: projectRoot }));
-  assert.equal(Object.keys(route("apply", "--scope", "user", "--preset", "portable").roles).length, 17);
-  assert.equal(route("resolve", "--role", "how explorer").seats[0].provider, "inherit");
+  assert.equal(Object.keys(route("apply", "--scope", "user", "--preset", "portable").roles).length, 10);
+  assert.equal(route("resolve", "--role", "swarm workers").seats[0].provider, "inherit");
   const watcher = path.join(installedRoot, "skills/poteto-mode/scripts/watch-pr");
   const [bin, ...args] = process.platform === "win32"
     ? ["bun", path.join(watcher, "runner.ts")] : [path.join(watcher, "watch-pr")];

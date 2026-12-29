@@ -3,16 +3,10 @@ import { parseArgs } from "node:util";
 import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
 import {
-  lstatSync,
-  closeSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
+  closeSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { getDefaultPanelProviders, mergeProviders, validateProviders } from "./provider-registry.mjs";
 
 const singles = {
   "feature, refactoring": "strong",
@@ -21,25 +15,18 @@ const singles = {
   hillclimb: "deep",
   "judgment and prose": "strong",
   "hardest tasks": "deep",
-  "how explorer": "fast",
-  "how explainer": "strong",
-  "why investigators": "fast",
-  "why synthesizer": "strong",
-  "reflect tooling": "fast",
-  "reflect judgment, divergent, synthesizer": "strong",
   "swarm workers": "fast",
 };
 const judge = "arena cross-judge pool";
-const crew = "dsh-crew-x";
-const kimi = ["kimi-code", "kimi-code-k3.2-flash-max"];
-const agy = ["agy-neon", "agy-helium"];
-const external = [crew, ...kimi, ...agy];
 const panels = {
-  "architect runners": ["deep", "strong", "quick", "fast"],
-  "arena runners": ["deep", "strong", "quick", ...kimi, ...agy],
-  [judge]: [...external, "deep", "quick"],
-  "interrogate reviewers": ["deep", "quick", ...external],
+  "arena runners": ["deep", "strong", "quick"],
+  [judge]: ["deep", "quick"],
+  "interrogate reviewers": ["deep", "quick"],
 };
+const retired = new Set([
+  "how explorer", "how explainer", "why investigators", "why synthesizer", "reflect tooling",
+  "reflect judgment, divergent, synthesizer", "architect runners",
+]);
 const inherit = "inherit-parent";
 const all = { ...singles, ...panels };
 const record = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -49,27 +36,38 @@ const check = (ok, message) => {
 };
 const json = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 
-function preset(args) {
+function preset(args, models, providers, warnings) {
   const { preset, strong, fast, budget = "large" } = args;
   check(["agystack", "native", "portable"].includes(preset), "choose agystack, native or portable");
-  const scale = ["medium", "high", "xhigh", "max"];
-  const top = ["small", "medium", "large", "unlimited"].indexOf(budget);
-  check(top >= 0, "invalid budget");
-  const pair = (model, offset) => ({ model, reasoning_effort: scale[Math.max(0, top - offset)] });
+  const scale = ["low", "medium", "high", "xhigh", "max"];
+  const top = ["small", "medium", "large", "unlimited"].indexOf(budget) + 1;
+  check(top > 0, "invalid budget");
   if (preset !== "portable") check(label(strong) && label(fast), "supply both --strong and --fast");
+  function pair(model, offset) {
+    if (preset === "portable") return inherit;
+    const supported = models.get(model)?.reasoning_efforts;
+    const low = budget === "small" && offset === 2 && supported?.includes("low");
+    const index = low ? 0 : Math.max(1, top - offset);
+    const requested = scale[index];
+    const highest = scale.findLastIndex((effort) => supported?.includes(effort));
+    if (highest >= 0 && highest < index) {
+      warnings.add("clamped " + model + " effort from " + requested + " to " + scale[highest]);
+      return { model, reasoning_effort: scale[highest] };
+    }
+    return { model, reasoning_effort: requested };
+  }
   const tiers = { deep: pair(strong, 0), strong: pair(strong, 1), quick: pair(fast, 1), fast: pair(fast, 2) };
-  const pick = (tier) => (preset === "portable" ? inherit : (tiers[tier] ?? tier));
-  return Object.fromEntries(
-    Object.entries(all).map(([role, value]) => [
-      role,
-      Array.isArray(value)
-        ? value.filter((t) => preset === "agystack" || !external.includes(t)).map(pick)
-        : pick(value),
-    ]),
-  );
+  const roles = {};
+  for (const [role, tier] of Object.entries(singles)) roles[role] = tiers[tier];
+  for (const [role, list] of Object.entries(panels)) {
+    const native = list.map((tier) => tiers[tier]);
+    const external = preset === "agystack" ? getDefaultPanelProviders(role, providers) : [];
+    roles[role] = role === judge ? [...external, ...native] : [...native, ...external];
+  }
+  return roles;
 }
 
-function validate(roles, patch = false) {
+function validate(roles, providers, patch = false) {
   check(record(roles), "expected roles object");
   for (const [role, value] of Object.entries(roles)) {
     check(Object.hasOwn(all, role), "unknown workflow role: " + role);
@@ -77,7 +75,7 @@ function validate(roles, patch = false) {
     const panel = Object.hasOwn(panels, role);
     check(panel ? Array.isArray(value) && value.length : !Array.isArray(value), "wrong seat count for " + role);
     for (const seat of panel ? value : [value]) {
-      if (seat === inherit || (panel && external.includes(seat))) continue;
+      if (seat === inherit || (panel && typeof seat === "string" && Object.hasOwn(providers, seat))) continue;
       check(
         record(seat) && Object.keys(seat).length === 2 && label(seat.model) && label(seat.reasoning_effort),
         "expected explicit model and reasoning_effort for " + role,
@@ -87,148 +85,257 @@ function validate(roles, patch = false) {
   return roles;
 }
 
-function layer(file, patch = false) {
+function layer(file, scope, deprecatedRoles, patch = false) {
   let config;
   try {
     config = json(file);
   } catch (err) {
-    if (!patch && err.code === "ENOENT") return {};
+    if (!patch && err.code === "ENOENT") return { version: 1, roles: {} };
     throw err;
   }
-  check(config?.version === 1 && Object.keys(config).length === 2, "expected version 1 and roles in " + file);
-  return validate(config.roles, patch);
+  check(config?.version === 1 && record(config.roles), "expected version 1 and roles in " + file);
+  for (const key of Object.keys(config)) {
+    check(["version", "roles", "defaultsVersion", "session_hook", "providers"].includes(key), "unknown config key: " + key);
+  }
+  if ("defaultsVersion" in config)
+    check(Number.isInteger(config.defaultsVersion) && config.defaultsVersion > 0, "invalid defaultsVersion");
+  if ("session_hook" in config) check(typeof config.session_hook === "boolean", "invalid session_hook");
+  if ("providers" in config) check(scope === "user", "providers allowed in user config only");
+  for (const role of Object.keys(config.roles)) {
+    if (!retired.has(role)) continue;
+    deprecatedRoles.add(role);
+    delete config.roles[role];
+  }
+  return config;
 }
 
-function resolve(role, roles, models, args) {
+function migration(deprecatedRoles) {
+  return {
+    deprecatedRoles: [...deprecatedRoles],
+    warnings: Array.from(deprecatedRoles, (role) => "deprecated workflow role ignored: " + role),
+  };
+}
+
+function resolve(role, roles, models, providers, deprecatedRoles, args) {
+  if (retired.has(role)) {
+    deprecatedRoles.add(role);
+    return { role, configured: false, deprecated: true, seats: [], ...migration(deprecatedRoles) };
+  }
   check(Object.hasOwn(all, role), "unknown workflow role");
   const configured = Object.hasOwn(roles, role);
-  const warnings = [];
-  const seats = [];
+  const result = { role, configured, seats: [], ...migration(deprecatedRoles) };
+  const { seats, warnings } = result;
   const families = args.families ? json(args.families) : {};
   check(record(families), "expected external family map");
   for (const item of configured ? [roles[role]].flat() : []) {
     let seat;
     if (item === inherit) seat = { provider: "inherit" };
-    else if (external.includes(item)) seat = { provider: item, family: families[item] };
-    else {
+    else if (typeof item === "string") {
+      const family = Object.hasOwn(families, item) ? families[item] : providers[item].family;
+      seat = { provider: item, family: label(family) ? family : null };
+    } else if (!models.size) {
+      if (args["strict-catalog"]) {
+        warnings.push("catalog unavailable; dropped unverified seat: " + item.model);
+        continue;
+      }
+      warnings.push("catalog unavailable; seat not verified against live host catalog");
+      seat = { provider: "codex", ...item, family: null, verified: false };
+    } else {
       const match = models.get(item.model);
       if (!match?.reasoning_efforts.includes(item.reasoning_effort)) {
         warnings.push("unavailable model or effort: " + item.model + " / " + item.reasoning_effort);
         continue;
       }
-      seat = { provider: "codex", ...item, family: match.family };
+      seat = { provider: "codex", ...item, family: match.family ?? null, verified: true };
     }
-    if (role === judge) {
-      if (!label(args.family) || !label(seat.family) || seat.family.toLowerCase() === args.family.toLowerCase()) {
-        warnings.push("judge excluded: inherited, same family or missing evidence");
-        continue;
-      }
-      seats.push(seat);
-      break;
+    if (role === judge && (!label(args.family) || !label(seat.family) || seat.family.toLowerCase() === args.family.toLowerCase())) {
+      warnings.push("judge excluded: inherited, same family or missing evidence");
+      continue;
     }
     seats.push(seat);
+    if (role === judge) break;
   }
-  return { role, configured, seats, warnings };
+  return result;
 }
 
-function save(file, patch) {
-  const dir = path.dirname(file);
-  check(
-    !lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink() &&
-      !lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink(),
-    "refusing redirected settings",
-  );
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const lock = file + ".lock";
-  const temp = file + "." + randomUUID();
-  const fd = openSync(lock, "wx", 0o600);
+function deadOwner(lock) {
+  let pid;
   try {
-    const roles = layer(file);
-    const before = JSON.stringify(roles);
-    for (const [role, value] of Object.entries(patch)) {
-      if (value === null) delete roles[role];
-      else roles[role] = value;
-    }
-    const data = JSON.stringify({ version: 1, roles }, null, 2) + "\n";
-    if (JSON.stringify(roles) !== before) {
-      writeFileSync(temp, data, { flag: "wx", mode: 0o600 });
-      renameSync(temp, file);
-    }
-    return { file, roles };
+    pid = json(lock)?.pid;
+  } catch {
+    return false;
+  }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === "ESRCH";
+  }
+}
+
+const stat = (file) => lstatSync(file, { throwIfNoEntry: false });
+
+export function acquireLock(lock) {
+  let fd;
+  try {
+    fd = openSync(lock, "wx", 0o600);
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    const info = stat(lock);
+    check(!info?.isSymbolicLink(), "refusing redirected lock");
+    if (!info?.isFile() || (Date.now() - info.mtimeMs <= 30_000 && !deadOwner(lock))) throw error;
+    const current = stat(lock);
+    if (current?.ino !== info.ino || current.mtimeMs !== info.mtimeMs) throw error;
+    rmSync(lock);
+    fd = openSync(lock, "wx", 0o600);
+  }
+  const owner = JSON.stringify({ pid: process.pid, createdAt: Date.now() });
+  try {
+    writeFileSync(fd, owner);
+  } catch (error) {
+    rmSync(lock, { force: true });
+    throw error;
   } finally {
     closeSync(fd);
-    rmSync(lock);
-    rmSync(temp, { force: true });
+  }
+  return () => {
+    if (stat(lock)?.isFile() && readFileSync(lock, "utf8") === owner) rmSync(lock);
+  };
+}
+
+function rename(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return renameSync(from, to);
+    } catch (error) {
+      if (process.platform !== "win32" || !["EPERM", "EBUSY", "EACCES"].includes(error.code) || attempt >= 7) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4 * 2 ** attempt);
+    }
+  }
+}
+
+function save(file, scope, prepare) {
+  const dir = path.dirname(file);
+  const lock = file + ".lock";
+  check(scope === "user" || !stat(dir)?.isSymbolicLink(), "refusing redirected settings directory");
+  check(!stat(file)?.isSymbolicLink() && !stat(lock)?.isSymbolicLink(), "refusing redirected settings");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const temp = file + "." + randomUUID();
+  const release = acquireLock(lock);
+  try {
+    const { config, warnings } = prepare();
+    const data = JSON.stringify(config, null, 2) + "\n";
+    if (!stat(file) || readFileSync(file, "utf8") !== data) {
+      writeFileSync(temp, data, { flag: "wx", mode: 0o600 });
+      rename(temp, file);
+    }
+    return { file, ...config, warnings };
+  } finally {
+    try {
+      rmSync(temp, { force: true });
+    } finally {
+      release();
+    }
   }
 }
 
 function main() {
   const keys = [
-    "scope",
-    "file",
-    "models",
-    "role",
-    "family",
-    "families",
-    "project-root",
-    "user-home",
-    "preset",
-    "strong",
-    "fast",
-    "budget",
+    "scope", "file", "models", "role", "family", "families", "project-root", "user-home", "preset", "strong", "fast", "budget",
   ];
   const { positionals, values: args } = parseArgs({
     allowPositionals: true,
-    options: Object.fromEntries(keys.map((key) => [key, { type: "string" }])),
+    options: {
+      ...Object.fromEntries(keys.map((key) => [key, { type: "string" }])),
+      "strict-catalog": { type: "boolean" },
+    },
   });
   const [cmd] = positionals;
   check(
     positionals.length === 1 && ["show", "resolve", "apply", "preview"].includes(cmd),
     "expected show, resolve, preview or apply",
   );
+  for (const root of [args["user-home"], args["project-root"]])
+    check(!root?.split(/[\\/]/).includes(".."), "refusing path traversal");
   const paths = {
     user: path.resolve(args["user-home"] ?? homedir(), ".lyrastack/config.json"),
     project: path.resolve(args["project-root"] ?? process.cwd(), ".lyrastack/config.json"),
   };
   const models = new Map();
-  const catalog = args.models ? json(args.models) : [];
+  const catalog = args.models === undefined ? [] : json(args.models);
   check(Array.isArray(catalog), "expected model list");
   for (const m of catalog) {
     check(
-      label(m?.slug) &&
-        !models.has(m.slug) &&
-        Array.isArray(m.reasoning_efforts) &&
-        m.reasoning_efforts.every(label),
+      label(m?.slug) && !models.has(m.slug) && Array.isArray(m.reasoning_efforts) && m.reasoning_efforts.every(label),
       "invalid or duplicate catalog record",
     );
     models.set(m.slug, m);
   }
+  const deprecated = new Set();
   if (cmd === "resolve" || cmd === "show") {
-    const user = layer(paths.user);
-    const project = layer(paths.project);
+    const settings = layer(paths.user, "user", deprecated);
+    const providers = mergeProviders(settings.providers);
+    const user = validate(settings.roles, providers);
+    const project = validate(layer(paths.project, "project", deprecated).roles, providers);
     const roles = { ...user, ...project };
-    return cmd === "show" ? { paths, user, project, roles } : resolve(args.role, roles, models, args);
+    return cmd === "show" ? { paths, user, project, roles, ...migration(deprecated) }
+      : resolve(args.role, roles, models, providers, deprecated, args);
   }
   check(Boolean(args.file) !== Boolean(args.preset), "provide either --file or --preset");
-  const patch = args.file ? layer(args.file, true) : validate(preset(args));
-  for (const value of Object.values(patch).flat()) {
-    if (record(value))
-      check(
-        models.get(value.model)?.reasoning_efforts.includes(value.reasoning_effort),
-        "unsupported or unverified pair: " + value.model + " / " + value.reasoning_effort,
-      );
+  const scope = args.scope ?? (cmd === "preview" ? "user" : undefined);
+  check(Object.hasOwn(paths, scope), "choose --scope user or project");
+  function prepare() {
+    const user = layer(paths.user, "user", deprecated);
+    const config = scope === "user" ? user : layer(paths.project, scope, deprecated);
+    const providers = mergeProviders(user.providers);
+    validate(config.roles, providers);
+    const warnings = new Set();
+    const patch = args.file ? layer(args.file, scope, deprecated, true) : { version: 1 };
+    if ("providers" in patch) patch.providers = { ...user.providers, ...validateProviders(patch.providers) };
+    const merged = patch.providers ? mergeProviders(patch.providers) : providers;
+    if (args.preset) patch.roles = preset(args, models, merged, warnings);
+    validate(patch.roles, merged, true);
+    for (const value of Object.values(patch.roles).flat()) {
+      if (!record(value)) continue;
+      if (cmd === "preview" && args.models === undefined && !args["strict-catalog"]) {
+        warnings.add("catalog not supplied; Codex pairs are unverified");
+      } else {
+        check(
+          models.get(value.model)?.reasoning_efforts.includes(value.reasoning_effort),
+          "unsupported or unverified pair: " + value.model + " / " + value.reasoning_effort,
+        );
+      }
+    }
+    if (cmd === "preview") return warnings.size ? { ...patch, warnings: [...warnings] } : patch;
+    for (const [role, value] of Object.entries(patch.roles)) {
+      if (value === null) delete config.roles[role];
+      else config.roles[role] = value;
+    }
+    return {
+      config: { ...config, ...patch, defaultsVersion: 2, roles: config.roles },
+      warnings: [...warnings, ...migration(deprecated).warnings],
+    };
   }
-  if (cmd === "preview") return { version: 1, roles: patch };
-  check(Object.hasOwn(paths, args.scope), "choose --scope user or project");
-  if (args.scope === "project") check(label(args["project-root"]), "supply --project-root for project writes");
-  return save(paths[args.scope], patch);
+  if (cmd === "preview") return prepare();
+  if (scope === "project") check(label(args["project-root"]), "supply --project-root for project writes");
+  return save(paths[scope], scope, prepare);
 }
 
 export function userReviewers(home = homedir()) {
-  return layer(path.join(home, ".lyrastack/config.json"))["interrogate reviewers"] ?? [];
+  const config = layer(path.join(home, ".lyrastack/config.json"), "user", new Set());
+  return validate(config.roles, mergeProviders(config.providers))["interrogate reviewers"] ?? [];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url)))
   try {
     console.log(JSON.stringify(main(), null, 2));
   } catch (error) {

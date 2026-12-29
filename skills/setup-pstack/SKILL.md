@@ -5,9 +5,9 @@ description: "Configure LyraStack workflow roles, budgets, panels, DSH Crew X, K
 
 # Setup LyraStack
 
-Start with [workflow setup](references/workflows.md) for a general setup or model request. Inspect current settings and present the 17 role choices including the four panel lists. A request for workflow settings does not require agent installation. Use [provider instructions](references/providers.md) only for external seats. Never initiate an external run during setup.
+Use [workflow setup](references/workflows.md) to inspect seven single roles and three panels. Agent installation is optional. For requested connectivity checks, follow [provider instructions](references/providers.md) and preview first. Never dispatch during setup.
 
-For a requested connectivity check, read [provider instructions](references/providers.md) and preview the user panel first. A settings request alone never initiates a test.
+Set `"session_hook": false` in `~/.lyrastack/config.json` to disable sticky `$poteto-mode` session hooks. Only this user layer may define `providers`.
 
 ## Optional named agents
 
@@ -28,11 +28,7 @@ Read `references/model-profile.md` before changing configuration. The portable p
 
 Ask whether each role should inherit the parent or request an explicit `model` plus `reasoning_effort` pair. If the user wants a reasoning budget, offer unlimited (`max`), large (`xhigh`), medium (`high`), and small (`medium`). A budget is a requested effort, not an entitlement. Validate it separately for every chosen model. Do not write an unsupported pair or silently replace the user's choice. Existing receipted model and effort choices remain the starting point.
 
-If a supported Codex model-list surface is observable, convert it to JSON records shaped like:
-
-```json
-[{"slug":"gpt-5.6-sol","reasoning_efforts":["low","medium","high","xhigh","max","ultra"]}]
-```
+Save the live catalog from `node "<plugin>/scripts/host-query.mjs" models --format routes`.
 
 Validate both values before writing them. If no supported model list is observable, do not guess or accept pasted entitlement claims as proof: omit both TOML fields, inherit the parent, and record `unverified-inheritance` with the requested pair in the receipt. A missing model or unsupported effort is a hard stop; let the user choose another pair or inheritance.
 

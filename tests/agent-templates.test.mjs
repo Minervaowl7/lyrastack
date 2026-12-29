@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { installAgents, scanAgentNames } from "../skills/setup-pstack/scripts/manage-agents.mjs";
+import { installAgents, renderTemplate, scanAgentNames } from "../skills/setup-pstack/scripts/manage-agents.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -100,4 +100,24 @@ test("a model pair is rendered only after the observable list validates it", asy
   const policy = result.files.find((file) => file.path.endsWith("lyrastack-poteto-agent.toml")).model_policy;
   assert.equal(policy.status, "verified-explicit");
   assert.deepEqual(policy.resolved, requested);
+});
+
+test("template substitutions preserve replacement tokens literally", () => {
+  const prompt = "$& $$ $' $\x60";
+  assert.equal(renderTemplate("{{MODEL_CONFIG}}\n{{PROMPT}}", prompt, { toml: { model: "$&" } }), 'model = "$&"\n' + prompt);
+});
+
+test("agent names must be top-level and outside TOML strings", async (t) => {
+  const options = await fixture(t);
+  const dir = path.join(options.projectRoot, ".codex/agents");
+  await fs.mkdir(dir, { recursive: true });
+  const examples = [
+    '[section]\nname = "nested"',
+    "[[agents]]\nname = 'item'",
+    'instructions = """\n\\"""\nname = "fake"\n"""\nname = "real"',
+    "instructions = '''\nname = 'fake'\n'''\nname = 'literal'",
+    'other = "value" # """\nname = "after-comment"',
+  ];
+  for (const [index, content] of examples.entries()) await fs.writeFile(path.join(dir, index + ".toml"), content);
+  assert.deepEqual((await scanAgentNames(options)).records.map((r) => r.name), ["real", "literal", "after-comment"]);
 });

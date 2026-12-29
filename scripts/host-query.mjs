@@ -1,11 +1,18 @@
 import { spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
+import path from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { resolveBinary } from "./provider-registry.mjs";
 
-export async function hostQuery(binary, { cwd, env }, method, params) {
+async function withHost(binary, { cwd, env } = {}, query) {
+  const executable = resolveBinary(binary, process.platform, { pathEnv: env?.PATH ?? env?.Path });
+  if (!executable) throw Object.assign(Error("ENOENT: host executable not found or unsafe: " + binary), { code: "ENOENT" });
   const child = spawn(
-    binary,
-    ["--disable", "plugin_discovery_prefetch", "--disable", "remote_plugin", "app-server", "--stdio"],
-    { cwd, env, stdio: ["pipe", "pipe", "pipe"] },
+    executable.command,
+    [...executable.args, "--disable", "plugin_discovery_prefetch", "--disable", "remote_plugin", "app-server", "--stdio"],
+    { cwd, env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "pipe"] },
   );
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
@@ -60,7 +67,7 @@ export async function hostQuery(binary, { cwd, env }, method, params) {
       capabilities: { experimentalApi: true },
     });
     child.stdin.write(`${JSON.stringify({ method: "initialized", params: {} })}\n`);
-    return await request(method, params);
+    return await query(request);
   } finally {
     lines.close();
     child.stdin.destroy();
@@ -73,5 +80,68 @@ export async function hostQuery(binary, { cwd, env }, method, params) {
       await exited;
       clearTimeout(kill);
     }
+  }
+}
+
+export function hostQuery(binary, options, method, params) {
+  return withHost(binary, options, (request) => request(method, params));
+}
+
+export function normalizeModels(raw) {
+  const models = new Map();
+  const list = Array.isArray(raw) ? raw : raw?.data;
+  if (!Array.isArray(list)) throw Error("expected model list");
+  for (const item of list) {
+    const slug = item?.model ?? item?.slug;
+    if (typeof slug !== "string" || !slug.trim()) continue;
+    const efforts = item.supportedReasoningEfforts ?? item.reasoning_efforts;
+    if (!Array.isArray(efforts)) continue;
+    if (!models.has(slug)) models.set(slug, new Set());
+    for (const effort of efforts) {
+      const value = effort?.reasoningEffort ?? effort?.reasoning_effort ?? effort;
+      if (typeof value === "string" && value.trim()) models.get(slug).add(value.trim());
+    }
+  }
+  return Array.from(models, ([slug, efforts]) => ({ slug, reasoning_efforts: [...efforts], family: null }));
+}
+
+export function queryModels(binary = "codex", options = {}) {
+  return withHost(binary, options, async (request) => {
+    const models = [];
+    const seen = new Set();
+    let cursor;
+    for (let page = 0; page < 20; page++) {
+      const result = await request("model/list", { limit: 100, cursor });
+      if (!Array.isArray(result?.data)) throw Error("invalid model/list response");
+      models.push(...result.data);
+      cursor = result.nextCursor;
+      if (cursor == null || cursor === "") return options.format === "raw" ? models : normalizeModels(models);
+      if (typeof cursor !== "string" || seen.has(cursor)) throw Error("invalid or repeated model/list cursor");
+      seen.add(cursor);
+    }
+    throw Error("model/list page limit exceeded");
+  });
+}
+
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url))) {
+  try {
+    const { positionals, values } = parseArgs({
+      allowPositionals: true,
+      options: { codex: { type: "string" }, format: { type: "string", default: "routes" } },
+    });
+    if (positionals.length !== 1 || positionals[0] !== "models" || !["routes", "raw"].includes(values.format))
+      throw Error("usage: host-query.mjs models [--codex <bin>] [--format routes|raw]");
+    console.log(JSON.stringify(await queryModels(values.codex, { format: values.format }), null, 2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
   }
 }
