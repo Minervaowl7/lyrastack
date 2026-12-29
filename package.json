@@ -1,6 +1,6 @@
 {
   "name": "lyrastack",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "LicenseRef-MITNC-1.0",
   "description": "Verification entry point for the Codex-native pstack derivative",
