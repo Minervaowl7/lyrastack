@@ -15,7 +15,7 @@
 </p>
 
 <p>
-  <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.1.3-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.1.3"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.2.0-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.2.0"></a>
   <a href="./UPSTREAM.md"><img src="https://img.shields.io/badge/pstack-0.15.51-22d3ee?style=flat-square&labelColor=0f172a" alt="Upstream pstack 0.15.51"></a>
   <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-10%20(3%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="10 Workflow Roles"></a>
@@ -365,7 +365,7 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 
 LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个上游文件的 SHA-256 哈希和迁移去向记在 [`upstream.lock.json`](./upstream.lock.json) 和 [`compatibility/report.md`](./compatibility/report.md) 里：
 
-| 项目 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
+| 项目 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.2.0`) |
 | --- | --- | --- |
 | **宿主与清单** | 原宿主清单与隐式触发假设 | Codex 原生 `.codex-plugin/plugin.json` 和 `.agents/plugins/marketplace.json`，61 个技能全部显式触发（`CODEX`-only） |
 | **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），含命名空间均在 64 字符以内，原则技能沿用原名，无需别名 |
