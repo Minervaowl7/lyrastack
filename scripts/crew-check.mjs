@@ -17,6 +17,9 @@ function connect(server, repo, signal) {
     signal,
     env: { ...process.env, DSH_CREW_MAX_PERMISSION: "read-only" },
   });
+  const exited = process.platform === "win32" && child.pid
+    ? new Promise((resolve) => child.once("exit", resolve))
+    : undefined;
   const lines = createInterface({ input: child.stdout });
   const responses = lines[Symbol.asyncIterator]();
   child.on("error", () => lines.close());
@@ -55,6 +58,7 @@ function connect(server, repo, signal) {
       lines.close();
       child.stdin.end();
       child.kill();
+      return exited;
     },
   };
 }
@@ -172,6 +176,6 @@ export async function checkCrew({ server, repo, prompt, timeoutMs = 180000, desk
     throw failure(/^CREW_[A-Z_]+$/.test(error.code) ? error.code : stage);
   } finally {
     if (originalTarget) await mcp.invoke("dsh_worker_config", { hub_target: originalTarget }).catch(() => {});
-    mcp?.close();
+    await mcp?.close();
   }
 }

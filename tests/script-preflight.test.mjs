@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -86,7 +86,7 @@ test("worktree audit contains no private transcript lookup or delete command", (
 });
 
 test("worktree audit keeps nested and stale worktrees behind a task-use gate", shell, (context) => {
-  const fixture = mkdtempSync(join(tmpdir(), "pstack-worktree-audit-"));
+  const fixture = realpathSync.native(mkdtempSync(join(tmpdir(), "pstack-worktree-audit-")));
   context.after(() => rmSync(fixture, { recursive: true, force: true }));
   const repo = join(fixture, "repo with spaces");
   const nested = join(fixture, "nested", "worktree with spaces");
