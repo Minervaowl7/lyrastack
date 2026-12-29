@@ -99,7 +99,7 @@ node scripts/check-panel.mjs
 node scripts/check-panel.mjs --role "arena runners" --project-root .
 ```
 
-Doctor checks tools, manifests, hooks and both settings layers. Panel preview defaults to user-level `interrogate reviewers`. A fresh install returns `configured: false` and exits `0`. Choose another role with `--role`. Only an explicit `--project-root` adds project overrides to the preview.
+Doctor checks tools, manifests, hooks and both settings layers. Panel preview defaults to user-level `interrogate reviewers`. Choose another role with `--role`. Only an explicit `--project-root` adds project overrides. An unset role returns `configured: false` and exits `0`. An empty configured panel and a filter with no matches both keep `configured: true`. Check `reason` to tell them apart.
 
 For optional Codex Desktop shortcuts, run `node scripts/shortcuts.mjs install`. The `/po` prompt forwards arguments to `$lyrastack:poteto-mode`. Add `--all` for a `/<skill>` prompt per skill. Use `status` to inspect ownership and `remove` to delete only files matching the receipt.
 
@@ -244,6 +244,8 @@ Each cable on the banner corresponds to a local driver, isolation boundary, and 
 
 > External seats can join three panels. Project settings cannot authorize outbound transmission. `scripts/provider-registry.mjs` defines the providers. Kimi and Agy share `scripts/panel-cli.mjs`. Snapshots include uncommitted edits and non-ignored untracked files by default. Use `--committed-only` for HEAD alone. Both CLIs can access saved credentials. The copy provides no OS or network sandbox.
 
+> For a branch review, confirm permission to share the full snapshot and the patch, including removed lines and context. The default `snapshot` shows current files. Add `--base <local-revision> --receipt` to append the patch since the merge base. Check that `scope.mode` is `branch-diff` and compare `scope.mergeBase` and `scope.sha256` across reviewers. See [branch review scope](./docs/codex-adaptation.md#branch-review-scope).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="./assets/divider-light.svg">
@@ -281,7 +283,7 @@ Each cable on the banner corresponds to a local driver, isolation boundary, and 
 | Panel | `arena cross-judge pool` | `dsh-crew-x`, `kimi-code`, `kimi-code-k3.2-flash-max`, `agy-neon`, `agy-helium`, strong `xhigh`, fast `high` |
 | Panel | `interrogate reviewers` | strong `xhigh`, fast `high`, `dsh-crew-x`, `kimi-code`, `kimi-code-k3.2-flash-max`, `agy-neon`, `agy-helium` |
 
-> `arena cross-judge pool` selects **at most one** judge with verified evidence of a different family from the parent. Inherited seats and unknown families are skipped; model family is never guessed from a model name string.
+> `arena cross-judge pool` selects **at most one** judge with verified evidence of a different family from the parent. It skips inherited seats and unknown families. Changing a built-in provider's kind, binary or model clears its inherited family. Supply a verified family in user settings or a trusted `--families` map to qualify the new binding.
 
 </details>
 
@@ -306,7 +308,9 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
   <img alt="Simulated CLI preview matching scripts/check-panel.mjs output schema" src="./assets/terminal-demo-dark.svg" width="100%">
 </picture>
 
-> The terminal image above is a simulated preview matching the command syntax and receipt fields of [`scripts/check-panel.mjs`](./scripts/check-panel.mjs) (`provider`, `model`, `effort`, `reportedModel`, `hubBefore`/`hubAfter`, `durationMs`, `status`, `code`). Exit codes: `0` preview ok or all seats passed, `1` at least one seat failed, `2` invalid arguments or config. To render a real local recording with Charm VHS, run `vhs assets/demo.tape` using [`assets/demo.tape`](./assets/demo.tape).
+Read `answerStatus` for correctness and `modelEvidence` for identity. The requested `model` and the provider's `reportedModel` can differ. A `pinned_only` result leaves the served model unverified. An explicit mismatch fails with `MODEL_MISMATCH` even when the answer is correct.
+
+> The terminal image shows a simulated [`scripts/check-panel.mjs`](./scripts/check-panel.mjs) run. Exit code `0` means the preview succeeded or all seats passed. Code `1` means at least one seat failed. Code `2` indicates invalid arguments or configuration. To render a real local recording with Charm VHS, run `vhs assets/demo.tape` using [`assets/demo.tape`](./assets/demo.tape).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -410,12 +414,14 @@ LyraStack tracks upstream `pstack 0.15.51` (commit `a19705b9`). [`upstream.lock.
 
 ```bash
 node scripts/routes.mjs show --project-root <repo>
-node scripts/routes.mjs preview --preset portable
+node scripts/routes.mjs preview --scope project --project-root <repo> --file <patch.json>
 node scripts/routes.mjs apply --scope project --project-root <repo> --file <patch.json>
 node scripts/routes.mjs resolve --role "swarm workers" --project-root <repo>
 ```
 
-Full contracts: [`workflows.md`](./skills/setup-pstack/references/workflows.md), [`providers.md`](./skills/setup-pstack/references/providers.md), and [`crew.md`](./skills/setup-pstack/references/crew.md).
+Reads skip the seven retired roles in older settings and list them in `deprecatedRoles`. Preview the same scope and patch before writing. For deletions, review `removedRoles` and `resultingRoles`. The next `apply` cleans up only the selected layer.
+
+See [`workflows.md`](./skills/setup-pstack/references/workflows.md), [`providers.md`](./skills/setup-pstack/references/providers.md), and [`crew.md`](./skills/setup-pstack/references/crew.md) for the full contracts.
 
 </details>
 
@@ -447,10 +453,15 @@ npm run verify:offline
 # Full release suite (includes clean installed-plugin Codex smoke test)
 npm test
 
+# Preview task scenarios without contacting a model
+npm run eval:tasks
+
 # Targeted offline checks (no external accounts required)
 node scripts/validate-plugin.mjs
 node --test tests/routes.test.mjs tests/crew.test.mjs tests/kimi.test.mjs
 ```
+
+See [live task runs](./evals/README.md#live-task-runs) for matched runs without skills, with a previous checkout and with the current skills. Only explicit `--live` runs use model quota.
 
 **Update or remove the installed plugin**:
 

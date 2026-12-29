@@ -92,7 +92,7 @@ node scripts/check-panel.mjs
 node scripts/check-panel.mjs --role "arena runners" --project-root .
 ```
 
-`doctor.mjs` 检查运行环境、插件、钩子和两层配置。面板默认只预览用户层的 `interrogate reviewers`。首次安装没有席位时返回 `configured: false`，退出码为 `0`。用 `--role` 指定角色，只有显式传入 `--project-root` 才叠加项目配置。
+`doctor.mjs` 检查运行环境、插件、钩子和两层配置。面板默认只预览用户层的 `interrogate reviewers`。用 `--role` 指定角色，只有显式传入 `--project-root` 才叠加项目配置。角色尚未配置时返回 `configured: false`，退出码为 `0`。已配置的面板为空或 `--only` 没有匹配项时，预览保留 `configured: true`，看 `reason` 就能分清。
 
 可选的 Codex Desktop 快捷方式由 `node scripts/shortcuts.mjs install` 安装。`/po` 把参数转给 `$lyrastack:poteto-mode`。加 `--all` 可为每个技能创建 `/<skill>`。用 `status` 查看状态，`remove` 只移除回执中哈希仍匹配的文件。
 
@@ -236,6 +236,8 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
 
 > 外部通道只参与 3 组面板。项目配置不能授权外发。`scripts/provider-registry.mjs` 定义通道，Kimi 与 Agy 统一通过 `scripts/panel-cli.mjs` 运行。默认快照包含未提交的修改和未忽略的未跟踪文件。用 `--committed-only` 限定为已提交的 HEAD。两者都能读取本机凭据，临时副本不提供系统或网络隔离。
 
+> 要审整个分支，先确认允许共享完整快照和补丁里的删除行、上下文。默认 `snapshot` 只给当前文件。加 `--base <本地版本> --receipt` 才会把从共同祖先开始的补丁附到提示词里。检查 `scope.mode` 为 `branch-diff`，再核对各席的 `scope.mergeBase` 和 `scope.sha256`。详见[分支审查范围](./docs/lyrastack.md#分支审查范围)。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="./assets/divider-light.svg">
@@ -275,6 +277,8 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
 
 > `arena cross-judge pool` 按顺序最多只挑 1 个能证明与父代理不同家族的评委。`inherit-parent` 和拿不到家族信息的席位直接跳过，不靠模型名字瞎猜。父代理自身家族也看不到时，跳过独立评委并把缺口写清楚。
 
+> 改了内置通道的类型、可执行程序或模型，原来的家族就不再沿用。要让它担任跨家族评委，需在用户配置或 `--families` 映射里提供核实过的家族。
+
 </details>
 
 ### 多模型连通性自检
@@ -298,7 +302,9 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
   <img alt="模拟运行态展示：LyraStack 插件安装与 check-panel.mjs 结构化回执" src="./assets/terminal-demo-dark.svg" width="100%">
 </picture>
 
-> 上图是模拟预览，命令和字段都对着 [`scripts/check-panel.mjs`](./scripts/check-panel.mjs) 写（`provider`、`model`、`effort`、`reportedModel`、`hubBefore`/`hubAfter`、`durationMs`、`status`、`code`），实际耗时看本机响应。退出码 `0` 是预览完成或全通过，`1` 是至少有一席没过，`2` 是参数或配置有问题。想在本机录真实终端动图，可以直接跑仓库里的 [`assets/demo.tape`](./assets/demo.tape)（执行 `vhs assets/demo.tape`）。
+答对看 `answerStatus`，模型是否对得上看 `modelEvidence`。`model` 是请求的模型，`reportedModel` 是通道回报的模型。只有请求值时标为 `pinned_only`，实际模型待核实。两者明确不符时，即使答对也会报 `MODEL_MISMATCH`。
+
+> 上图是 [`scripts/check-panel.mjs`](./scripts/check-panel.mjs) 的模拟示例，实际耗时看本机响应。退出码 `0` 是预览完成或全通过，`1` 是至少有一席没过，`2` 是参数或配置有问题。想在本机录真实终端动图，可以直接跑仓库里的 [`assets/demo.tape`](./assets/demo.tape)（执行 `vhs assets/demo.tape`）。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -405,10 +411,12 @@ LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个�
 
 ```bash
 node scripts/routes.mjs show --project-root <repo>
-node scripts/routes.mjs preview --preset portable
+node scripts/routes.mjs preview --scope project --project-root <repo> --file <patch.json>
 node scripts/routes.mjs apply --scope project --project-root <repo> --file <patch.json>
 node scripts/routes.mjs resolve --role "swarm workers" --project-root <repo>
 ```
+
+旧配置里的 7 个退役角色会出现在 `deprecatedRoles` 中，读取时跳过。写入前用相同的层级和补丁预览。涉及删除时，核对 `removedRoles` 和 `resultingRoles`。`apply` 只清理目标层，保留另一层的配置。
 
 外部通道接入细则见 [`skills/setup-pstack/references/workflows.md`](./skills/setup-pstack/references/workflows.md)、[`skills/setup-pstack/references/providers.md`](./skills/setup-pstack/references/providers.md) 和 [`skills/setup-pstack/references/crew.md`](./skills/setup-pstack/references/crew.md)。
 
@@ -443,10 +451,15 @@ npm run verify:offline
 # 完整发布门槛（含独立 Codex 临时配置目录安装冒烟测试）
 npm test
 
+# 预览任务评测，不调用模型
+npm run eval:tasks
+
 # 单跑插件元数据校验或路由/通道测试（零外部账户依赖）
 node scripts/validate-plugin.mjs
 node --test tests/routes.test.mjs tests/crew.test.mjs tests/kimi.test.mjs
 ```
+
+参阅[真实任务评测](./evals/README.md#live-task-runs)，用同一模型分别运行无技能、旧版和当前版本。只有显式传入 `--live` 才会调用模型并消耗额度。
 
 **更新与卸载插件**：
 

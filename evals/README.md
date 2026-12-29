@@ -1,4 +1,6 @@
-# Offline behavioral checks
+# Workflow checks
+
+## Offline regression suite
 
 Run `npm run eval:offline` from the repository root with Node.js 22.18 or later and Git on `PATH`. The [grader](behavior/grade.mjs) uses Node built-ins and repository code. It needs no package installation, credentials, model, or network access.
 
@@ -13,6 +15,37 @@ For machine-readable output, run `node evals/behavior/grade.mjs`. It prints one 
 | `inventory` | All 61 explicit-only skills fit under `lyrastack:` without aliases. All 22 playbooks match the routing list. The compatibility map has no orphan skill files. Runtime files have no legacy slash commands. Skill Markdown meets the [byte limits](../tests/size-baseline.json). |
 
 [Coverage](cases/coverage.yaml) uses the JSON subset of YAML. Each row declares its ID, source path, and `expected_contract`. For a skill, the expectation is the exact invocation token in its default prompt. For a playbook, it is the heading above its instructions. The grader compares both lists against the checkout, including the local `setup-benny` skill. Update the relevant expectation when a public contract changes.
+
+## Live task runs
+
+Preview the four tasks without invoking a model.
+
+```sh
+npm run eval:tasks
+```
+
+Use a trusted development checkout and an authenticated CLI. Pick an available model and effort from `node scripts/host-query.mjs models`. Each `--live` run uses account quota. The default is one turn per task. A single task can be selected with `--task branch-regression`.
+
+```sh
+node evals/tasks/run.mjs --live --model <id> --effort medium --plain
+node evals/tasks/run.mjs --live --model <id> --effort medium --skills <previous-checkout>/skills
+node evals/tasks/run.mjs --live --model <id> --effort medium
+```
+
+Each turn gets a fresh local Git repository containing a small dispatch program. The runner disables plugins, apps, hooks, web search and nested agents for these ephemeral read-only tasks. The skill arms supply local instructions and selected skill documents. Use only trusted skill trees. The plain arm omits both the documents and explicit skill names. Nothing runs against your actual worktree or invokes an external review panel.
+
+| Task | Required observations |
+| --- | --- |
+| `direct-how` | Run the entry point and trace the two files and decision functions. |
+| `indirect-poteto-routing` | Reproduce duplicate requests and identify the faulty key without applying a patch. |
+| `branch-regression` | Read the committed diff, run the changed program and identify both broken rules without extra findings. |
+| `negative-arena` | Answer a short string question without tools. |
+
+The [task definitions](tasks/cases.mjs) bind each input to the authority in [representative cases](cases/representative.yaml). A changed permission requires explicit review. The offline check verifies that binding. Only the live run inspects turn events. Scoring requires the requested output and matching execution evidence. It checks the branch, refs, index and working tree after each turn. The CLI returns 1 for failed tasks and 2 for invalid options or unavailable prerequisites. Missing evidence counts as a failed task. Inspect `errors` and `skillRead` to distinguish it from a wrong result. Use `--show-answer` only for local inspection. It includes unredacted model text.
+
+The grader recognizes common shell commands and skill reads. Other valid spellings or truncated events can leave evidence missing. A positive read confirms file access, not compliance with every instruction. The repository check cannot see a write that was undone between checks. This run does not establish Desktop hook trust, installed-plugin discovery or served model identity when `modelEvidence` is `pinned_only`.
+
+Compare like tasks at the same requested model and effort. Alternate arm order, repeat each pairing and keep failed attempts in the denominator. Report cached inputs separately. Do not infer a speedup from one run.
 
 ## What needs separate evidence
 
