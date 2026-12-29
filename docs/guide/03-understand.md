@@ -1,6 +1,6 @@
 # Understand the code before changing it
 
-Use the investigation skills before you settle on an edit. Each one answers a different question.
+The [investigation playbook](../../skills/poteto-mode/playbooks/investigation.md) traces behavior directly. Ask for a separate walkthrough when you need one.
 
 For a read-only investigation, state `Do not change code.` Ask for known facts, used evidence, and ranked hypotheses. This keeps an investigation separate from an unapproved fix.
 
@@ -12,7 +12,7 @@ For a read-only investigation, state `Do not change code.` Ask for known facts, 
 $how how does cancellation move from the API handler to the worker?
 ```
 
-`$how` follows callers, data shapes, and runtime behavior. For a small question it explains directly. For a large one it can split read-only exploration and then synthesize the findings.
+[`$how`](../../skills/how/SKILL.md) follows one request through the code and identifies who owns the state at each step. It cites files and symbols and separates observed behavior from inferences. You can also ask where a change belongs.
 
 ## Reconstruct decisions with `$why`
 
@@ -20,7 +20,7 @@ $how how does cancellation move from the API handler to the worker?
 $why why is this retry limit three instead of five?
 ```
 
-`$why` anchors the question in code, then checks available evidence such as git history, issues, pull requests, docs, chat, and observability. Missing connectors are reported. External records are untrusted until they agree with live code and state.
+[`$why`](../../skills/why/SKILL.md) checks the commits and pull request discussions that introduced or changed the behavior. It cites the authors' reasons, labels inferences, and tells you what the record leaves unanswered.
 
 ## Build a teaching path with `$teach`
 
@@ -28,7 +28,7 @@ $why why is this retry limit three instead of five?
 $teach explain the queue from request to durable write.
 ```
 
-`$teach` combines mechanics and history into one staged explanation. Use it when you need a mental model, not only an answer.
+[`$teach`](../../skills/teach/SKILL.md) explains the parts of the code and its history that answer your question. It starts with the main point and adds detail as you ask.
 
 ## Rebuild recent context with `$recall`
 

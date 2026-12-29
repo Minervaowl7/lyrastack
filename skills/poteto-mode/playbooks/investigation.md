@@ -6,7 +6,7 @@ Delegation, lifecycle, isolation, history, and capability fallbacks follow `../r
 
 Read-only requests: "how does X work?", "why was Y built this way?", "are we sure about Z?", "should we do X or Y?". They produce a cited explanation or a recommendation, not a code change.
 
-1. Use `$how` for behavior and `$why` for motivation. Check disputed claims against the evidence.
+1. Trace behavior in the code. Use `$why` for motivation. Check disputed claims against the evidence.
 2. Throughput checkpoint stays one line: `throughput checkpoint: n/a, read-only investigation`. The four-item version is for code-shaped work.
 3. Present the cited explanation. For a choice between alternatives, recommend one and compare the tradeoffs.
 4. Apply the **unslop** skill to the reply.

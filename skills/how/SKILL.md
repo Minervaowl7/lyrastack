@@ -5,16 +5,8 @@ description: "Use for \"how does X work\", code walkthroughs before changing som
 
 # How
 
-Explore the codebase to answer "how does X work?" questions.
+Work read-only under the [runtime contract](../poteto-mode/references/codex-agent-runtime.md). If the scope is ambiguous, state your interpretation and trace one representative case.
 
-If the scope is ambiguous, state your interpretation and explore. The user can redirect.
+Follow the request or data from its entry point to the result. Identify the decisions that change the path and the owner of each piece of state. For placement questions, compare nearby callers and explain which boundary owns the change.
 
-## 1. Explain
-
-Follow the [runtime contract](../poteto-mode/references/codex-agent-runtime.md). When delegation is authorized, resolve `how explainer` for one read-only pass covering both exploration and explanation. Use `how explorer` for an explicitly requested exploration-only pass. Otherwise do the same work locally. Give the agent the user’s question and this brief.
-
-> You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase.
-
-## 2. Present
-
-Present the explanation with file and symbol references. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.
+Explain the flow in your own words. Cite files and symbols. Separate behavior you observed at runtime from what you inferred by reading the code. If the user asked only for exploration, return the relevant locations and evidence.

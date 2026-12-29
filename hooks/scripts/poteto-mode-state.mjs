@@ -11,7 +11,8 @@ export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
 export const CLEANUP_CONCURRENCY = 16;
 
-const IMPERATIVE = /^\s*(?:(?:please\s+)?(?:use|run)|apply|enable|activate|start|请?使?用|启用|开启)/iu;
+const IMPERATIVE = /^\s*(?:(?:(?:please\s+)?(?:use|run)|apply|enable|activate|start)(?=\s)|请?使?用|启用|开启)/iu;
+const EXAMPLE_SUFFIX = /^[,，:：]?\s*(?:作为(?:例子|示例)|as an example\b)/iu;
 const ACTIVATION = /^\s*\$(?:lyrastack:)?poteto-mode(?=$|[\s,.:;!?)，。：；！？）、])/u;
 const CODE_FENCE = /^[ \t]*((`|~)\2{2,}).*[\s\S]*?(?:^[ \t]*\1\2*[ \t]*$|(?![\s\S]))/gmu;
 const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/gu;
@@ -84,9 +85,12 @@ export function classifyPrompt(prompt) {
   if (DISABLE.test(request)) return "disable";
   const prose = request.replace(CODE_FENCE, " ").replace(INLINE_CODE, " ").replace(QUOTATION, " ");
   if (/^[ \t]*(?:# Files mentioned by the user:|## My request:)/mu.test(prose)) return "inactive";
-  if (ACTIVATION.test(request.replace(IMPERATIVE, ""))) return "activate";
-  const target = LINKED_ACTIVATION.exec(request)?.[1];
-  if (!target) return "inactive";
+  const invocation = request.replace(IMPERATIVE, "");
+  const match = ACTIVATION.exec(invocation) ?? LINKED_ACTIVATION.exec(invocation);
+  if (!match) return "inactive";
+  const [label, target] = match;
+  if (invocation !== request && EXAMPLE_SUFFIX.test(invocation.slice(label.length))) return "inactive";
+  if (target === undefined) return "activate";
   // Windows skill chips can escape the separator before the plugin directory twice.
   const skillPath = /^[a-z]:[\\/]/iu.test(target) ? target.replace(/\\+/gu, "/") : target;
   if (!/^(?:[A-Za-z]:)?\/[^\\]+\/skills\/poteto-mode\/SKILL\.md$/u.test(skillPath)) return "inactive";

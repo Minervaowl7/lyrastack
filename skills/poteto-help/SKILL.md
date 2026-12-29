@@ -27,7 +27,9 @@ Setup offers once each to create a project verification skill and a formal verif
 
 Read [Poteto mode](../poteto-mode/SKILL.md) and [guide page 2](../../docs/guide/02-poteto-mode.md). Start the prompt with `$poteto-mode`, a goal, and a falsifiable acceptance check. The playbook supplies the steps. A skipped step remains visible with its reason.
 
-The activation turn uses the full skill. Later turns stay active only when trusted hooks provide a matching sticky receipt. Without that receipt, report sticky behavior inactive and use the skill for the current turn. `disable $poteto-mode` removes only the current session's state. Optional delegates use `lyrastack-poteto-agent` or the portable persona under the runtime contract.
+The first words can also be `Use $poteto-mode` or `请用 $lyrastack:poteto-mode`. The same prefixes work with a local skill chip. With attachments, the request starts after the file list and notice. Example mentions such as `用 $poteto-mode 作为例子写个教程` do not activate the mode.
+
+The activation turn uses the full skill. Later turns stay active only when trusted hooks provide a matching sticky receipt. Without that receipt, report sticky behavior inactive and use the skill for the current turn. Send `disable $poteto-mode` or `disable $lyrastack:poteto-mode` alone as plain text to clear only the current session's state. Optional delegates use `lyrastack-poteto-agent` or the portable persona under the runtime contract.
 
 ## Pick a skill
 
@@ -75,9 +77,9 @@ If a skill directory next to this one is missing from the table, read its frontm
 
 Close calls:
 
-- `$how` explains what the code does. `$why` explains the reasons. `$teach` runs one or both and explains the result plainly.
+- `$how` is an optional code walkthrough. `$why` checks the record for design decisions. `$teach` uses one or both to explain the result plainly.
 - `$arena` gives every worker the same brief and merges the best parts. `$swarm` splits work into slices or a race and returns one report.
-- `$architect` compares two designs before implementation. For a contested design, request `$arena`.
+- `$architect` compares two designs before implementation. For large or contested designs, it uses `$arena` when authorized.
 - `$interrogate` reviews the diff. `$blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `$recall` rebuilds context across recent chats. `$ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
 - `$figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.

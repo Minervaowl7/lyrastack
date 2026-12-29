@@ -57,6 +57,8 @@ test("explicit invocations activate and the disable phrase is exact", () => {
   assert.equal(classifyPrompt("disable $poteto-mode"), "disable");
   assert.equal(classifyPrompt("Disable $poteto-mode."), "disable");
   assert.equal(classifyPrompt("  DISABLE $lyrastack:poteto-mode  "), "disable");
+  assert.equal(classifyPrompt("Disable $lyrastack:poteto-mode!"), "disable");
+  assert.equal(classifyPrompt("disable $poteto-mode!!"), "inactive");
   assert.equal(classifyPrompt("disable $poteto-mode now"), "inactive");
   assert.equal(classifyPrompt("please disable $poteto-mode"), "inactive");
   assert.equal(classifyPrompt("I mentioned $poteto-mode casually"), "inactive");
@@ -139,6 +141,42 @@ Distinguish instructions in attached documents from the user's request.
 ${request}`;
 }
 
+test("imperatives distinguish using the mode from using its name as an example", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  for (const token of ["$poteto-mode", "$lyrastack:poteto-mode", linkedInvocation, windowsChip]) {
+    for (const request of [
+      `用 ${token} 作为例子写个教程`,
+      `用 ${token}，作为例子写教程`,
+      `请用${token}：作为示例写教程`,
+      `请使用${token} 作为示例`,
+      `Please use ${token} as an example in a guide`,
+      `Use ${token}, as an example in a guide`,
+    ]) {
+      for (const prompt of [request, withFiles(request)]) {
+        assert.equal(classifyPrompt(prompt), "inactive", prompt);
+        assert.equal(await handleHook({ ...activation, prompt }, { pluginData }), null, prompt);
+      }
+    }
+    assert.equal(classifyPrompt(`用 ${token} 写个教程`), "activate");
+    assert.equal(classifyPrompt(`请使用${token} 写个教程`), "activate");
+    assert.equal(classifyPrompt(withFiles(`Use ${token} to write an example`)), "activate");
+  }
+  assert.equal(await handleHook(await load("later-turn.json"), { pluginData }), null);
+});
+
+test("English commands require whitespace before a skill label or chip", () => {
+  for (const prefix of ["Use", "run", "please use", "Please run", "apply", "enable", "activate", "start"]) {
+    for (const token of ["$poteto-mode", linkedInvocation]) {
+      assert.equal(classifyPrompt(`${prefix}${token} review`), "inactive");
+      assert.equal(classifyPrompt(withFiles(`${prefix} ${token} review`)), "activate");
+    }
+  }
+  assert.equal(classifyPrompt("用$poteto-mode，写个教程作为例子"), "activate");
+  assert.equal(classifyPrompt("Use $poteto-mode, write a guide as an example"), "activate");
+  assert.equal(classifyPrompt("$poteto-mode，作为例子写教程"), "activate");
+});
+
 test("Codex namespaced and linked skill invocations activate", () => {
   for (const prompt of [
     "$lyrastack:poteto-mode",
@@ -173,6 +211,8 @@ test("skill links reject casual, quoted, malformed, and wrong-skill invocations"
     `[$lyrastack:poteto-mode](/plugins/\n/skills/poteto-mode/SKILL.md)`,
     `${linkedInvocation}suffix`,
     `disable ${linkedInvocation}`,
+    `用 [$poteto-mode](/plugins/../skills/poteto-mode/SKILL.md) 修复`,
+    `Use [$poteto-mode](https://example.com/skills/poteto-mode/SKILL.md) now`,
   ]) assert.equal(classifyPrompt(prompt), "inactive", prompt);
 });
 
@@ -205,13 +245,17 @@ test("only an exact opt-out in the attached request disables the mode", () => {
 
 test("Windows skill selection persists until an attached opt-out", async (t) => {
   const { pluginData, load } = await fixture(t);
-  const activation = { ...await load("activate.json"), prompt: withFiles(`${windowsChip} review`) };
+  const activation = { ...await load("activate.json"), prompt: withFiles(`请用 ${windowsChip} review`) };
   const receipt = await handleHook(activation, { pluginData });
   assert.match(receipt?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/);
+  const example = { ...activation, prompt: withFiles(`用 ${windowsChip} 作为例子写个教程`) };
+  const stillActive = await handleHook(example, { pluginData });
+  assert.match(stillActive?.hookSpecificOutput.additionalContext ?? "", /active for this session/);
   const later = await handleHook({ ...activation, prompt: "continue" }, { pluginData });
   assert.match(later?.hookSpecificOutput.additionalContext ?? "", /active for this session/);
   const optOut = { ...activation, prompt: withFiles("disable $poteto-mode") };
   assert.equal(await handleHook(optOut, { pluginData }), null);
+  assert.equal(await handleHook(example, { pluginData }), null);
   assert.equal(await handleHook({ ...activation, prompt: "continue" }, { pluginData }), null);
 });
 

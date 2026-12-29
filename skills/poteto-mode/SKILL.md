@@ -9,9 +9,11 @@ Follow the [runtime contract](references/codex-agent-runtime.md) for delegation,
 
 ## Codex session lifecycle
 
-An explicit invocation must come first after whitespace in the request. When the app prepends its file list and attachment notice, the request starts after `## My request:`. Ignore skill mentions in the file list. Accept `$poteto-mode`, `$lyrastack:poteto-mode`, or a Codex Markdown skill link with either exact label. The link must target a normalized absolute local path ending in `/skills/poteto-mode/SKILL.md`. Windows drive paths may include doubled backslashes in the chip. This explicit invocation applies the complete skill on the activation turn. A trusted bundled hook records only session-scoped activation metadata for later turns. Casual mentions, quoted examples, and the words “poteto mode” do not activate it.
+Read the start of the request after whitespace. With the app's file list and attachment notice, start after `## My request:`. Ignore mentions in the file list. Accept `$poteto-mode`, `$lyrastack:poteto-mode`, or a Markdown skill link with either exact label. A link needs a normalized absolute local path ending in `/skills/poteto-mode/SKILL.md`. Windows drive paths may include doubled backslashes. Separate a link from the task with whitespace. A plain label also accepts punctuation such as a comma or colon.
 
-The exact phrase `disable $poteto-mode` opts the current session out. It removes only that session's state. Session end is advisory because Codex can resume the same session. State expires through the bundled versioned TTL collector instead.
+Either form can follow `use`, `run`, `please use`, `please run`, `apply`, `enable`, `activate`, `start`, `用`, `使用`, `请用`, `请使用`, `启用`, or `开启`. English prefixes ignore case and need a space before the label. Chinese prefixes need no space. A prefixed label followed by `作为例子`, `作为示例`, or `as an example` is a mention, even with an intervening comma or colon. Casual mentions and quoted examples do not activate the mode. An invocation applies the full skill this turn.
+
+Send `disable $poteto-mode` or `disable $lyrastack:poteto-mode` alone as plain text to clear only this session's state. The command ignores case and accepts a final `.` or `!`. Session end is advisory because Codex can resume the same session. State expires through the bundled versioned TTL collector.
 
 The activation hook adds a `Poteto sticky receipt` context line when it ran successfully. If that receipt is absent, unknown, stale, or reports a mismatch, follow this skill for the current turn and state that cross-turn sticky behavior is inactive because trusted hooks could not be verified. Never infer global or cross-session activation.
 
@@ -91,7 +93,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 The parent runs the playbook. Before dispatch, read [worker principles](references/worker-principles.md) and prove write isolation. Start each kickoff with the absolute path to [worker.md](worker.md), then give the goal, scope, file pointers and acceptance checks. Include this file’s absolute path for Poteto delegates.
 
-**Use the exact custom profile `lyrastack-poteto-agent` for playbook delegates when installed.** Otherwise use a generic delegate and include the full [portable prompt](references/poteto-agent-prompt.md) in its prompt. Routed workflow skills (`$how`, `$why`, `$interrogate`, `$reflect`, `$swarm`) own their role choices. Model and effort remain separate, observable values. Inherit the parent when a configured pair cannot be validated.
+**Use the exact custom profile `lyrastack-poteto-agent` for playbook delegates when installed.** Otherwise use a generic delegate and include the full [portable prompt](references/poteto-agent-prompt.md) in its prompt. Routed skills such as `$arena`, `$interrogate`, and `$swarm` own their role choices. Model and effort remain separate, observable values. Inherit the parent when a configured pair cannot be validated.
 
 You own every delegate’s work. Review the diff, rerun the checks and write your own summary. A second opinion receives the same brief.
 
