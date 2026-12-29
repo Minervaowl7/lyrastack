@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -32,23 +32,29 @@ test("plan checker accepts inherited or concrete Codex roles and rejects missing
   assert.match(stale.stderr, /hourly audit/);
 });
 
-test("decision log initializes an empty file and preserves prior rows on append", async (context) => {
+const windows = process.platform === "win32";
+const gitExec = windows ? spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() : undefined;
+const bash = gitExec ? path.resolve(gitExec, "../../../bin/bash.exe") : "";
+const shell = { skip: windows && !existsSync(bash) && "Requires Git Bash" };
+const command = (script, ...args) => windows ? [bash, [script, ...args]] : [script, args];
+
+test("decision log initializes an empty file and preserves prior rows on append", shell, async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-log-refresh-"));
   context.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const log = path.join(temporary, "decisions.tsv");
   const script = path.join(root, "skills/show-me-your-work/scripts/log.sh");
   await fs.writeFile(log, "");
-  const first = spawnSync(script, [log, "start", "first", "reason", "artifact", "passed"], { encoding: "utf8" });
+  const first = spawnSync(...command(script, log, "start", "first", "reason", "artifact", "passed"), { encoding: "utf8" });
   assert.equal(first.status, 0, first.stderr);
   const original = await fs.readFile(log, "utf8");
   assert.equal(original.split("\n").filter(Boolean).length, 2);
   assert.equal(original.split("\n")[0], "ts\tphase\tdecision\twhy\tevidence\tresult");
-  const next = spawnSync(script, [log, "check", "=unsafe\tcell", "line\nbreak", "artifact", "passed"], { encoding: "utf8" });
+  const next = spawnSync(...command(script, log, "check", "=unsafe\tcell", "line\nbreak here", "artifact", "passed"), { encoding: "utf8" });
   assert.equal(next.status, 0, next.stderr);
   const current = await fs.readFile(log, "utf8");
   assert.equal(current.startsWith(original), true);
   assert.equal(current.split("\n").filter(Boolean).length, 3);
-  assert.match(current, /'\=unsafe cell\tline break\tartifact\tpassed/);
+  assert.match(current, /'\=unsafe cell\tline break here\tartifact\tpassed/);
 });
 
 test("refresh ledger pins every source addition, change and deletion", async () => {

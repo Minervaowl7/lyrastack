@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ import { installAgents, scanAgentNames } from "../skills/setup-pstack/scripts/ma
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 async function fixture(t) {
-  const temporary = await fs.mkdtemp(path.join(process.env.TMPDIR ?? "/tmp", "pstack-agents-"));
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-agents-"));
   t.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const projectRoot = path.join(temporary, "project");
   const userHome = path.join(temporary, "home");

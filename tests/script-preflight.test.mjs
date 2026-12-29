@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,6 +8,12 @@ import test from "node:test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const scripts = join(root, "skills", "poteto-mode", "scripts");
+
+const windows = process.platform === "win32";
+const gitExec = windows ? spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() : undefined;
+const bash = gitExec ? resolve(gitExec, "../../../bin/bash.exe") : "";
+const shell = { skip: windows && !existsSync(bash) && "Requires Git Bash" };
+const command = (script, ...args) => windows ? [bash, [script, ...args]] : [script, args];
 
 test("Codex package identity is consistent", () => {
   const packageJson = JSON.parse(readFileSync(join(scripts, "package.json"), "utf8"));
@@ -48,12 +54,22 @@ test("missing Bun fails before dependency state is created", async () => {
   rmSync(fixture, { recursive: true, force: true });
 });
 
-test("tool launchers report the same missing Bun preflight", () => {
+test("shell entry points declare their interpreter and fail closed", () => {
+  const launcher = readFileSync(join(scripts, "watch-pr", "watch-pr"), "utf8");
+  assert.match(launcher, /^#!\/bin\/sh\r?\n/);
+  assert.match(launcher, /command -v bun[\s\S]*exit 127/);
+  const log = readFileSync(join(root, "skills/show-me-your-work/scripts/log.sh"), "utf8");
+  assert.match(log, /^#!\/usr\/bin\/env bash\r?\n/);
+  assert.match(log, /log path must name a file[\s\S]*exit 1/);
+});
+
+test("tool launchers report the same missing Bun preflight", shell, (context) => {
   const fixture = mkdtempSync(join(tmpdir(), "pstack-bun-launchers-"));
+  context.after(() => rmSync(fixture, { recursive: true, force: true }));
   for (const launcher of [
     join(scripts, "watch-pr", "watch-pr"),
   ]) {
-    const result = spawnSync(launcher, ["--help"], {
+    const result = spawnSync(...command(launcher, "--help"), {
       env: { ...process.env, PATH: fixture },
       encoding: "utf8",
     });
@@ -63,8 +79,7 @@ test("tool launchers report the same missing Bun preflight", () => {
       "Bun is required to run lyrastack tools. Install Bun and retry.\n"
     );
   }
-  assert.deepEqual(execFileSync("find", [fixture, "-mindepth", "1"], { encoding: "utf8" }), "");
-  rmSync(fixture, { recursive: true, force: true });
+  assert.deepEqual(readdirSync(fixture, { recursive: true }), []);
 });
 
 test("worktree audit contains no private transcript lookup or delete command", () => {
@@ -73,54 +88,58 @@ test("worktree audit contains no private transcript lookup or delete command", (
   assert.match(source, /LAST_TASK_USE/);
 });
 
-test("worktree audit keeps nested and stale worktrees behind a task-use gate", () => {
+test("worktree audit keeps nested and stale worktrees behind a task-use gate", shell, (context) => {
   const fixture = mkdtempSync(join(tmpdir(), "pstack-worktree-audit-"));
+  context.after(() => rmSync(fixture, { recursive: true, force: true }));
   const repo = join(fixture, "repo with spaces");
   const nested = join(fixture, "nested", "worktree with spaces");
   mkdirSync(repo, { recursive: true });
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "--initial-branch=main");
-  git("config", "user.name", "Pstack Test");
-  git("config", "user.email", "pstack@example.invalid");
-  writeFileSync(join(repo, "tracked.txt"), "baseline\n");
-  git("add", "tracked.txt");
-  git("commit", "-m", "baseline");
   mkdirSync(dirname(nested), { recursive: true });
-  git("worktree", "add", "-b", "nested-work", nested);
+  if (windows) {
+    git("worktree", "add", "--orphan", "-b", "nested-work", nested);
+  } else {
+    git("config", "user.name", "Pstack Test");
+    git("config", "user.email", "pstack@example.invalid");
+    writeFileSync(join(repo, "tracked.txt"), "baseline\n");
+    git("add", "tracked.txt");
+    git("commit", "-m", "baseline");
+    git("worktree", "add", "-b", "nested-work", nested);
+  }
 
   const script = join(scripts, "worktree-audit.sh");
-  const first = execFileSync(script, [repo], {
+  const first = execFileSync(...command(script, repo), {
     env: { ...process.env, PSTACK_SKIP_GITHUB: "1" },
     encoding: "utf8",
   });
   assert.match(first, /LAST_TASK_USE/);
   assert.match(first, /needs-task-check/);
-  assert.match(first, new RegExp(nested.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.ok(first.includes(nested.replaceAll("\\", "/")));
   assert.equal(existsSync(nested), true);
 
   rmSync(nested, { recursive: true, force: true });
   const before = git("worktree", "list", "--porcelain");
-  const second = execFileSync(script, [repo], {
+  const second = execFileSync(...command(script, repo), {
     env: { ...process.env, PSTACK_SKIP_GITHUB: "1" },
     encoding: "utf8",
   });
   const after = git("worktree", "list", "--porcelain");
   assert.match(second, /needs-task-check/);
   assert.equal(after, before);
-  assert.match(after, new RegExp(nested.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  rmSync(fixture, { recursive: true, force: true });
+  assert.ok(after.includes(nested.replaceAll("\\", "/")));
 });
 
-test("decision log rejects a directory target without modifying it", () => {
+test("decision log rejects a directory target without modifying it", shell, (context) => {
   const fixture = mkdtempSync(join(tmpdir(), "pstack-log-boundary-"));
   const script = join(root, "skills", "show-me-your-work", "scripts", "log.sh");
-  const before = execFileSync("find", [fixture, "-maxdepth", "1", "-print"], { encoding: "utf8" });
-  const result = spawnSync(script, [fixture, "phase", "decision", "why", "evidence", "result"], { encoding: "utf8" });
-  const after = execFileSync("find", [fixture, "-maxdepth", "1", "-print"], { encoding: "utf8" });
+  context.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const before = readdirSync(fixture, { recursive: true });
+  const result = spawnSync(...command(script, fixture, "phase", "decision", "why", "evidence", "result"), { encoding: "utf8" });
+  const after = readdirSync(fixture, { recursive: true });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /log path must name a file/);
-  assert.equal(after, before);
-  rmSync(fixture, { recursive: true, force: true });
+  assert.deepEqual(after, before);
 });
 
 test("retired orchestration CLI is replaced rather than left as a broken launcher", () => {

@@ -9,13 +9,15 @@ import { EXPECTED_SKILL_COUNT, validatePlugin } from "../scripts/validate-plugin
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+const filter = (source) => ![".git", ".codegraph", "node_modules"].includes(path.basename(source));
+
 test("skill resources resolve from an installed cache-like copy", async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-installed-cache-"));
   context.after(() => fs.rm(temporary, { recursive: true, force: true }));
   const installed = path.join(temporary, "lyrastack", "0.5.0");
   await fs.cp(root, installed, {
     recursive: true,
-    filter: (source) => !source.split(path.sep).includes(".git"),
+    filter,
   });
 
   const report = await validatePlugin(installed, { probeBun: true });
@@ -30,7 +32,7 @@ test("a missing installed resource fails with its owning skill", async (context)
   context.after(() => fs.rm(temporary, { recursive: true, force: true }));
   await fs.cp(root, temporary, {
     recursive: true,
-    filter: (source) => !source.split(path.sep).includes(".git"),
+    filter,
   });
   await fs.rm(path.join(temporary, "skills/architect/references/design-red-flags.md"));
 
