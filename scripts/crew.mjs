@@ -3,6 +3,13 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+export function isNodeCommand(command) {
+  if (command === "node") return true;
+  if (typeof command !== "string" || /[\0\r\n"]/.test(command)) return false;
+  const normalized = command.replaceAll("\\", "/");
+  return /^(?:\/|[a-z]:\/)/i.test(normalized) && /\/node(?:\.exe)?$/i.test(normalized);
+}
+
 export function canStartHub(config) {
   return config?.hub_auto_start === true && ["auto", "web"].includes(config.hub_target);
 }

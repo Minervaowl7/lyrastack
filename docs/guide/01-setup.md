@@ -2,9 +2,9 @@
 
 This tutorial installs the plugin, checks skill discovery, and runs one representative skill.
 
-## Install the private marketplace
+## Install the marketplace
 
-Install the marketplace directly from the private GitHub repository:
+Run these commands to install LyraStack from GitHub.
 
 ```bash
 codex plugin marketplace add https://github.com/Minervaowl7/lyrastack
@@ -14,7 +14,26 @@ codex plugin list --json
 
 For development, pass the absolute checkout path to `codex plugin marketplace add`. Start a new Codex task after installation so the task receives the refreshed skill catalog.
 
-The current validation environment is Codex CLI `0.180.0`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Consult the release report for completed checks.
+Check your installed version with `codex --version`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Consult the release report for completed checks.
+
+## Check the installation and routes
+
+From the plugin root, use Node.js 22.18 or later. These commands leave files unchanged and send no model requests.
+
+```bash
+node scripts/doctor.mjs
+node scripts/routes.mjs preview --preset portable
+node scripts/check-panel.mjs
+node scripts/check-panel.mjs --role "arena runners" --project-root .
+```
+
+Doctor checks the plugin, tools and both settings layers. A missing optional tool is a warning. Panel preview reads only user settings unless you pass `--project-root`. It defaults to `interrogate reviewers`. With no seats, it returns `configured: false` and exits 0. To save the portable preset for your account, run `node scripts/routes.mjs apply --scope user --preset portable`. It sets the ten roles to inherit the parent.
+
+## Optional Desktop shortcuts
+
+Run `node scripts/shortcuts.mjs install` to add `po.md` under `~/.codex/prompts`. In Codex Desktop, `/po` forwards your arguments to `$lyrastack:poteto-mode`. Add `--all` to install `/<skill>` prompts for all skills. Use `--prompts-dir <dir>` for a different directory.
+
+`node scripts/shortcuts.mjs status` reports installed, modified, missing and conflicting files without writing. `node scripts/shortcuts.mjs remove` deletes only files whose SHA-256 matches `lyrastack-shortcuts.receipt.json`. Modified files keep their receipt entries. Unowned files stay untouched.
 
 ## Check one skill
 

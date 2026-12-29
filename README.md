@@ -11,14 +11,14 @@
 <img src="./assets/lyrastack-banner.jpg" alt="LyraStack: pstack x Codex — ChatGPT 龙娘、Kimi 娘、DeepSeek 大肥鱼与 Gemini 娘一键连通全家桶 Harness" width="100%" />
 
 <p>
-  <strong>Codex 版 <code>pstack</code>：61 个显式技能、22 套 Poteto 工作流，外加 17 席本地多模型路由。</strong>
+  <strong>Codex 版 <code>pstack</code>：61 个显式技能、22 套 Poteto 工作流，外加 10 个工作流角色的本地多模型路由。</strong>
 </p>
 
 <p>
   <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.1.3-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.1.3"></a>
   <a href="./UPSTREAM.md"><img src="https://img.shields.io/badge/pstack-0.15.51-22d3ee?style=flat-square&labelColor=0f172a" alt="Upstream pstack 0.15.51"></a>
   <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
-  <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-17%20(4%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="17 Workflow Roles"></a>
+  <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-10%20(3%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="10 Workflow Roles"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Codex-Node%20%E2%89%A522.18-38bdf8?style=flat-square&labelColor=0f172a" alt="Runtime Codex CLI and Node 22.18+"></a>
   <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20MIT-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0 and Upstream MIT"></a>
 </p>
@@ -68,7 +68,7 @@ LyraStack 把 `pstack 0.15.51`（643 个锁定文件）迁到 Codex 原生插件
 请先阅读本仓库的 README.md、docs/lyrastack.md 与 docs/guide/01-setup.md，然后按以下受权范围帮我安装 LyraStack 插件：
 1. 执行 `codex plugin marketplace add https://github.com/Minervaowl7/lyrastack`（若我已在本地检出仓库，则改用仓库绝对路径）。
 2. 执行 `codex plugin add lyrastack@lyrastack-local`，并用 `codex plugin list --json` 核对安装结果。
-3. 执行只读预览 `node scripts/routes.mjs preview --preset portable` 与 `node scripts/check-panel.mjs`（严禁加 `--live`，也不要覆盖我的 `~/.codex/agents/` 或 `~/.lyrastack/config.json`）。
+3. 在插件根目录运行 `node scripts/doctor.mjs`，再执行只读预览 `node scripts/routes.mjs preview --preset portable` 与 `node scripts/check-panel.mjs`（严禁加 `--live`，也不要覆盖我的 `~/.codex/agents/` 或 `~/.lyrastack/config.json`）。
 4. 告诉我安装路径、下一步在新任务里运行 `$lyrastack:setup-pstack` 的选项，以及需要手动确认的 Hook 信任提示。
 ```
 
@@ -83,6 +83,18 @@ codex plugin list --json
 ```
 
 > 本地检出开发时，把 GitHub 地址换成仓库绝对路径（PowerShell 可以直接传 `"$PWD"`）。环境里要是还开着旧版 `pstack`，先在插件管理页关掉，免得钩子和简写打架。
+
+在插件根目录运行以下只读检查。需要 Node.js 22.18 或更高版本。
+
+```bash
+node scripts/doctor.mjs
+node scripts/check-panel.mjs
+node scripts/check-panel.mjs --role "arena runners" --project-root .
+```
+
+`doctor.mjs` 检查运行环境、插件、钩子和两层配置。面板默认只预览用户层的 `interrogate reviewers`。首次安装没有席位时返回 `configured: false`，退出码为 `0`。用 `--role` 指定角色，只有显式传入 `--project-root` 才叠加项目配置。
+
+可选的 Codex Desktop 快捷方式由 `node scripts/shortcuts.mjs install` 安装。`/po` 把参数转给 `$lyrastack:poteto-mode`。加 `--all` 可为每个技能创建 `/<skill>`。用 `status` 查看状态，`remove` 只移除回执中哈希仍匹配的文件。
 
 **2. 新开一个 Codex 任务，配模型角色**
 
@@ -140,7 +152,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
         • 可选档案：<code>lyrastack-poteto-agent</code>、<code>lyrastack-comment-sicko</code>
       </td>
       <td>
-        • 跑全部 <strong>13 个单席角色</strong>和 <strong>4 组面板</strong>的原生席位<br/>
+        • 跑全部 <strong>7 个单席角色</strong>和 <strong>3 组面板</strong>的原生席位<br/>
         • 独占文件路径或独立 Git worktree，没法隔离时退回串行
       </td>
       <td>
@@ -165,7 +177,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
       </td>
       <td>
         • 面板：<code>arena runners</code>、<code>arena cross-judge pool</code>、<code>interrogate reviewers</code><br/>
-        • <code>scripts/kimi.mjs</code> 克隆临时 detached HEAD 并删掉 <code>origin</code>，只收文本提案
+        • <code>scripts/panel-cli.mjs</code> 克隆临时 detached HEAD 并删掉 <code>origin</code>，只收文本提案
       </td>
       <td>
         <code>$arena</code> · <code>$interrogate</code><br/>
@@ -222,7 +234,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
   </tbody>
 </table>
 
-> 外部通道只进上面 4 组面板，不会直接改主工作区，项目级配置也不能自动放行外发。通道清单全在 `scripts/routes.mjs` 和 `scripts/panel-cli.mjs` 里，后面想接别的本地 CLI 或 MCP，补驱动和校验就行。
+> 外部通道只参与 3 组面板。项目配置不能授权外发。`scripts/provider-registry.mjs` 定义通道，Kimi 与 Agy 统一通过 `scripts/panel-cli.mjs` 运行。默认快照包含未提交的修改和未忽略的未跟踪文件。用 `--committed-only` 限定为已提交的 HEAD。两者都能读取本机凭据，临时副本不提供系统或网络隔离。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/divider-dark.svg">
@@ -240,7 +252,7 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
 
 ### 预设与推理预算
 
-`scripts/routes.mjs` 管 17 个工作流角色（13 个单席 + 4 组面板），内置 `portable`、`native`、`agystack` 三档预设。推理预算分四档：`small` 对应 `medium`，`medium` 对应 `high`，`large` 对应 `xhigh`，`unlimited` 对应 `max`。常规任务自动降一档，探索任务降两档，最低停在 `medium`。
+`scripts/routes.mjs` 管 10 个工作流角色（7 个单席 + 3 组面板），内置 `portable`、`native`、`agystack` 三档预设。推理预算分四档：`small` 对应 `medium`，`medium` 对应 `high`，`large` 对应 `xhigh`，`unlimited` 对应 `max`。常规任务降一档，快速任务降两档。通常最低为 `medium`，小预算的快速任务在目录确认支持时可用 `low`。
 
 | 预设 | 原生模型席位 | 外部面板席位 | 适合什么时候用 |
 | --- | --- | --- | --- |
@@ -249,16 +261,14 @@ $poteto-mode 这个重试逻辑会写出重复记录。先复现问题，定位�
 | **`agystack`** | 强、快原生分工 | `dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` | 多模型竞技场、跨家族评委和对抗审查 |
 
 <details>
-<summary><strong>展开查看全部 17 个工作流角色映射（<code>agystack</code> + <code>large</code> 预算）</strong></summary>
+<summary><strong>展开查看全部 10 个工作流角色映射（<code>agystack</code> + <code>large</code> 预算）</strong></summary>
 
 | 类别 | 角色键（<code>scripts/routes.mjs</code>） | <code>agystack</code> 预设席位 |
 | --- | --- | --- |
 | 单席 | `feature, refactoring`、`bug-fix` | 强模型 `high` |
 | 单席 | `perf-issue`、`hillclimb`、`hardest tasks` | 强模型 `xhigh` |
-| 单席 | `judgment and prose`、`how explainer`、`why synthesizer` | 强模型 `high` |
-| 单席 | `reflect judgment, divergent, synthesizer` | 强模型 `high` |
-| 单席 | `how explorer`、`why investigators`、`reflect tooling`、`swarm workers` | 快模型 `medium` |
-| 面板 | `architect runners` | 强 `xhigh`、强 `high`、快 `high`、快 `medium` |
+| 单席 | `judgment and prose` | 强模型 `high` |
+| 单席 | `swarm workers` | 快模型 `medium` |
 | 面板 | `arena runners` | 强 `xhigh`、强 `high`、快 `high`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` |
 | 面板 | `arena cross-judge pool` | `dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium`、强 `xhigh`、快 `high` |
 | 面板 | `interrogate reviewers` | 强 `xhigh`、快 `high`、`dsh-crew-x`、`kimi-code`、`kimi-code-k3.2-flash-max`、`agy-neon`、`agy-helium` |
@@ -323,7 +333,7 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 | **设计与并行探索** | [`$architect`](./skills/architect/SKILL.md) · [`$arena`](./skills/arena/SKILL.md) · [`$swarm`](./skills/swarm/SKILL.md) · [`$blast-radius`](./skills/blast-radius/SKILL.md) | 写代码前定接口和边界，多候选竞标嫁接，分片并行探索，跑代码核查影响范围 |
 | **实现、测试与文档清理** | [`$tdd`](./skills/tdd/SKILL.md) · [`$no-comments`](./skills/no-comments/SKILL.md) · [`$no-prose`](./skills/no-prose/SKILL.md) · [`$unslop`](./skills/unslop/SKILL.md) · [`$technical-writing`](./skills/technical-writing/SKILL.md) · [`$typescript-best-practices`](./skills/typescript-best-practices/SKILL.md) · [`$bro`](./skills/bro/SKILL.md) · [`$in-your-own-words`](./skills/in-your-own-words/SKILL.md) · [`$sharpen`](./skills/sharpen/SKILL.md) | 先写失败测试再修，删废话注释和 AI 腔，把重复规矩改成校验脚本，打磨提示词 |
 | **审查与形式化验证** | [`$interrogate`](./skills/interrogate/SKILL.md) · [`$benchmark-checklist`](./skills/benchmark-checklist/SKILL.md) · [`$statechart`](./skills/statechart/SKILL.md) · [`$create-verification-skill`](./skills/create-verification-skill/SKILL.md) · [`$maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md) · [`$create-formal-verification-skill`](./skills/create-formal-verification-skill/SKILL.md) · [`$maintain-formal-verification-skill`](./skills/maintain-formal-verification-skill/SKILL.md) | 多模型复现审查，性能数据核查，TLA+ 状态图和 Lean 4 证明图，生成并维护项目验证技能 |
-| **配置、复盘与工具** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 17 席配置和代理管理，休眠态 Benny 轮询包，把常犯错误固化进检查，`decisions.tsv` 决策记录 |
+| **配置、复盘与工具** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 10 个角色的配置和代理管理，休眠态 Benny 轮询包，把常犯错误固化进检查，`decisions.tsv` 决策记录 |
 
 <details>
 <summary><strong>展开查看全部 24 条工程原则技能与 22 套 Poteto Playbooks</strong></summary>
@@ -358,10 +368,10 @@ LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个�
 | 项目 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
 | --- | --- | --- |
 | **宿主与清单** | 原宿主清单与隐式触发假设 | Codex 原生 `.codex-plugin/plugin.json` 和 `.agents/plugins/marketplace.json`，61 个技能全部显式触发（`CODEX`-only） |
-| **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），所有技能的完整名称加上命名空间均在 64 字符以内 |
-| **多模型调度** | 单宿主模型配置 | 新增 `scripts/routes.mjs`（17 席分层路由）、`crew.mjs`/`crew-check.mjs`（DSH Crew X MCP）、`kimi.mjs` 和 `panel-cli.mjs`（Kimi Code 与 Antigravity 独立快照） |
+| **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），含命名空间均在 64 字符以内，原则技能沿用原名，无需别名 |
+| **多模型调度** | 单宿主模型配置 | 新增 `scripts/routes.mjs`（10 个角色的分层路由）、`crew.mjs`/`crew-check.mjs`（DSH Crew X MCP）、`panel-cli.mjs`（Kimi Code 与 Antigravity 独立快照） |
 | **连通性自检** | 无统一面板自检 | 新增 `scripts/check-panel.mjs`，并发实测最多 16 席，输出单调计时和 `reportedModel` 回执 |
-| **编排方式** | 依赖旧 `orch` CLI 和队列库 | 移除 `orch` CLI，改由 [`$figure-it-out`](./skills/figure-it-out/SKILL.md) 按隔离工作区或串行流程协调 |
+| **编排方式** | 通过工作流与代理协调任务 | 由 [`$figure-it-out`](./skills/figure-it-out/SKILL.md) 按隔离工作区或串行流程协调 |
 | **Windows 钩子与缓存** | Unix 风格脚本假设 | 补齐 PowerShell `commandWindows` 钩子和 10–14 退出码，`watch-pr` 依赖外置到 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/`，不破坏插件指纹 |
 | **Benny 自动化** | 事件驱动假设 | 改为有界轮询（`pstack-benny-triage`、`pstack-benny-reproduce`），默认 `PAUSED`，过完 6 项金丝雀验证并单独授权后才能启用 |
 
@@ -386,7 +396,7 @@ LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个�
 {
   "version": 1,
   "roles": {
-    "how explorer": "inherit-parent",
+    "swarm workers": "inherit-parent",
     "bug-fix": null,
     "interrogate reviewers": ["inherit-parent", "dsh-crew-x", "kimi-code"]
   }
@@ -397,7 +407,7 @@ LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个�
 node scripts/routes.mjs show --project-root <repo>
 node scripts/routes.mjs preview --preset portable
 node scripts/routes.mjs apply --scope project --project-root <repo> --file <patch.json>
-node scripts/routes.mjs resolve --role "how explorer" --project-root <repo>
+node scripts/routes.mjs resolve --role "swarm workers" --project-root <repo>
 ```
 
 外部通道接入细则见 [`skills/setup-pstack/references/workflows.md`](./skills/setup-pstack/references/workflows.md)、[`skills/setup-pstack/references/providers.md`](./skills/setup-pstack/references/providers.md) 和 [`skills/setup-pstack/references/crew.md`](./skills/setup-pstack/references/crew.md)。
@@ -504,7 +514,7 @@ codex plugin marketplace remove lyrastack-local
 
 | 覆盖范围 | 许可证 | 依据文件 |
 | --- | --- | --- |
-| **LyraStack 新增代码与素材**（`scripts/routes.mjs`、`check-panel.mjs`、`crew*.mjs`、`kimi.mjs`、`panel-cli.mjs`、`host-query.mjs`、中文文档、README 与原创 SVG） | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
+| **LyraStack 新增代码与素材**（`scripts/routes.mjs`、`check-panel.mjs`、`crew*.mjs`、`provider-registry.mjs`、`doctor.mjs`、`shortcuts.mjs`、`panel-cli.mjs`、`host-query.mjs`、中文文档、README 与原创 SVG） | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
 | **上游 `pstack 0.15.51` 文件**（Copyright © 2026 Lauren Tan） | **MIT License** | [`LICENSE`](./LICENSE)（经 `tests/compatibility-map.test.mjs` SHA-256 锁定）与 [`NOTICE`](./NOTICE) |
 | **二次元社区同人设定元素** | **CC BY-NC-SA 4.0** | 非商业使用、保留署名、同协议共享 |
 

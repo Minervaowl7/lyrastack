@@ -4,16 +4,16 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { resolveBinary } from "./provider-registry.mjs";
+import { invocation, resolveBinary } from "./provider-registry.mjs";
 
 async function withHost(binary, { cwd, env } = {}, query) {
   const executable = resolveBinary(binary, process.platform, { pathEnv: env?.PATH ?? env?.Path });
   if (!executable) throw Object.assign(Error("ENOENT: host executable not found or unsafe: " + binary), { code: "ENOENT" });
-  const child = spawn(
-    executable.command,
-    [...executable.args, "--disable", "plugin_discovery_prefetch", "--disable", "remote_plugin", "app-server", "--stdio"],
+  const child = spawn(...invocation(
+    executable,
+    ["--disable", "plugin_discovery_prefetch", "--disable", "remote_plugin", "app-server", "--stdio"],
     { cwd, env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "pipe"] },
-  );
+  ));
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
   let nextId = 1;

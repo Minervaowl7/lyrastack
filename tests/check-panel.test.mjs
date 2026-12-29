@@ -5,7 +5,7 @@ import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { measure } from "../scripts/check-panel.mjs";
+import { measure, native } from "../scripts/check-panel.mjs";
 
 const script = fileURLToPath(new URL("../scripts/check-panel.mjs", import.meta.url));
 test("default preview uses user seats without invoking tools or loading a project override", (t) => {
@@ -76,4 +76,56 @@ test("Crew summary must end with the standalone answer, not just mention the int
   assert.equal(await check(summary), "unexpected_answer");
   assert.equal(await check(summary + "\n[2,6]"), "unexpected_answer");
   assert.equal(await check("unrelated text\n[2,5]"), "unexpected_answer");
+});
+
+test("fresh preview, selected role and explicit project overrides", (t) => {
+  const home = mkdtempSync(path.join(tmpdir(), "lyra-preview-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const project = path.join(home, "project");
+  mkdirSync(project);
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], {
+    cwd: project,
+    env: { ...process.env, HOME: home, USERPROFILE: home, PATH: "" }, encoding: "utf8",
+  });
+  function preview(...args) {
+    const r = run(...args);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  }
+  const role = "arena runners";
+  const empty = {
+    live: false, configured: false, role: "interrogate reviewers", seats: [],
+    nextStep: "Run $lyrastack:setup-pstack or node scripts/routes.mjs apply --scope user --preset portable",
+  };
+  assert.deepEqual(preview(), empty);
+  for (const [root, roles] of [
+    [home, { [role]: ["agy-neon"], "interrogate reviewers": [], "bug-fix": "inherit-parent" }],
+    [project, { [role]: ["kimi-code"] }],
+  ]) {
+    mkdirSync(path.join(root, ".lyrastack"), { recursive: true });
+    writeFileSync(path.join(root, ".lyrastack/config.json"), JSON.stringify({ version: 1, roles }));
+  }
+  assert.deepEqual(preview(), empty);
+  assert.deepEqual(preview("--role", role), { live: false, configured: true, role, seats: ["agy-neon"] });
+  assert.deepEqual(preview("--role", role, "--project-root", project).seats, ["kimi-code"]);
+  assert.deepEqual(preview("--role", "bug-fix", "--project-root", project).seats, ["inherit-parent"]);
+  assert.deepEqual(preview("--role", "arena cross-judge pool"), { ...empty, role: "arena cross-judge pool" });
+  for (const args of [["--role", "bogus"], ["--role", "how explorer"], ["--project-root", "..\\repo"],
+    ["--project-root", "../repo"], ["--only", ""]]) assert.equal(run(...args).status, 2);
+  writeFileSync(path.join(home, ".lyrastack/config.json"),
+    JSON.stringify({ version: 1, roles: { [role]: Array(17).fill("kimi-code") } }));
+  assert.equal(run("--role", role).status, 2);
+});
+
+test("native probe keeps launcher arguments and requires a completed JSONL turn", async () => {
+  const seat = { model: "test", reasoning_effort: "high" };
+  const catalog = [{ model: "test", supportedReasoningEfforts: [{ reasoningEffort: "high" }] }];
+  const probe = (type) => native({
+    command: process.execPath,
+    args: ["-e", 'process.stdin.resume();console.log("warning\\n\\n{invalid");' +
+      'console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:"[2,5]"}}));' +
+      'console.log(JSON.stringify({type:process.argv[1]}))', type],
+  }, tmpdir(), seat, catalog);
+  assert.deepEqual(await probe("turn.completed"), { answer: "[2,5]", reportedModel: null });
+  for (const type of ["turn.failed", "turn.started"]) await assert.rejects(probe(type), { code: "NATIVE_FAILED" });
 });

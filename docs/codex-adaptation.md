@@ -6,7 +6,7 @@ This document explains how the upstream pstack workflows map to Codex. It descri
 
 The plugin manifest is [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json). The local marketplace manifest is [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json). Codex discovers 61 skills under `skills/`. Each skill has `agents/openai.yaml` metadata and sets `allow_implicit_invocation: false`.
 
-Installed identities use the plugin namespace. Prompts use the explicit `$skill-name` form. All 61 canonical names fit the 64-character limit including the plugin namespace.
+Installed identities use the plugin namespace. Prompts use the explicit `$skill-name` form. All 61 canonical names fit the 64-character limit including the plugin namespace. Principle skills use their canonical names without aliases.
 
 The 22 Poteto Mode playbooks remain ordinary Markdown resources under [`skills/poteto-mode/playbooks/`](../skills/poteto-mode/playbooks/). They are not independently registered skills.
 
@@ -20,7 +20,7 @@ The hook configuration matches only `lyrastack-poteto-agent` for subagent contex
 
 ## Agent setup and model evidence
 
-Use the [workflow setup guide](../skills/setup-pstack/references/workflows.md) to configure the 17 workflow roles separately from the two profiles.
+Use the [workflow setup guide](../skills/setup-pstack/references/workflows.md) to configure the 10 active workflow roles (seven single seats and three panels) separately from the two profiles.
 
 The upstream personas became portable prompts plus optional Codex TOML profiles:
 
@@ -32,6 +32,14 @@ The upstream personas became portable prompts plus optional Codex TOML profiles:
 `$setup-pstack` installs profiles at project or user scope. Its receipt records hashes and ownership. Upgrade and uninstall refuse a hash mismatch or duplicate agent name.
 
 A configured model is a request, not runtime evidence. Setup validates a `model` and `reasoning_effort` pair only against a supported live model list. When that list is unavailable, the profile inherits the parent and the receipt records `unverified-inheritance`. Runtime reports identify the served model only when a supported surface exposes it.
+
+## Offline checks and CLI panels
+
+Run `node scripts/doctor.mjs` to inspect the runtime, plugin, hooks, registration and settings without starting Desktop or contacting a model. `node scripts/check-panel.mjs` previews user-level reviewers. With no seats it returns `configured: false` and exits 0. Pass `--role "arena runners"` to change roles and `--project-root <dir>` to include project overrides.
+
+`scripts/provider-registry.mjs` defines providers and resolves executables, including Windows shims. Kimi and Agy use `scripts/panel-cli.mjs`. Its disposable checkout includes staged, unstaged and non-ignored untracked changes. Use `--committed-only` for detached HEAD alone. Plain directories and unborn repositories support only bounded copies. A temporary copy gives neither driver OS isolation. Both can access saved credentials.
+
+For optional Codex Desktop prompts, `node scripts/shortcuts.mjs install` adds `/po`. Add `--all` for `/<skill>` prompts. Use `status` to inspect changes and `remove` to delete prompts that match the receipt.
 
 ## Delegation and shared filesystems
 
@@ -71,7 +79,7 @@ Use `$figure-it-out` for cross-cutting work without a matching playbook. Shared 
 
 Plugin discovery and the basic Node.js tests do not require Bun. Install dependencies in both `skills/poteto-mode/scripts/` and `skills/statechart/scripts/` with `bun install --frozen-lockfile`, then run `npm test` from the repository root for the release suite. `npm run verify:offline` is a narrower gate, not installation proof. Watch-PR uses Bun. Offline statechart fixtures do not establish live TLC correctness.
 
-When a runtime or verifier is unavailable, validation must report the missing capability. A workflow that needs it must use its declared fallback or stop. The current environment is Codex CLI `0.167.0-alpha.4`; this document does not claim an installed smoke run succeeded.
+When a runtime or verifier is unavailable, validation must report the missing capability. A workflow that needs it must use its declared fallback or stop. Check the local CLI with `codex --version`. Record that version with each installed smoke run.
 
 ## Benny automation pack
 

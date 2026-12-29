@@ -93,7 +93,7 @@
 
   <text x="600" y="118" text-anchor="middle" fill="url(#titleGrad)" font-size="58" class="title">LYRASTACK</text>
 
-  <text x="600" y="152" text-anchor="middle" fill="#475569" font-size="15.2" class="sub">61 Explicit Skills  ·  22 Poteto Playbooks  ·  17 Workflow Roles  ·  Authority-Bounded Panels</text>
+  <text x="600" y="152" text-anchor="middle" fill="#475569" font-size="15.2" class="sub">61 Explicit Skills  ·  22 Poteto Playbooks  ·  10 Workflow Roles  ·  Authority-Bounded Panels</text>
 
   <!-- 4 compact color pills (total width 668, centered at x=266) -->
   <g transform="translate(266, 170)">

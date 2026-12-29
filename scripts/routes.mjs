@@ -67,13 +67,13 @@ function preset(args, models, providers, warnings) {
   return roles;
 }
 
-function validate(roles, providers, patch = false) {
+function validate(roles, providers, patch = false, allowEmpty = false) {
   check(record(roles), "expected roles object");
   for (const [role, value] of Object.entries(roles)) {
     check(Object.hasOwn(all, role), "unknown workflow role: " + role);
     if (patch && value === null) continue;
     const panel = Object.hasOwn(panels, role);
-    check(panel ? Array.isArray(value) && value.length : !Array.isArray(value), "wrong seat count for " + role);
+    check(panel ? Array.isArray(value) && (allowEmpty || value.length) : !Array.isArray(value), "wrong seat count for " + role);
     for (const seat of panel ? value : [value]) {
       if (seat === inherit || (panel && typeof seat === "string" && Object.hasOwn(providers, seat))) continue;
       check(
@@ -322,9 +322,23 @@ function main() {
   return save(paths[scope], scope, prepare);
 }
 
+export function readWorkflowLayer(root, scope, providers, preview = false) {
+  const deprecated = new Set();
+  const config = layer(path.join(root, ".lyrastack/config.json"), scope, deprecated);
+  const registry = providers ?? mergeProviders(config.providers);
+  validate(config.roles, registry, false, preview);
+  return { roles: config.roles, session_hook: config.session_hook, providers: registry, ...migration(deprecated) };
+}
+
+export function workflowSeats(role, projectRoot, home = homedir()) {
+  check(Object.hasOwn(all, role), "unknown workflow role");
+  const user = readWorkflowLayer(home, "user", undefined, true);
+  const project = projectRoot && readWorkflowLayer(projectRoot, "project", user.providers, true);
+  return { seats: [project?.roles[role] ?? user.roles[role] ?? []].flat(), providers: user.providers };
+}
+
 export function userReviewers(home = homedir()) {
-  const config = layer(path.join(home, ".lyrastack/config.json"), "user", new Set());
-  return validate(config.roles, mergeProviders(config.providers))["interrogate reviewers"] ?? [];
+  return readWorkflowLayer(home, "user").roles["interrogate reviewers"] ?? [];
 }
 
 function canonical(p) {

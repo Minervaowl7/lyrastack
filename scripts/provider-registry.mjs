@@ -149,3 +149,12 @@ export function resolveBinary(name, platform = process.platform, options = {}) {
   }
   return null;
 }
+
+export function invocation(binary, args, options) {
+  const { command, args: prefix } = binary;
+  if (prefix[0] !== "/d") return [command, [...prefix, ...args], options];
+  const words = [binary.resolvedPath, ...args];
+  if (words.some((word) => /["%!^&|<>\p{Cc}]/u.test(word))) throw Error("unsafe batch argument");
+  const line = words.map((word) => /[\s()]/.test(word) ? '"' + word + '"' : word).join(" ");
+  return [command, ["/d", "/s", "/c", '"' + line + '"'], { ...options, windowsVerbatimArguments: true }];
+}

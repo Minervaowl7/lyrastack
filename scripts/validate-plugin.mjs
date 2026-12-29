@@ -107,6 +107,7 @@ export async function validateManifest(root, manifest) {
   for (const field of Object.keys(manifest)) {
     if (!MANIFEST_FIELDS.has(field)) errors.push(`unsupported manifest field: ${field}`);
   }
+  if (manifest.license !== "LicenseRef-MITNC-1.0") errors.push("manifest license must be LicenseRef-MITNC-1.0");
   if (manifest.name !== "lyrastack") errors.push("manifest name must be lyrastack");
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version ?? "")) errors.push("manifest version must be semver");
   if (typeof manifest.description !== "string" || !manifest.description.trim()) errors.push("manifest description is required");
@@ -160,14 +161,25 @@ async function markdownFiles(root) {
   return files.sort();
 }
 
-async function validateResources(root, records) {
+function outsideFences(content) {
+  let fence;
+  return content.split(/\r?\n/).filter((line) => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (!fence && !marker) return true;
+    if (!fence) fence = marker[1];
+    else if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+    return false;
+  }).join("\n");
+}
+
+export async function validateResources(root, records) {
   const errors = [];
   const pluginRoot = `${path.resolve(root)}${path.sep}`;
   for (const record of records) {
     const skillRoot = path.dirname(record.skillPath);
     for (const file of await markdownFiles(skillRoot)) {
       const content = await fs.readFile(file, "utf8");
-      const links = content.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g);
+      const links = outsideFences(content).matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g);
       for (const match of links) {
         let target = match[1].trim().replace(/^<|>$/g, "").split(/\s+["']/)[0].split("#")[0];
         if (!target || /^(?:[a-z][a-z0-9+.-]*:|#)/i.test(target)) continue;
@@ -186,9 +198,63 @@ async function validateResources(root, records) {
   return errors;
 }
 
+export async function validateHooks(root) {
+  const errors = [];
+  let hooks;
+  try {
+    ({ hooks } = JSON.parse(await fs.readFile(path.join(root, "hooks/hooks.json"), "utf8")));
+  } catch {
+    return ["missing or invalid hooks/hooks.json"];
+  }
+  const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+  const list = (items) => Array.isArray(items) && items.length > 0;
+  if (!object(hooks) || !Object.keys(hooks).length) return ["hooks/hooks.json requires a hooks object"];
+  const base = await fs.realpath(root);
+  const inside = (file) => {
+    const rel = path.relative(base, file);
+    return !path.isAbsolute(rel) && rel.split(path.sep)[0] !== "..";
+  };
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!event.trim() || !list(groups)) {
+      errors.push("invalid hook event: " + event);
+      continue;
+    }
+    for (const group of groups) {
+      if (!list(group?.hooks)) {
+        errors.push("missing hooks array for " + event);
+        continue;
+      }
+      for (const hook of group.hooks) {
+        if (!object(hook) || hook.type !== "command" ||
+          ("timeout" in hook && (!Number.isSafeInteger(hook.timeout) || hook.timeout <= 0))) {
+          errors.push("invalid command hook or timeout for " + event);
+          continue;
+        }
+        for (const field of ["command", "commandWindows"]) {
+          if (field === "commandWindows" && !(field in hook)) continue;
+          const command = hook[field];
+          if (typeof command !== "string" || !command.trim()) {
+            errors.push("invalid hook " + field + " for " + event);
+            continue;
+          }
+          const scripts = /(["'])\$(?:env:)?PLUGIN_ROOT[\\/]([^\r\n]+?)\1|\$(?:env:)?PLUGIN_ROOT[\\/]([^\s"';&|)]+)/gi;
+          for (const match of command.matchAll(scripts)) {
+            const name = (match[2] ?? match[3]).replaceAll("\\", "/");
+            const script = path.resolve(base, name);
+            const real = inside(script) && await fs.realpath(script).catch(() => null);
+            if (!inside(script) || (real && !inside(real))) errors.push("hook script escapes plugin root: " + name);
+            else if (!real || !(await fs.stat(real)).isFile()) errors.push("missing hook script: " + name);
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 export async function probeBunCapability() {
   return new Promise((resolve) => {
-    const child = spawn("bun", ["--version"], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("bun", ["--version"], { windowsHide: true, timeout: 5000, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => { stdout += chunk; });
@@ -230,6 +296,13 @@ export async function validatePlugin(root, options = {}) {
   const marketplace = JSON.parse(await fs.readFile(marketplacePath, "utf8"));
   errors.push(...await validateManifest(resolvedRoot, manifest));
   errors.push(...await validateMarketplace(resolvedRoot, marketplace));
+  errors.push(...await validateHooks(resolvedRoot));
+  try {
+    const pkg = JSON.parse(await fs.readFile(path.join(resolvedRoot, "package.json"), "utf8"));
+    if (pkg.license !== manifest.license) errors.push("package.json license does not match manifest license");
+  } catch (error) {
+    if (error.code !== "ENOENT") errors.push("invalid package.json");
+  }
   if (await fs.stat(path.join(resolvedRoot, ".cursor-plugin/plugin.json")).catch(() => null)) {
     errors.push("runtime Cursor manifest must be removed");
   }

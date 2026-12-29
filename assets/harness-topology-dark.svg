@@ -64,8 +64,8 @@
     <rect x="28" y="220" width="248" height="28" rx="12" fill="#2e220c"/>
     <rect x="28" y="236" width="248" height="12" fill="#2e220c"/>
     <circle cx="46" cy="234" r="4.5" fill="#ffd43b"/>
-    <text x="60" y="239" fill="#f1f5f9" font-size="12.5" class="lbl">17 席角色路由 (routes.mjs)</text>
-    <text x="42" y="268" fill="#94a3b8" font-size="11.5" class="body">13 单席角色 + 4 组有序多模型面板</text>
+    <text x="60" y="239" fill="#f1f5f9" font-size="12.5" class="lbl">10 个角色路由 (routes.mjs)</text>
+    <text x="42" y="268" fill="#94a3b8" font-size="11.5" class="body">7 单席角色 + 3 组有序多模型面板</text>
     <text x="42" y="289" fill="#94a3b8" font-size="11.5" class="body">预设: portable / native / agystack</text>
     <text x="42" y="310" fill="#94a3b8" font-size="11.5" class="body">分层: ~/.lyrastack → .lyrastack</text>
     <text x="42" y="335" fill="#ffd43b" font-size="10.4" class="mono">small · medium · large · unlimited</text>
@@ -103,7 +103,7 @@
     <rect x="356" y="280" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
     <text x="425" y="296" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Worktree Isolation</text>
     <rect x="356" y="311" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
-    <text x="425" y="327" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Detached HEAD</text>
+    <text x="425" y="327" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">HEAD + WIP</text>
     <rect x="356" y="342" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
     <text x="425" y="358" text-anchor="middle" fill="#94a3b8" font-size="11" class="mono">Read-Only MCP</text>
     <rect x="356" y="373" width="138" height="24" rx="6" fill="#15213a" stroke="#263554" stroke-width="1"/>
@@ -135,7 +135,7 @@
     <rect x="603" y="90" width="4" height="68" rx="2" fill="#2dd4bf"/>
     <circle cx="621" cy="100" r="4.8" fill="#2dd4bf" class="led-1"/>
     <text x="634" y="105" fill="#f1f5f9" font-size="13.2" class="lbl">ChatGPT 白龙娘 · Codex Native</text>
-    <text x="617" y="128" fill="#2dd4bf" font-size="11" class="mono">deep / strong / quick / fast · 全部 17 席</text>
+    <text x="617" y="128" fill="#2dd4bf" font-size="11" class="mono">deep / strong / quick / fast · 全部 10 个角色</text>
     <text x="617" y="150" fill="#94a3b8" font-size="11.3" class="body">主力实现与编排 · 可选 lyrastack-poteto-agent 档案</text>
   </g>
 
@@ -153,8 +153,8 @@
     <rect x="603" y="306" width="4" height="68" rx="2" fill="#fbbf24"/>
     <circle cx="621" cy="316" r="4.8" fill="#fbbf24" class="led-3"/>
     <text x="634" y="321" fill="#f1f5f9" font-size="13.2" class="lbl">Kimi 娘 · Kimi Code CLI</text>
-    <text x="617" y="344" fill="#fbbf24" font-size="11" class="mono">k3.1-pro · k3.2-flash (max) · kimi.mjs</text>
-    <text x="617" y="366" fill="#94a3b8" font-size="11.3" class="body">独立 detached HEAD 克隆 · 竞技场 / 评委 / 审查</text>
+    <text x="617" y="344" fill="#fbbf24" font-size="11" class="mono">k3.1-pro · k3.2-flash (max) · panel-cli.mjs</text>
+    <text x="617" y="366" fill="#94a3b8" font-size="11.3" class="body">独立 HEAD + WIP 副本 · 竞技场 / 评委 / 审查</text>
   </g>
 
   <g>
@@ -205,5 +205,5 @@
     <text x="978" y="464" fill="#64748b" font-size="10.5" class="mono">reportedModel · status</text>
   </g>
 
-  <text x="600" y="528" text-anchor="middle" fill="#64748b" font-size="11.2" class="mono">Every external seat stays read-only or snapshot-isolated. Parent Codex keeps exclusive write &amp; merge authority.</text>
+  <text x="600" y="528" text-anchor="middle" fill="#64748b" font-size="11.2" class="mono">CLI snapshots include WIP by default. No OS sandbox. Only the parent integrates changes.</text>
 </svg>

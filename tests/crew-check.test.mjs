@@ -37,6 +37,7 @@ function fixture(t, scenario) {
       appendFileSync("events",JSON.stringify(params)+"\n");
       if(name==="dsh_worker_config"){
         if(mode==="timeout")continue;
+        if(mode==="restore-error" && args.hub_target==="auto"){reply({isError:true});continue;}
         answer({enabled:true,max_permission:process.env.DSH_CREW_MAX_PERMISSION,
           default_tier:"flash",tier_policy:"auto",allowed_bindings:[flash],bindings:{flash},
           hub_url:"http://127.0.0.1:29999",hub_reachable:mode==="warm" || existsSync("online"),
@@ -44,8 +45,20 @@ function fixture(t, scenario) {
           active_hub_kind:"desktop"});
       } else if(name==="dsh_swarm_worker"){
         const cmd='node "' + watcher + '" --job '+job+' --mode any --coalesce 0 --deadline 0 --hub-url '+hub;
+        const commands={
+          windows:cmd.replace("node",'"C:\\Program Files\\nodejs\\node.exe"').replace(watcher,watcher.replaceAll("/","\\")),
+          posix:cmd.replace("node", "'/opt/Node JS/node'").replace(watcher,watcher.replaceAll("\\","/")).replace("any","'any'"),
+          relative:cmd.replace(watcher,"./scripts/../scripts/dsh-watch.mjs"),
+          unsafe:cmd+" --job extra",
+          wrongPath:cmd.replace(watcher,watcher+".bak"),
+          wrongJob:cmd.replace(job,job+"1"),
+          wrongHub:cmd.replace("31234","31235"),
+          wrongNode:cmd.replace("node","./node"),
+          unclosed:cmd.replace('" --job',' --job'),
+          emptyExtra:cmd+' ""',
+        };
         answer({ok:true,id:job,job_ids:[job],hub_url:hub,hub_target:existsSync("online")?"desktop":"web-managed",
-          watch_cmd:mode==="unsafe"?cmd+" --job extra":cmd});
+          watch_cmd:commands[mode]??cmd});
       } else if(name==="dsh_worker_result" && args.job_id===job && existsSync("watch")){
         answer({id:job,status:"done",permission:"read-only",model:"flash-runtime",effort:"high",result:"ok"});
       } else reply({isError:true});
@@ -95,7 +108,7 @@ test("desktop check refuses offline desktop without starting any other hub", asy
   await assert.rejects(checkCrew({ ...options, desktopOnly: true }), { code: "CREW_DESKTOP_OFFLINE" });
   assert.deepEqual(
     events(options.repo).map((c) => c.arguments),
-    [{}, { hub_target: "desktop" }],
+    [{}, { hub_target: "desktop" }, { hub_target: "auto" }],
   );
 });
 
@@ -113,6 +126,7 @@ test("an authorized desktop cold start waits for discovery and dispatches just o
   assert.equal(launches, 1);
   assert.equal(result.hubBefore, "offline");
   assert.equal(result.hubAfter, "desktop");
+  assert.deepEqual(events(options.repo).at(-1).arguments, { hub_target: "auto" });
   assert.equal(events(options.repo).filter((call) => call.name === "dsh_swarm_worker").length, 1);
 });
 test("a disabled auto-start cannot launch Desktop", async (t) => {
@@ -123,10 +137,39 @@ test("a disabled auto-start cannot launch Desktop", async (t) => {
   );
 });
 
-test("invalid watcher and an unresponsive server fail without additional dispatches", async (t) => {
-  const bad = fixture(t, "unsafe");
-  await assert.rejects(checkCrew(bad), { code: "CREW_BAD_WATCHER" });
-  assert.equal(events(bad.repo).length, 2);
-  assert.equal(existsSync(path.join(bad.repo, "watch")), false);
+test("desktop checks leave an existing desktop target alone and tolerate restoration errors", async (t) => {
+  for (const mode of ["desktop", "restore-error"]) {
+    const options = fixture(t, mode);
+    writeFileSync(path.join(options.repo, "online"), "yes");
+    assert.equal((await checkCrew({ ...options, desktopOnly: true })).answer, "ok");
+    const configs = events(options.repo).filter((call) => call.name === "dsh_worker_config");
+    assert.deepEqual(
+      configs.map((call) => call.arguments),
+      mode === "desktop" ? [{}] : [{}, { hub_target: "desktop" }, { hub_target: "auto" }],
+    );
+  }
+});
+
+test("quoted Windows and POSIX Node paths run only the local watcher with the accepted job", async (t) => {
+  for (const mode of ["windows", "posix", "relative"]) {
+    const options = fixture(t, mode);
+    assert.equal((await checkCrew(options)).answer, "ok");
+    assert.deepEqual(JSON.parse(readFileSync(path.join(options.repo, "watch"))), [
+      "--job", "hub-1-aaaa", "--mode", "any", "--coalesce", "0", "--deadline", "0", "--hub-url", "http://127.0.0.1:31234",
+    ]);
+  }
+});
+
+test("watcher mismatches never run and restore the original target", async (t) => {
+  for (const mode of ["unsafe", "wrongPath", "wrongJob", "wrongHub", "wrongNode", "unclosed", "emptyExtra"]) {
+    const bad = fixture(t, mode);
+    writeFileSync(path.join(bad.repo, "online"), "yes");
+    await assert.rejects(checkCrew({ ...bad, desktopOnly: true }), { code: "CREW_BAD_WATCHER" }, mode);
+    assert.deepEqual(events(bad.repo).at(-1).arguments, { hub_target: "auto" });
+    assert.equal(existsSync(path.join(bad.repo, "watch")), false);
+  }
+});
+
+test("an unresponsive server times out", async (t) => {
   await assert.rejects(checkCrew({ ...fixture(t, "timeout"), timeoutMs: 250 }), { code: "CREW_TIMEOUT" });
 });
