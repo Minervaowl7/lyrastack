@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +14,7 @@ import { parseReplayArgs } from "../automations/benny/scripts/replay-report.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pages = JSON.parse(await fs.readFile(path.join(root, "tests/fixtures/benny/poll-pages.json"), "utf8"));
+const syntheticSlack = "xoxb-" + randomUUID();
 const effectConfig = { sourceChannelId: "C1", operationsChannelId: "C-OPS", repository: "org/repo", maxOutboundBytes: 4096 };
 
 function effect(report, type = "tracker-upsert") {
@@ -113,7 +115,7 @@ test("retry backoff is bounded and credential revocation stops instead of retryi
   const report = { reportId: reportId({ workspaceId: "W1", channelId: "C1", rootTs: "4" }) };
   const adapter = {
     lookup: async () => ({ status: "absent" }),
-    apply: async () => { const error = new Error("revoked xoxb-secret-material"); error.code = "AUTH_REVOKED"; throw error; },
+    apply: async () => { const error = new Error(`revoked ${syntheticSlack}`); error.code = "AUTH_REVOKED"; throw error; },
   };
   assert.deepEqual(await reconcileEffect(adapter, effect(report), effectConfig), { status: "blocked", reason: "adapter-authorization-lost" });
 });
@@ -152,7 +154,7 @@ test("an expired validated lease is recovered while malformed and fresh leases f
   const stateRoot = path.join(base, ".codex", "benny", "state");
   await fs.mkdir(stateRoot, { recursive: true, mode: 0o700 });
   const lock = path.join(stateRoot, "state.lock");
-  const expired = { ownerToken: "11111111-1111-4111-8111-111111111111", acquiredAt: 100, expiresAt: 200 };
+  const expired = { ownerToken: randomUUID(), acquiredAt: 100, expiresAt: 200 };
   await fs.writeFile(lock, JSON.stringify(expired), { mode: 0o600 });
   await withStateLease(stateRoot, (state) => { state.automationIds.recovered = "yes"; }, { now: () => 300, leaseMs: 100 });
   assert.equal((await readState(stateRoot)).automationIds.recovered, "yes");
@@ -197,7 +199,7 @@ test("an interrupted recovery does not permanently block an expired lease", asyn
 
 test("stale lease recovery retries when a concurrent poll removes the lock", async (context) => {
   const { directory, lock } = await leaseFixture(context);
-  const expired = { ownerToken: "11111111-1111-4111-8111-111111111111", acquiredAt: 1, expiresAt: 2 };
+  const expired = { ownerToken: randomUUID(), acquiredAt: 1, expiresAt: 2 };
   for (const method of ["lstat", "readFile", "unlink"]) {
     await fs.writeFile(lock, JSON.stringify(expired), { mode: 0o600 });
     const original = fs[method];
@@ -222,7 +224,7 @@ test("stale lease recovery retries when a concurrent poll removes the lock", asy
 
 test("concurrent stale recovery admits only one callback while the winner holds the lease", async (context) => {
   const { directory, lock } = await leaseFixture(context);
-  const expired = { ownerToken: "11111111-1111-4111-8111-111111111111", acquiredAt: 1, expiresAt: 2 };
+  const expired = { ownerToken: randomUUID(), acquiredAt: 1, expiresAt: 2 };
   await fs.writeFile(lock, JSON.stringify(expired), { mode: 0o600 });
   const gate = Promise.withResolvers();
   let entered = 0;
@@ -258,7 +260,7 @@ test("a superseded or expired owner cannot publish or remove its successor's lea
   }, options), /lease/);
   assert.equal((await readState(directory)).automationIds.owner, "new");
 
-  const successor = { ownerToken: "22222222-2222-4222-8222-222222222222", acquiredAt: 201, expiresAt: 500 };
+  const successor = { ownerToken: randomUUID(), acquiredAt: 201, expiresAt: 500 };
   await assert.rejects(withStateLease(directory, async (state) => {
     state.automationIds.owner = "lost";
     await fs.writeFile(lock, JSON.stringify(successor));
@@ -313,8 +315,9 @@ test("state reads reject symlinks, loose permissions, unsupported schemas, and m
 test("dead letters continue processing and manual replay is validated and non-destructive", () => {
   const state = initialState();
   const id = reportId({ workspaceId: "W1", channelId: "C1", rootTs: "3" });
-  deadLetter(state, { reportId: id }, "bad xoxb-secret-material");
+  deadLetter(state, { reportId: id }, `bad ${syntheticSlack}`);
   assert.doesNotMatch(state.deadLetters[id].reason, /xoxb-/);
+  assert.equal(state.deadLetters[id].reason, "bad [redacted]");
   replayDeadLetter(state, id);
   assert.equal(state.reports[id].status, "pending");
   assert.equal(state.deadLetters[id], undefined);
