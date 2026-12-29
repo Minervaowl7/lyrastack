@@ -223,7 +223,16 @@ function prepareSnapshot(repo, snapshot, env, { "committed-only": committedOnly 
     stdio: ["pipe", "pipe", "ignore"], input, env: { ...gitEnv, ...overrides },
   })));
   const git = (...args) => runGit(args);
-  const source = (...args) => git("-C", repo, "-c", "core.fsmonitor=false", ...args);
+  const source = (command, ...args) => {
+    const options = command === "ls-files" || command === "config" ? {
+      env: {
+        GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+        GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM,
+        GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
+      },
+    } : undefined;
+    return runGit(["-C", repo, "-c", "core.fsmonitor=false", command, ...args], options);
+  };
   let head;
   try {
     head = source("rev-parse", "--verify", "--quiet", "HEAD").trim();

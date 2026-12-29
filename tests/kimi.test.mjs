@@ -42,6 +42,7 @@ function fixture(t) {
     import { execFileSync } from "node:child_process";
     const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
     const prompt = readFileSync(0,"utf8");
+    if (existsSync("personal.txt")) throw Error("globally ignored file in snapshot");
     if (process.env.GIT_INDEX_FILE || process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES ||
         existsSync(".git/objects/info/alternates")) throw Error("review Git data leaked");
     const snapshot = {
@@ -61,7 +62,7 @@ function fixture(t) {
   );
   if (process.platform !== "win32")
     writeFileSync(path.join(dir, "kimi"), "#!/usr/bin/env node\nimport('./node_modules/@moonshot-ai/kimi-code/dist/main.mjs');\n", { mode: 0o755 });
-  const invoke = (args, input = prompt, repo = dir) =>
+  const invoke = (args, input = prompt, repo = dir, gitConfig = {}) =>
     spawnSync(process.execPath, [script, ...args, "--repo", repo], {
       input,
       encoding: "utf8",
@@ -72,6 +73,7 @@ function fixture(t) {
         HOME: dir, USERPROFILE: dir,
         TEST_API_SECRET: "dummy",
         KIMI_MODEL_THINKING_EFFORT: "low",
+        ...gitConfig,
       },
     });
   return { invoke, source, dir, git, commit };
@@ -230,6 +232,34 @@ test("--base accepts an empty diff and omits ignored replacements for staged del
   assert.doesNotMatch(answer, /local secret/);
   assert.match(answer, /deleted file mode/);
   assert.equal(readFileSync(local, "utf8"), "local secret\n");
+});
+
+test("source Git settings exclude personal files from both the snapshot and the patch", (t) => {
+  const { dir, git, source, invoke, commit } = fixture(t);
+  const global = path.join(dir, "node_modules", "global.config");
+  const ignore = path.join(dir, "node_modules", "personal.ignore");
+  writeFileSync(ignore, "/personal.txt\n/kimi\n");
+  git("config", "--file", global, "core.excludesFile", ignore);
+  git("config", "--file", global, "core.autocrlf", "true");
+  writeFileSync(path.join(dir, "personal.txt"), "private marker\n");
+  writeFileSync(path.join(dir, "visible.txt"), "visible marker\n");
+  writeFileSync(source, "line one\nline two\n");
+  git("add", "source.txt");
+  commit();
+  writeFileSync(source, "line one\r\nline two\r\n");
+  for (const flags of [[], ["--base", "HEAD"]]) {
+    const result = invoke(["kimi-code", "--execute", "--receipt", ...flags], prompt, dir, {
+      GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: "1",
+    });
+    assert.equal(result.status, 0, result.stdout);
+    const { answer, scope } = JSON.parse(result.stdout);
+    assert.doesNotMatch(answer, /personal\.txt|private marker/);
+    if (flags.length) {
+      assert.equal(scope.fileCount, 1);
+      assert.match(answer, /visible marker/);
+      assert.doesNotMatch(answer, /diff --git a\/source.txt/);
+    }
+  }
 });
 
 test("--base refuses missing revisions and excessive patches before dispatch", (t) => {
