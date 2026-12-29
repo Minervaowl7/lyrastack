@@ -18,7 +18,7 @@ The draft goes to `.agents/skills/<handle>-mode/` or an existing project categor
 $reflect review this task for a reusable workflow correction.
 ```
 
-`$reflect` collects the current task through supported history or a bounded digest. It presents accepted, rejected, and backlog findings before editing a skill. The user must approve any skill edit because the change affects later tasks.
+[`$reflect`](../../skills/reflect/SKILL.md) reviews the available conversation locally and reports gaps. It groups findings into accepted changes, rejected suggestions, and a backlog for checks you could automate. Review the proposed changes and destination before approving an edit. After approval, it edits a copy under `.agents/skills/` or `~/.agents/skills/`. It leaves the plugin cache untouched and never pushes or opens a pull request.
 
 ## Create a focused skill
 

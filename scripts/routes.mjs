@@ -36,6 +36,10 @@ const check = (ok, message) => {
 };
 const json = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 
+export function isRetiredWorkflowRole(role) {
+  return retired.has(role);
+}
+
 function preset(args, models, providers, warnings) {
   const { preset, strong, fast, budget = "large" } = args;
   check(["agystack", "native", "portable"].includes(preset), "choose agystack, native or portable");
@@ -85,7 +89,13 @@ function validate(roles, providers, patch = false, allowEmpty = false) {
   return roles;
 }
 
+function checkSettingsPath(file, scope) {
+  check(scope === "user" || !stat(path.dirname(file))?.isSymbolicLink(), "refusing redirected settings directory");
+  check(!stat(file)?.isSymbolicLink(), "refusing redirected settings");
+}
+
 function layer(file, scope, deprecatedRoles, patch = false) {
+  if (scope === "project" && !patch) checkSettingsPath(file, scope);
   let config;
   try {
     config = json(file);
@@ -102,7 +112,7 @@ function layer(file, scope, deprecatedRoles, patch = false) {
   if ("session_hook" in config) check(typeof config.session_hook === "boolean", "invalid session_hook");
   if ("providers" in config) check(scope === "user", "providers allowed in user config only");
   for (const role of Object.keys(config.roles)) {
-    if (!retired.has(role)) continue;
+    if (!isRetiredWorkflowRole(role)) continue;
     deprecatedRoles.add(role);
     delete config.roles[role];
   }
@@ -117,7 +127,7 @@ function migration(deprecatedRoles) {
 }
 
 function resolve(role, roles, models, providers, deprecatedRoles, args) {
-  if (retired.has(role)) {
+  if (isRetiredWorkflowRole(role)) {
     deprecatedRoles.add(role);
     return { role, configured: false, deprecated: true, seats: [], ...migration(deprecatedRoles) };
   }
@@ -218,8 +228,8 @@ function rename(from, to) {
 function save(file, scope, prepare) {
   const dir = path.dirname(file);
   const lock = file + ".lock";
-  check(scope === "user" || !stat(dir)?.isSymbolicLink(), "refusing redirected settings directory");
-  check(!stat(file)?.isSymbolicLink() && !stat(lock)?.isSymbolicLink(), "refusing redirected settings");
+  checkSettingsPath(file, scope);
+  check(!stat(lock)?.isSymbolicLink(), "refusing redirected settings");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const temp = file + "." + randomUUID();
   const release = acquireLock(lock);
@@ -272,8 +282,8 @@ function main() {
     );
     models.set(m.slug, m);
   }
-  const deprecated = new Set();
   if (cmd === "resolve" || cmd === "show") {
+    const deprecated = new Set();
     const settings = layer(paths.user, "user", deprecated);
     const providers = mergeProviders(settings.providers);
     const user = validate(settings.roles, providers);
@@ -286,12 +296,14 @@ function main() {
   const scope = args.scope ?? (cmd === "preview" ? "user" : undefined);
   check(Object.hasOwn(paths, scope), "choose --scope user or project");
   function prepare() {
-    const user = layer(paths.user, "user", deprecated);
+    const deprecated = new Set();
+    const user = layer(paths.user, "user", scope === "user" ? deprecated : new Set());
     const config = scope === "user" ? user : layer(paths.project, scope, deprecated);
     const providers = mergeProviders(user.providers);
     validate(config.roles, providers);
     const warnings = new Set();
-    const patch = args.file ? layer(args.file, scope, deprecated, true) : { version: 1 };
+    const ignored = new Set();
+    const patch = args.file ? layer(args.file, scope, ignored, true) : { version: 1 };
     if ("providers" in patch) patch.providers = { ...user.providers, ...validateProviders(patch.providers) };
     const merged = patch.providers ? mergeProviders(patch.providers) : providers;
     if (args.preset) patch.roles = preset(args, models, merged, warnings);
@@ -307,14 +319,30 @@ function main() {
         );
       }
     }
-    if (cmd === "preview") return warnings.size ? { ...patch, warnings: [...warnings] } : patch;
+    const removedRoles = [...deprecated];
+    for (const role of deprecated) warnings.add(scope + " removes deprecated workflow role: " + role);
+    for (const role of ignored) warnings.add("patch ignores deprecated workflow role: " + role);
     for (const [role, value] of Object.entries(patch.roles)) {
-      if (value === null) delete config.roles[role];
-      else config.roles[role] = value;
+      if (value !== null) config.roles[role] = value;
+      else if (Object.hasOwn(config.roles, role)) {
+        removedRoles.push(role);
+        warnings.add(scope + " removes workflow role: " + role);
+        delete config.roles[role];
+      }
+    }
+    if (cmd === "preview") {
+      if (removedRoles.length || ignored.size) {
+        patch.scope = scope;
+        patch.deprecatedRoles = [...new Set([...deprecated, ...ignored])];
+        patch.removedRoles = removedRoles;
+        patch.resultingRoles = config.roles;
+      }
+      if (warnings.size) patch.warnings = [...warnings];
+      return patch;
     }
     return {
       config: { ...config, ...patch, defaultsVersion: 2, roles: config.roles },
-      warnings: [...warnings, ...migration(deprecated).warnings],
+      warnings: [...warnings],
     };
   }
   if (cmd === "preview") return prepare();
@@ -334,7 +362,8 @@ export function workflowSeats(role, projectRoot, home = homedir()) {
   check(Object.hasOwn(all, role), "unknown workflow role");
   const user = readWorkflowLayer(home, "user", undefined, true);
   const project = projectRoot && readWorkflowLayer(projectRoot, "project", user.providers, true);
-  return { seats: [project?.roles[role] ?? user.roles[role] ?? []].flat(), providers: user.providers };
+  const value = project?.roles[role] ?? user.roles[role];
+  return { configured: value !== undefined, seats: [value ?? []].flat(), providers: user.providers };
 }
 
 export function userReviewers(home = homedir()) {

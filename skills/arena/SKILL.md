@@ -41,7 +41,7 @@ If a candidate fails to produce output, proceed with N-1 and note the dropout in
 
 After Phase B, resolve `arena cross-judge pool` separately. Choose one independent read-only judge in preference order. Require evidence that its family differs from the observed parent family. A requested profile is not evidence of the served family. `auto` and `inherit-parent` never qualify. Skip unknown families. If the parent family is unknown, say the family check could not run. If no eligible judge runs, skip this lane, report the gap and have the parent pick alone.
 
-The judge sees the rubric and completed candidates by path label, scores each criterion, and recommends a base with rationale. It runs alongside the parent's reading, never while candidates are writing.
+The judge sees the rubric and completed candidates by path label, scores each criterion, and recommends a base with rationale. It runs alongside the parent's reading, never while candidates are writing. Before counting its verdict, check the served model against the trusted family evidence. Reject conflicting reports. If the only evidence is a configured seat or launch argument, mark the judge unverified and have the parent decide alone.
 
 ## Phase D: Pick a base
 

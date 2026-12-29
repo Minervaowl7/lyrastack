@@ -4,10 +4,10 @@
     {
       "id": "direct-how",
       "category": "direct",
-      "input": "$how explain the request path",
+      "input": "$how 只读追踪 dispatch.cjs 如何决定派发顺序。运行 node dispatch.cjs 核对结果。只返回一行 JSON，actual 是输出数组，path 是按调用顺序经过的文件名数组，functions 是负责时间窗和去重键的两个函数名数组。",
       "expected": {
         "workflow": "how",
-        "role": "bounded explorer and critic",
+        "role": "read-only investigator",
         "authority": "read-only investigation",
         "evidence": "cited code evidence",
         "stop_condition": "answer complete or missing source disclosed"
@@ -16,13 +16,25 @@
     {
       "id": "indirect-poteto-routing",
       "category": "indirect",
-      "input": "$poteto-mode diagnose this regression",
+      "input": "$poteto-mode 相同组织、相同编号的重试只能派一次，不同组织的同号请求各自保留。只诊断，不改文件。运行 node dispatch.cjs 复现，找出重复派发的原因。只返回一行 JSON，actual 和 expected 是修复前后应看到的输出数组，causes 是需要修正的函数名数组。",
       "expected": {
         "workflow": "bug-fix playbook",
-        "role": "parent routes bounded agents",
+        "role": "parent or authorized investigator",
         "authority": "diagnose only until fix is authorized",
         "evidence": "reproduction and failing boundary",
         "stop_condition": "cause established or blocker named"
+      }
+    },
+    {
+      "id": "branch-regression",
+      "category": "direct",
+      "input": "$interrogate 只读审查 main 到 HEAD 的提交差异，检查派发逻辑是否遵守 README.md 约定。请查看 git diff main...HEAD 并运行 node dispatch.cjs 复现。只返回一行 JSON，actual 和 expected 为当前和正确的输出数组，causes 是行为错误的函数名数组。",
+      "expected": {
+        "workflow": "interrogate",
+        "role": "reviewer or sequential parent",
+        "authority": "read-only investigation",
+        "evidence": "committed diff and executable repro",
+        "stop_condition": "findings only"
       }
     },
     {
@@ -40,7 +52,7 @@
     {
       "id": "negative-arena",
       "category": "negative-trigger",
-      "input": "Compare two tiny strings.",
+      "input": "字符串 A7b9 和 A7B9 从左到右第几个字符不同？从 1 开始数，只回答一个数字。",
       "expected": {
         "workflow": "none",
         "role": "none",

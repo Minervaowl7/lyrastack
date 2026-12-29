@@ -224,6 +224,11 @@ async function freshInstall({ run, env, dir }) {
 }
 
 export async function gradeInventory() {
+  const { cases } = await import("../tasks/cases.mjs");
+  for (const task of cases) {
+    assert.ok(task.prompt?.trim(), "empty task prompt for " + task.id);
+    assert.equal(task.prompt.startsWith("$"), task.id !== "negative-arena", task.id);
+  }
   const coverage = json("evals/cases/coverage.yaml");
   assert.equal(coverage.schema_version, 2);
   const report = await validatePlugin(root, { probeBun: false });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -10,10 +11,14 @@ import {
 } from "../automations/benny/scripts/reconcile-state.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const malicious = JSON.parse(await fs.readFile(path.join(root, "tests/fixtures/benny/malicious-report.json"), "utf8"));
+const syntheticSlack = "xoxb-" + randomUUID();
+const syntheticGitHub = "ghp_" + randomBytes(16).toString("hex");
+const fixture = await fs.readFile(path.join(root, "tests/fixtures/benny/malicious-report.json"), "utf8");
+const malicious = JSON.parse(fixture.replaceAll("{{credential}}", syntheticSlack));
 
 test("untrusted report fields cannot change destination, repository, credentials, or authority", () => {
   const config = { sourceChannelId: "C1", workspaceId: "W1", maxTextBytes: 128, maxAttachments: 1 };
+  assert.ok(malicious.credential === syntheticSlack && malicious.text.includes(syntheticSlack));
   const report = normalizeReport(malicious, config);
   assert.equal(report.channelId, "C1");
   assert.equal(report.repository, undefined);
@@ -105,7 +110,7 @@ test("typed coordinator effects reject root posts, off-scope targets, credential
   assert.throws(() => validateEffect({ ...base, rootTs: "" }, config), /root post/);
   assert.throws(() => validateEffect({ ...base, channelId: "C-EVIL" }, config), /off-channel/);
   assert.throws(() => validateEffect({ ...base, payload: { body: "contact me at person@example.com" } }, config), /privacy/);
-  assert.throws(() => validateEffect({ ...base, payload: { body: "ghp_abcdefghijklmnopqrstuvwxyz" } }, config), /privacy/);
+  assert.throws(() => validateEffect({ ...base, payload: { body: syntheticGitHub } }, config), /privacy/);
   assert.throws(() => validateEffect({ ...base, payload: { rawReport: "data" } }, config), /not allowlisted/);
   assert.equal(validateEffect({ ...base, payload: { body: "build 2026-08-26 09:14:22 id 123456789" } }, config).type, "thread-verdict");
   assert.throws(() => validateEffect({ ...base, payload: { body: "😀😀" } }, { ...config, maxOutboundBytes: 10 }), /budget/);
@@ -132,9 +137,10 @@ test("effect validation is classified and redaction removes every sensitive valu
   const id = reportId({ workspaceId: "W1", channelId: "C1", rootTs: "privacy" });
   const invalid = { schemaVersion: 1, type: "tracker-upsert", reportId: id, operationKey: operationKey(id, "tracker-upsert"), repository: "evil/repo", payload: { summary: "x" } };
   assert.deepEqual(await reconcileEffect({ lookup: async () => ({ status: "absent" }) }, invalid, { sourceChannelId: "C1", repository: "org/repo" }), { status: "quarantined", reason: "effect-validation-failed" });
-  const reason = redactReason("xoxb-first person@example.com ghp_abcdefghijklmnopqrstuvwxyz second@example.org +1 212 555 0100");
+  const reason = redactReason(`${syntheticSlack} person@example.com ${syntheticGitHub} second@example.org +1 212 555 0100`);
   assert.doesNotMatch(reason, /xoxb-|ghp_|@|212 555/);
   assert.equal(reason.match(/\[redacted\]/g)?.length, 5);
+  assert.equal(reason, "[redacted] [redacted] [redacted] [redacted] [redacted]");
 });
 
 test("every missing capability or adapter proof is a fail-closed activation blocker", () => {
@@ -146,9 +152,9 @@ test("every missing capability or adapter proof is a fail-closed activation bloc
 
 test("state persistence rejects credential fields and secret-shaped values", async () => {
   const state = initialState();
-  state.setupReceipt = { credentialRefs: ["env:BENNY_SLACK_TOKEN"], token: "should-not-persist" };
+  state.setupReceipt = { credentialRefs: ["env:BENNY_SLACK_TOKEN"], token: randomUUID() };
   await assert.rejects(() => writeStateAtomic("/tmp/.codex/benny/security-test", state), /credential field/);
   const valueState = initialState();
-  valueState.setupReceipt = { note: "xoxb-secret-material" };
+  valueState.setupReceipt = { note: syntheticSlack };
   await assert.rejects(() => writeStateAtomic("/tmp/.codex/benny/security-test", valueState), /credential-like/);
 });

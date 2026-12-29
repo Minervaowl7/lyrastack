@@ -21,6 +21,8 @@ Run Arena Phase A steps 3 and 4 and Phase B with `interrogate reviewers` as the 
 
 Ask authorized external reviewers for a proposed repro and expected failure as text. Share only authorized evidence. If they cannot see the scoped diff, report the missing coverage. The parent inspects the proposal and runs safe repros independently in isolation before counting any finding.
 
+For CLI branch reviews, follow [the provider instructions](../setup-pstack/references/providers.md). Use `--base <approved local revision> --receipt` only when the full snapshot and patch are authorized. Add `--committed-only` for a committed-only scope. Check the `branch-diff` receipt against the intended HEAD, merge base and working changes. Report skipped files, binary patch gaps and scope errors. A `snapshot` receipt covers current files only.
+
 If subagents or safe writable isolation are unavailable, use `sequential-parent` in a separate output directory or worktree. If a real run cannot be made within authority, report a coverage gap, never a verified finding. Never run a destructive repro or transmit data outside the authorized scope merely to prove a finding.
 
 ## Verify

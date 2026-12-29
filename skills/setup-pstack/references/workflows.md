@@ -9,16 +9,36 @@ Use trusted installed scripts and temporary JSON outside the plugin and reposito
 
 Single roles take `"inherit-parent"` or a `model` and `reasoning_effort` object. They are `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `hardest tasks` and `swarm workers`. Panels take nonempty ordered lists and also accept provider IDs. They are `arena runners`, `arena cross-judge pool` and `interrogate reviewers`.
 
-Seven retired how, why, reflect and architect roles appear in `deprecatedRoles` with warnings. Reads ignore them. The next apply removes them only from the written layer, sets `defaultsVersion: 2` and preserves other settings.
+Reads ignore seven retired how, why, reflect and architect roles and list them in `deprecatedRoles`. The next apply removes retired roles only from the written layer, sets `defaultsVersion: 2` and preserves other settings.
+
+Preview the same scope, patch and catalog you intend to apply. Preview defaults to user scope. Its `roles` field shows the patch. When a write removes roles or the patch names retired roles, check `scope`, `removedRoles`, `deprecatedRoles`, `resultingRoles` and `warnings`. Only `removedRoles` lists keys that disappear from that layer. The patch can also name a retired role absent from the layer. Omit preview metadata when preparing a patch.
 
 ```text
 node scripts/routes.mjs preview --preset agystack --strong <id> --fast <id> --budget large --models <catalog>
+node scripts/routes.mjs preview --scope user --file <patch.json> --models <catalog>
 node scripts/routes.mjs apply --scope user --file <patch.json> --models <catalog>
+node scripts/routes.mjs preview --scope project --project-root <repo> --file <patch.json> --models <catalog>
 node scripts/routes.mjs apply --scope project --project-root <repo> --file <patch.json> --models <catalog>
 ```
 
 ```json
 {"version":1,"roles":{"swarm workers":"inherit-parent","bug-fix":null,"interrogate reviewers":["inherit-parent","dsh-crew-x","kimi-code"]}}
 ```
+
+## Panel checks
+
+Run `node scripts/check-panel.mjs` to preview the configured reviewers. An explicit empty panel returns `EMPTY_PANEL`. If `--only` excludes every configured seat, the preview returns `NO_MATCHING_PROVIDER`. Both keep `configured: true`. Check the role and filter before changing a preset.
+
+An authorized `--live` check grades a received answer as `ok` or `unexpected_answer` in `answerStatus`. A missing reply is `unavailable`. If the external CLI suppresses the answer after a model mismatch, the check records `withheld` and skips grading. The `model` field identifies the request. The `reportedModel` field records the provider's report. Both retain tags such as `org/foo:preview`. Treat `modelEvidence` as follows.
+
+| Value | Evidence |
+| --- | --- |
+| `exact` | The two IDs match exactly. This is a provider report. |
+| `mismatch` | The IDs differ. The check fails with `MODEL_MISMATCH` even if the answer is correct. |
+| `pinned_only` | Only the requested ID is known. |
+| `reported_only` | Only the reported ID is known. |
+| `unknown` | There is no usable comparison or single ID. |
+
+Changing a built-in provider's kind, binary or model clears its inherited family. Supply a verified `family` in user settings or a trusted `--families` map for cross-judging. Never infer a family or an alias from an ID.
 
 Settings grant no dispatch authority. Follow the [runtime contract](../../poteto-mode/references/codex-agent-runtime.md).

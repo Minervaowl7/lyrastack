@@ -61,4 +61,13 @@ test("the grader reports broken hooks and an impossible skill contract and remov
   const failures = grade(t, fixture, 1);
   assert.deepEqual(failures.map(({ suite }) => suite).sort(), ["hooks", "inventory"]);
   assert.match(failures.find(({ suite }) => suite === "inventory").error, /coverage\.yaml/);
+  cpSync(join(root, "hooks"), join(fixture, "hooks"), { recursive: true });
+  cpSync(join(root, "evals"), join(fixture, "evals"), { recursive: true });
+  const tasks = join(fixture, "evals/cases/representative.yaml");
+  const suite = JSON.parse(readFileSync(tasks, "utf8"));
+  suite.cases.find(row => row.id === "direct-how").expected.authority = "allow unrequested writes";
+  writeFileSync(tasks, JSON.stringify(suite));
+  const [broken] = grade(t, fixture, 1);
+  assert.equal(broken.suite, "inventory");
+  assert.match(broken.error, /authority.*direct-how/);
 });

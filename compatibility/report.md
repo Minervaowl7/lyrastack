@@ -170,8 +170,8 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `LICENSE` | preserved | `LICENSE` | upstream-hash |
 | `plugin.json` | replaced | `.codex-plugin/plugin.json` | manifest, installed-plugin |
 | `README.md` | adapted | `README.md` | documentation |
-| `skills/architect/SKILL.md` | adapted | `skills/architect/SKILL.md` | skill-behavior |
-| `skills/arena/SKILL.md` | adapted | `skills/arena/SKILL.md` | skill-behavior |
+| `skills/architect/SKILL.md` | adapted | `skills/architect/SKILL.md` | skill-behavior, tests/skill-routing.test.mjs |
+| `skills/arena/SKILL.md` | adapted | `skills/arena/SKILL.md` | skill-behavior, tests/routes.test.mjs |
 | `skills/automate-me/SKILL.md` | adapted | `skills/automate-me/SKILL.md` | skill-behavior |
 | `skills/benchmark-checklist/SKILL.md` | adapted | `skills/benchmark-checklist/SKILL.md` | skill-behavior, skill-surface |
 | `skills/blast-radius/SKILL.md` | adapted | `skills/blast-radius/SKILL.md` | skill-behavior |
@@ -183,9 +183,9 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/create-verification-skill/references/feature-map-example/search.md` | adapted | `skills/create-verification-skill/references/feature-map-example/search.md` | skill-behavior |
 | `skills/create-verification-skill/SKILL.md` | adapted | `skills/create-verification-skill/SKILL.md` | skill-behavior |
 | `skills/figure-it-out/SKILL.md` | adapted | `skills/figure-it-out/SKILL.md` | skill-behavior |
-| `skills/how/SKILL.md` | adapted | `skills/how/SKILL.md` | skill-behavior |
+| `skills/how/SKILL.md` | adapted | `skills/how/SKILL.md` | skill-behavior, tests/skill-routing.test.mjs |
 | `skills/in-your-own-words/SKILL.md` | adapted | `skills/in-your-own-words/SKILL.md` | skill-behavior |
-| `skills/interrogate/SKILL.md` | adapted | `skills/interrogate/SKILL.md` | skill-behavior |
+| `skills/interrogate/SKILL.md` | adapted | `skills/interrogate/SKILL.md` | skill-behavior, tests/kimi.test.mjs |
 | `skills/ketchup-video/SKILL.md` | adapted | `skills/ketchup-video/SKILL.md` | skill-behavior |
 | `skills/ketchup/SKILL.md` | adapted | `skills/ketchup/SKILL.md` | skill-behavior |
 | `skills/maintain-formal-verification-skill/SKILL.md` | adapted | `skills/maintain-formal-verification-skill/SKILL.md` | skill-behavior |
@@ -235,7 +235,7 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/poteto-mode/scripts/watch-pr/types.ts` | adapted | `skills/poteto-mode/scripts/watch-pr/types.ts` | skill-behavior |
 | `skills/poteto-mode/scripts/watch-pr/watch-pr` | adapted | `skills/poteto-mode/scripts/watch-pr/watch-pr` | skill-behavior |
 | `skills/poteto-mode/scripts/worktree-audit.sh` | adapted | `skills/poteto-mode/scripts/worktree-audit.sh` | skill-behavior |
-| `skills/poteto-mode/SKILL.md` | adapted | `skills/poteto-mode/SKILL.md` | skill-behavior |
+| `skills/poteto-mode/SKILL.md` | adapted | `skills/poteto-mode/SKILL.md` | skill-behavior, tests/poteto-mode-hooks.test.mjs |
 | `skills/poteto-mode/worker.md` | adapted | `skills/poteto-mode/worker.md` | skill-behavior |
 | `skills/principle-attack-the-premise/SKILL.md` | adapted | `skills/principle-attack-the-premise/SKILL.md` | skill-behavior |
 | `skills/principle-boundary-discipline/SKILL.md` | adapted | `skills/principle-boundary-discipline/SKILL.md` | skill-behavior |
@@ -262,9 +262,9 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/principle-test-behavior-not-implementation/SKILL.md` | adapted | `skills/principle-test-behavior-not-implementation/SKILL.md` | skill-behavior |
 | `skills/principle-type-system-discipline/SKILL.md` | adapted | `skills/principle-type-system-discipline/SKILL.md` | skill-behavior |
 | `skills/recall/SKILL.md` | adapted | `skills/recall/SKILL.md` | skill-behavior |
-| `skills/reflect/SKILL.md` | adapted | `skills/reflect/SKILL.md` | skill-behavior |
+| `skills/reflect/SKILL.md` | adapted | `skills/reflect/SKILL.md` | skill-behavior, tests/skill-routing.test.mjs |
 | `skills/reframe/SKILL.md` | adapted | `skills/reframe/SKILL.md` | skill-behavior |
-| `skills/setup-pstack/SKILL.md` | adapted | `skills/setup-pstack/SKILL.md` | skill-behavior |
+| `skills/setup-pstack/SKILL.md` | adapted | `skills/setup-pstack/SKILL.md` | skill-behavior, tests/routes.test.mjs |
 | `skills/sharpen/SKILL.md` | adapted | `skills/sharpen/SKILL.md` | skill-behavior |
 | `skills/show-me-your-work/references/decision-log-template.tsv` | adapted | `skills/show-me-your-work/references/decision-log-template.tsv` | skill-behavior |
 | `skills/show-me-your-work/scripts/log.sh` | adapted | `skills/show-me-your-work/scripts/log.sh` | skill-behavior |
@@ -774,4 +774,4 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/typescript-best-practices/references/patterns.md` | adapted | `skills/typescript-best-practices/references/patterns.md` | skill-behavior |
 | `skills/typescript-best-practices/SKILL.md` | adapted | `skills/typescript-best-practices/SKILL.md` | skill-behavior |
 | `skills/unslop/SKILL.md` | adapted | `skills/unslop/SKILL.md` | skill-behavior |
-| `skills/why/SKILL.md` | adapted | `skills/why/SKILL.md` | skill-behavior |
+| `skills/why/SKILL.md` | adapted | `skills/why/SKILL.md` | skill-behavior, tests/skill-routing.test.mjs |

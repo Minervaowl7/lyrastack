@@ -30,17 +30,25 @@ Use `$in-your-own-words` for a plain restatement of a noisy report. Use `$sharpe
 
 ## Understand session state
 
-When you attach files, the app puts its file list and notice before your request. Start your request with `$poteto-mode`, `$lyrastack:poteto-mode`, or the Codex skill chip. The chip serializes as a Markdown link with either exact label and a normalized absolute local path ending in `/skills/poteto-mode/SKILL.md`. Windows drive paths may include doubled backslashes in the chip. Quoted examples, casual mentions, and links to other skills do not activate the mode.
+Start your request with `$poteto-mode`, `$lyrastack:poteto-mode`, or the Codex skill chip. With attachments, the hook reads the request after the app's file list, notice, and `## My request:` heading. It ignores mentions in file names.
+
+You can put a command before either label or the chip. English commands ignore case and require whitespace before the label or chip. Use `use`, `run`, `please use`, `please run`, `apply`, `enable`, `activate`, or `start`. Chinese commands can touch the label or chip directly. Use `用`, `使用`, `请用`, `请使用`, `启用`, or `开启`.
+
+For example, `用$poteto-mode 写个教程` starts the mode. In `用 $poteto-mode，作为例子写教程`, the label is the example. After a command and label, the phrases `作为例子`, `作为示例`, and `as an example` leave the mode unchanged. A single comma or colon immediately after the label also works. Quoted examples and casual mentions do not activate the mode.
+
+The chip serializes as a Markdown link with either exact label and a normalized absolute local path ending in `/skills/poteto-mode/SKILL.md`. Windows drive paths may include doubled backslashes in the chip. Leave a space or newline between a chip and the task. Plain labels also accept punctuation such as a comma or colon.
 
 The explicit invocation always applies to the current turn. Trusted hooks can persist Poteto Mode for later turns in the same session. The hook state is keyed by session and project, expires, and does not authorize new actions.
 
 When hook trust or stable session context is unavailable, the mode reports `current-turn-only`. Invoke `$poteto-mode` again on a later turn. Do not assume that a prior activation survived a resume or compaction without a healthy receipt.
 
-Disable the session state with:
+To turn off the mode for this session, send this command alone as plain text.
 
 ```text
 disable $poteto-mode
 ```
+
+You can also send `disable $lyrastack:poteto-mode`. Either command ignores case and accepts a final `.` or `!`. A linked chip or extra words prevent the opt-out.
 
 ### Check Windows hook failures
 

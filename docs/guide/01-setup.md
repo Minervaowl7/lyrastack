@@ -27,7 +27,9 @@ node scripts/check-panel.mjs
 node scripts/check-panel.mjs --role "arena runners" --project-root .
 ```
 
-Doctor checks the plugin, tools and both settings layers. A missing optional tool is a warning. Panel preview reads only user settings unless you pass `--project-root`. It defaults to `interrogate reviewers`. With no seats, it returns `configured: false` and exits 0. To save the portable preset for your account, run `node scripts/routes.mjs apply --scope user --preset portable`. It sets the ten roles to inherit the parent.
+Doctor checks the plugin, tools and both settings layers. A missing optional tool is a warning. Panel preview reads only user settings unless you pass `--project-root`. It defaults to `interrogate reviewers`. An absent role returns `configured: false`. An explicitly empty panel returns `EMPTY_PANEL`. If the filter excludes every seat, you see `NO_MATCHING_PROVIDER`. Both cases keep `configured: true`.
+
+Review the [workflow settings](../../skills/setup-pstack/references/workflows.md) before applying a preset. Preview the same scope you plan to write. Check `removedRoles` for keys the write will remove. Reads ignore retired roles. Applying settings removes them only in the selected scope. To replace all ten active roles with parent inheritance for your account, run `node scripts/routes.mjs apply --scope user --preset portable`.
 
 ## Optional Desktop shortcuts
 

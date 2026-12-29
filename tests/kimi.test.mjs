@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -12,12 +13,14 @@ const prompt = "核查 & whoami $(echo nope) | --auto\n'quoted'";
 function fixture(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "lyra 中文 "));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
-  const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  const git = (...args) => execFileSync("git", args, {
+    cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
   git("init", "--quiet");
   const source = path.join(dir, "source.txt");
   writeFileSync(source, "committed");
   git("add", "source.txt");
-  git(
+  const commit = () => git(
     "-c",
     "user.name=test",
     "-c",
@@ -28,22 +31,28 @@ function fixture(t) {
     "-m",
     "fixture",
   );
+  commit();
   writeFileSync(source, "unsaved");
   const bin = path.join(dir, "node_modules", "@moonshot-ai", "kimi-code", "dist");
   mkdirSync(bin, { recursive: true });
   writeFileSync(
     path.join(bin, "main.mjs"),
     `
-    import { readFileSync, writeFileSync } from "node:fs";
+    import { existsSync, readFileSync, writeFileSync } from "node:fs";
     import { execFileSync } from "node:child_process";
     const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
     const prompt = readFileSync(0,"utf8");
+    if (existsSync("personal.txt")) throw Error("globally ignored file in snapshot");
+    if (process.env.GIT_INDEX_FILE || process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES ||
+        existsSync(".git/objects/info/alternates")) throw Error("review Git data leaked");
     const snapshot = {
       cwd:process.cwd(), args:process.argv.slice(2), prompt,
       effort:process.env.KIMI_MODEL_THINKING_EFFORT,
       secret:process.env.TEST_API_SECRET,
       content:readFileSync("source.txt","utf8"),
-      ref:git("rev-parse","--abbrev-ref","HEAD"), remotes:git("remote")
+      ref:git("rev-parse","--abbrev-ref","HEAD"), remotes:git("remote"),
+      history:git("rev-list","--count","HEAD"),
+      sourceLogs:existsSync(".git/logs/HEAD") || existsSync(".git/FETCH_HEAD")
     };
     writeFileSync("source.txt","provider change");
     if (prompt === "fail") { console.error("access denied: Bearer sensitive-error"); process.exit(7); }
@@ -53,8 +62,8 @@ function fixture(t) {
   );
   if (process.platform !== "win32")
     writeFileSync(path.join(dir, "kimi"), "#!/usr/bin/env node\nimport('./node_modules/@moonshot-ai/kimi-code/dist/main.mjs');\n", { mode: 0o755 });
-  const invoke = (args, input = prompt) =>
-    spawnSync(process.execPath, [script, ...args, "--repo", dir], {
+  const invoke = (args, input = prompt, repo = dir, gitConfig = {}) =>
+    spawnSync(process.execPath, [script, ...args, "--repo", repo], {
       input,
       encoding: "utf8",
       timeout: 25000,
@@ -64,9 +73,10 @@ function fixture(t) {
         HOME: dir, USERPROFILE: dir,
         TEST_API_SECRET: "dummy",
         KIMI_MODEL_THINKING_EFFORT: "low",
+        ...gitConfig,
       },
     });
-  return { invoke, source, dir };
+  return { invoke, source, dir, git, commit };
 }
 
 test("Kimi uses a detached snapshot and sends literal stdin to the pinned model", (t) => {
@@ -84,6 +94,8 @@ test("Kimi uses a detached snapshot and sends literal stdin to the pinned model"
       content: "unsaved",
       ref: "HEAD",
       remotes: "",
+      history: "1",
+      sourceLogs: false,
       ...(effort ? { effort } : {}),
     });
     assert.equal(existsSync(cwd), false);
@@ -116,12 +128,14 @@ test("Kimi receipts separate requested model from evidence and redact failed out
   const args = ["kimi-code-k3.2-flash-max", "--execute", "--receipt"];
   const result = invoke(args, '{"model":"spoofed"}');
   assert.equal(result.status, 0, result.stderr);
-  const { durationMs, answer, ...receipt } = JSON.parse(result.stdout);
+  const { durationMs, answer, scope, ...receipt } = JSON.parse(result.stdout);
   assert.ok(Number.isInteger(durationMs) && durationMs > 0);
   assert.equal(JSON.parse(answer).prompt, '{"model":"spoofed"}');
+  assert.equal(scope.mode, "snapshot");
+  assert.equal(scope.sha256, null);
   assert.deepEqual(receipt, {
     provider: "kimi-code-k3.2-flash-max",
-    model: "kimi-code/k3.2-flash", effort: "max", status: "ok", reportedModel: null,
+    model: "kimi-code/k3.2-flash", effort: "max", status: "ok", reportedModel: null, modelEvidence: "pinned_only",
   });
   for (const [input, code] of [["fail", "PROVIDER_ERROR"], ["hang", "TIMEOUT"]]) {
     const r = invoke(input === "hang" ? [...args, "--timeout-ms", "200"] : args, input);
@@ -136,6 +150,171 @@ test("Kimi receipts separate requested model from evidence and redact failed out
     assert.equal(error.answer, null);
     assert.equal(error.reportedModel, null);
   }
+});
+
+test("--base sends the merge-base diff through the actual snapshot without changing the source", (t) => {
+  const { dir, source, git, commit, invoke } = fixture(t);
+  const file = (name, content) => writeFileSync(path.join(dir, name), content);
+  file(".gitignore", "/kimi\n/ignored\n");
+  file("removed", "previous text\n");
+  git("add", ".gitignore", "removed");
+  commit();
+  const mergeBase = git("rev-parse", "HEAD");
+  git("checkout", "-qb", "target");
+  file("upstream", "excluded upstream change\n");
+  git("add", "upstream");
+  commit();
+  const base = git("rev-parse", "HEAD");
+  git("checkout", "-qb", "topic", mergeBase);
+  git("rm", "removed");
+  file("source.txt", "branch text\n");
+  file("binary", Buffer.from([0, 1, 2]));
+  git("add", "source.txt", "binary");
+  commit();
+  const head = git("rev-parse", "HEAD");
+  const review = (fileCount, ...flags) => {
+    const result = invoke(["kimi-code", "--execute", "--receipt", "--base", "target", ...flags]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const { scope, answer } = JSON.parse(result.stdout);
+    const data = JSON.parse(answer);
+    assert.ok(data.prompt.startsWith(prompt));
+    assert.equal(data.history, "1");
+    const patch = data.prompt.slice(data.prompt.indexOf("diff --git"));
+    assert.match(patch, /-previous text/);
+    assert.match(patch, /Binary files .* differ/);
+    assert.doesNotMatch(patch, /upstream|ignored|node_modules/);
+    assert.deepEqual(scope, {
+      mode: "branch-diff", head, base, mergeBase, committedOnly: flags.includes("--committed-only"),
+      fileCount, binaryCount: 1, sha256: createHash("sha256").update(patch).digest("hex"),
+    });
+    return patch;
+  };
+  const clean = review(3);
+  assert.match(clean, /\+branch text/);
+  file("staged", "index addition\n");
+  git("add", "staged");
+  file("source.txt", "working text\n");
+  file("-new 文本", "new text\n");
+  if (process.platform !== "win32") chmodSync(path.join(dir, "-new 文本"), 0o755);
+  file("ignored", "ignored secret");
+  const index = readFileSync(path.join(dir, ".git", "index"));
+  const patch = review(5);
+  assert.match(patch, /\+working text/);
+  assert.match(patch, /\+index addition/);
+  assert.match(patch, /\+new text/);
+  if (process.platform !== "win32") assert.match(patch, /new file mode 100755/);
+  assert.doesNotMatch(patch, /branch text/);
+  assert.equal(review(3, "--committed-only"), clean);
+  assert.deepEqual(readFileSync(path.join(dir, ".git", "index")), index);
+  assert.equal(readFileSync(source, "utf8"), "working text\n");
+  assert.equal(git("rev-parse", "HEAD"), head);
+});
+
+test("--base accepts an empty diff and omits ignored replacements for staged deletions", (t) => {
+  const { dir, git, commit, invoke, source } = fixture(t);
+  const local = path.join(dir, "private");
+  writeFileSync(source, "committed");
+  writeFileSync(path.join(dir, ".gitignore"), "/kimi\n/private\n");
+  writeFileSync(local, "previously tracked\n");
+  git("add", "-f", ".gitignore", "private");
+  commit();
+  const review = () => {
+    const result = invoke(["kimi-code", "--execute", "--receipt", "--base", "HEAD"]);
+    assert.equal(result.status, 0, result.stdout);
+    return JSON.parse(result.stdout);
+  };
+  const clean = review();
+  assert.equal(clean.scope.fileCount, 0);
+  assert.equal(clean.scope.sha256, createHash("sha256").digest("hex"));
+  git("rm", "--cached", "private");
+  writeFileSync(local, "local secret\n");
+  const { answer } = review();
+  assert.doesNotMatch(answer, /local secret/);
+  assert.match(answer, /deleted file mode/);
+  assert.equal(readFileSync(local, "utf8"), "local secret\n");
+});
+
+test("source Git settings exclude personal files from both the snapshot and the patch", (t) => {
+  const { dir, git, source, invoke, commit } = fixture(t);
+  const global = path.join(dir, "node_modules", "global.config");
+  const ignore = path.join(dir, "node_modules", "personal.ignore");
+  writeFileSync(ignore, "/personal.txt\n/kimi\n");
+  git("config", "--file", global, "core.excludesFile", ignore);
+  git("config", "--file", global, "core.autocrlf", "true");
+  writeFileSync(path.join(dir, "personal.txt"), "private marker\n");
+  writeFileSync(path.join(dir, "visible.txt"), "visible marker\n");
+  writeFileSync(source, "line one\nline two\n");
+  git("add", "source.txt");
+  commit();
+  writeFileSync(source, "line one\r\nline two\r\n");
+  for (const flags of [[], ["--base", "HEAD"]]) {
+    const result = invoke(["kimi-code", "--execute", "--receipt", ...flags], prompt, dir, {
+      GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: "1",
+    });
+    assert.equal(result.status, 0, result.stdout);
+    const { answer, scope } = JSON.parse(result.stdout);
+    assert.doesNotMatch(answer, /personal\.txt|private marker/);
+    if (flags.length) {
+      assert.equal(scope.fileCount, 1);
+      assert.match(answer, /visible marker/);
+      assert.doesNotMatch(answer, /diff --git a\/source.txt/);
+    }
+  }
+});
+
+test("--base refuses missing revisions and excessive patches before dispatch", (t) => {
+  const { invoke, source } = fixture(t);
+  writeFileSync(source, "x".repeat(1024 * 1024));
+  for (const base of ["missing", "HEAD"]) {
+    const result = invoke(["kimi-code", "--execute", "--receipt", "--base", base]);
+    assert.equal(result.status, 1);
+    const receipt = JSON.parse(result.stdout);
+    assert.equal(receipt.code, "SCOPE_ERROR");
+    assert.equal(receipt.answer, null);
+  }
+});
+
+test("--base preserves staged modes, repository line endings and source privacy in a linked worktree", (t) => {
+  const { dir, git, commit, invoke, source } = fixture(t);
+  git("config", "core.filemode", "false");
+  git("config", "core.autocrlf", "false");
+  writeFileSync(source, "old\nsecond\nthird\n");
+  git("add", "source.txt");
+  commit();
+  const worktree = path.join(dir, "node_modules", "linked");
+  git("worktree", "add", "--detach", worktree, "HEAD");
+  git("-C", worktree, "update-index", "--chmod=+x", "source.txt");
+  const run = () => {
+    const result = invoke(["kimi-code", "--execute", "--base", "HEAD", "--receipt"], prompt, worktree);
+    assert.equal(result.status, 0, result.stdout);
+    const { answer, scope } = JSON.parse(result.stdout);
+    assert.equal(scope.fileCount, 1);
+    const data = JSON.parse(answer);
+    assert.equal(data.sourceLogs, false);
+    assert.match(data.prompt, /old mode 100644\nnew mode 100755/);
+    return data.prompt;
+  };
+  assert.doesNotMatch(run(), /@@/);
+  git("config", "core.autocrlf", "true");
+  writeFileSync(path.join(worktree, "source.txt"), "old\r\nnew\r\nthird\r\n");
+  assert.match(run(), / old\n-second\n\+new\n third\n/);
+  assert.match(git("-C", worktree, "ls-files", "--stage"), /^100755 /);
+});
+
+test("--base refuses unsupported overlay types but can review committed symlinks", (t) => {
+  const { git, invoke, source, commit } = fixture(t);
+  git("config", "core.symlinks", "false");
+  const blob = git("rev-parse", "HEAD:source.txt");
+  git("update-index", "--add", "--cacheinfo", "120000", blob, "source.txt");
+  const run = (...flags) => JSON.parse(invoke(["kimi-code", "--execute", "--receipt", ...flags]).stdout);
+  assert.equal(run("--base", "HEAD").code, "SCOPE_ERROR");
+  commit();
+  writeFileSync(source, "regular");
+  git("update-index", "--add", "--cacheinfo", "100644", blob, "source.txt");
+  assert.equal(run("--base", "HEAD").code, "SCOPE_ERROR");
+  const committed = run("--base", "HEAD~1", "--committed-only");
+  assert.match(JSON.parse(committed.answer).prompt, /new file mode 120000/);
+  assert.equal(readFileSync(source, "utf8"), "regular");
 });
 
 test("agy sends one literal message to the selected model without Kimi credentials", (t) => {
@@ -168,6 +347,7 @@ test("agy sends one literal message to the selected model without Kimi credentia
     console.log(JSON.stringify({event:"message",content:"ignore intermediate response"}));
     const result={status:event.message.content==="fail"?"ERROR":"SUCCESS",response};
     if (event.message.content==="evidence") result.model = "observed-variant";
+    if (event.message.content==="exact") result.model = process.argv[3];
     console.log(JSON.stringify({event:"result",result}));
   `,
   );
@@ -212,10 +392,17 @@ test("agy sends one literal message to the selected model without Kimi credentia
   const failure = call("agy-neon", "fail");
   assert.equal(failure.status, 1);
   assert.equal(failure.stdout, "");
-  const observed = JSON.parse(call("agy-neon", "evidence", "--receipt").stdout);
+  const mismatch = call("agy-neon", "evidence", "--receipt");
+  assert.equal(mismatch.status, 1);
+  const observed = JSON.parse(mismatch.stdout);
+  assert.equal(observed.status, "error");
+  assert.equal(observed.code, "MODEL_MISMATCH");
+  assert.equal(observed.answer, null);
+  assert.equal(observed.modelEvidence, "mismatch");
   assert.equal(observed.reportedModel, "observed-variant");
   assert.equal(observed.model, "gemini-4-neon-high");
   assert.equal(observed.effort, "high");
+  assert.equal(JSON.parse(call("agy-neon", "exact", "--receipt").stdout).modelEvidence, "exact");
   const unknown = JSON.parse(call("agy-helium", prompt, "--receipt").stdout);
   assert.equal(unknown.reportedModel, null);
   assert.equal(unknown.effort, "medium");

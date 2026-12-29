@@ -12,7 +12,7 @@ When the user experience is uncertain, request small prototypes before a plan. C
 $architect design the cancellation state and API before changing callers.
 ```
 
-`$architect` grounds the request in current callers and types. It can compare isolated sketches, agree on one shape, and implement against the chosen design. A bad foundational shape is discarded instead of patched around.
+[`$architect`](../../skills/architect/SKILL.md) traces current callers and compares two designs for types, signatures, and module boundaries. It recommends the design with clear state ownership and fewer demands on callers. For a large or contested design, it uses [`$arena`](../../skills/arena/SKILL.md) when authorized. Otherwise it compares the designs locally and reports any missing independent review.
 
 ## Compare attempts with `$arena`
 
@@ -37,6 +37,8 @@ $interrogate review this branch for real bugs and regressions. Reproduce finding
 ```
 
 `$interrogate` asks reviewers for executable repros and has the parent independently rerun them before retaining findings. It explains discarded claims and reports blocked checks without calling them verified. For a design with no implementation, first use a spike or prototype to settle concrete uncertainties. Distinct model families are useful when observable, but installed model labels do not prove which model served a request. Reports mark unverified identity instead of claiming diversity.
+
+For an external CLI branch review, follow the [provider instructions](../../skills/setup-pstack/references/providers.md). Sharing the full snapshot and patch requires authorization for both. Check the `branch-diff` receipt for the intended merge base, HEAD, and working changes. A `snapshot` receipt covers current files only.
 
 For an unfamiliar package or interface, a short usage tutorial can be a design artifact. It exposes awkward call sites before implementation commits the repository to the shape.
 
