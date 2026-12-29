@@ -133,8 +133,10 @@ test("canonical owner-only state is atomic and a local lease rejects a race", as
   await fs.mkdir(project);
   validateStateRoot(stateRoot, project, [path.join(project, "worktree")]);
   await writeStateAtomic(stateRoot, initialState());
-  assert.equal((await fs.stat(stateRoot)).mode & 0o077, 0);
-  assert.equal((await fs.stat(path.join(stateRoot, "state.json"))).mode & 0o077, 0);
+  if (process.platform !== "win32") {
+    assert.equal((await fs.stat(stateRoot)).mode & 0o077, 0);
+    assert.equal((await fs.stat(path.join(stateRoot, "state.json"))).mode & 0o077, 0);
+  }
   let release;
   const held = withStateLease(stateRoot, async () => new Promise((resolve) => { release = resolve; }));
   while (!release) await new Promise((resolve) => setImmediate(resolve));
@@ -161,6 +163,130 @@ test("an expired validated lease is recovered while malformed and fresh leases f
   await assert.rejects(() => withStateLease(stateRoot, async () => {}, { now: () => 600 }), /invalid Benny state lease/);
 });
 
+async function leaseFixture(context) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "benny-lease-"));
+  context.after(() => fs.rm(directory, { recursive: true, force: true }));
+  return { directory, lock: path.join(directory, "state.lock") };
+}
+
+test("empty and truncated leases are recoverable only after the lease interval", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  for (const contents of ["", '{"ownerToken":"111']) {
+    await fs.writeFile(lock, contents, { mode: 0o600 });
+    const { mtimeMs } = await fs.stat(lock);
+    await assert.rejects(withStateLease(directory, () => assert.fail(), { now: () => mtimeMs + 99, leaseMs: 100 }), /invalid Benny state lease|already held/);
+    assert.equal(await fs.readFile(lock, "utf8"), contents);
+    await withStateLease(directory, (state) => { state.automationIds.recovered = "yes"; }, { now: () => mtimeMs + 101, leaseMs: 100 });
+    assert.equal((await readState(directory)).automationIds.recovered, "yes");
+    assert.deepEqual(await fs.readdir(directory), ["state.json"]);
+  }
+});
+
+test("an interrupted recovery does not permanently block an expired lease", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  const recovery = `${lock}.recovery`;
+  await fs.writeFile(lock, "", { mode: 0o600 });
+  await fs.utimes(lock, 1, 1);
+  await fs.mkdir(recovery);
+  await assert.rejects(withStateLease(directory, () => assert.fail()), /already held/);
+  await fs.utimes(recovery, 1, 1);
+  await withStateLease(directory, (state) => { state.automationIds.recovered = "yes"; });
+  assert.equal((await readState(directory)).automationIds.recovered, "yes");
+  assert.deepEqual(await fs.readdir(directory), ["state.json"]);
+});
+
+test("stale lease recovery retries when a concurrent poll removes the lock", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  const expired = { ownerToken: "11111111-1111-4111-8111-111111111111", acquiredAt: 1, expiresAt: 2 };
+  for (const method of ["lstat", "readFile", "unlink"]) {
+    await fs.writeFile(lock, JSON.stringify(expired), { mode: 0o600 });
+    const original = fs[method];
+    let removed = false;
+    const mock = context.mock.method(fs, method, async (file, ...args) => {
+      if (file === lock && !removed) {
+        removed = true;
+        if (method === "unlink") await original(lock);
+        else await fs.unlink(lock);
+      }
+      return original(file, ...args);
+    });
+    try {
+      await withStateLease(directory, (state) => { state.automationIds.recovered = method; });
+      assert.ok(removed);
+      assert.equal((await readState(directory)).automationIds.recovered, method);
+    } finally {
+      mock.mock.restore();
+    }
+  }
+});
+
+test("concurrent stale recovery admits only one callback while the winner holds the lease", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  const expired = { ownerToken: "11111111-1111-4111-8111-111111111111", acquiredAt: 1, expiresAt: 2 };
+  await fs.writeFile(lock, JSON.stringify(expired), { mode: 0o600 });
+  const gate = Promise.withResolvers();
+  let entered = 0;
+  let rejected = 0;
+  const count = 8;
+  const attempts = Array.from({ length: count }, (_, index) => withStateLease(directory, async (state) => {
+    entered += 1;
+    if (entered + rejected === count) gate.resolve();
+    await gate.promise;
+    state.automationIds.winner = String(index);
+    return index;
+  }).catch((error) => {
+    rejected += 1;
+    if (entered + rejected === count) gate.resolve();
+    throw error;
+  }));
+  const results = await Promise.allSettled(attempts);
+  assert.equal(entered, 1);
+  const winners = results.filter((result) => result.status === "fulfilled");
+  assert.equal(winners.length, 1);
+  assert.equal((await readState(directory)).automationIds.winner, String(winners[0].value));
+  assert.deepEqual(await fs.readdir(directory), ["state.json"]);
+});
+
+test("a superseded or expired owner cannot publish or remove its successor's lease", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  let time = 100;
+  const options = { leaseMs: 100, now: () => time };
+  await assert.rejects(withStateLease(directory, async (state) => {
+    state.automationIds.owner = "old";
+    time = 201;
+    await withStateLease(directory, (next) => { next.automationIds.owner = "new"; }, options);
+  }, options), /lease/);
+  assert.equal((await readState(directory)).automationIds.owner, "new");
+
+  const successor = { ownerToken: "22222222-2222-4222-8222-222222222222", acquiredAt: 201, expiresAt: 500 };
+  await assert.rejects(withStateLease(directory, async (state) => {
+    state.automationIds.owner = "lost";
+    await fs.writeFile(lock, JSON.stringify(successor));
+  }, options), /lease/);
+  assert.deepEqual(JSON.parse(await fs.readFile(lock, "utf8")), successor);
+  assert.equal((await readState(directory)).automationIds.owner, "new");
+
+  await fs.unlink(lock);
+  await assert.rejects(withStateLease(directory, (state) => {
+    state.automationIds.owner = "expired";
+    time = 302;
+  }, options), /lease/);
+  assert.equal((await readState(directory)).automationIds.owner, "new");
+});
+
+test("lease loss during staging prevents publication and cleans the temporary file", async (context) => {
+  const { directory, lock } = await leaseFixture(context);
+  await writeStateAtomic(directory, initialState());
+  const write = fs.writeFile;
+  context.mock.method(fs, "writeFile", async (file, ...args) => {
+    await write(file, ...args);
+    if (file.endsWith(".tmp")) await fs.unlink(lock);
+  });
+  await assert.rejects(withStateLease(directory, (state) => { state.automationIds.owner = "lost"; }), /lease/);
+  assert.deepEqual(await readState(directory), initialState());
+  assert.deepEqual(await fs.readdir(directory), ["state.json"]);
+});
+
 test("state reads reject symlinks, loose permissions, unsupported schemas, and malformed shapes", async () => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "benny-read-"));
   const rootA = path.join(base, "a");
@@ -173,7 +299,8 @@ test("state reads reject symlinks, loose permissions, unsupported schemas, and m
   const rootB = path.join(base, "b");
   await fs.mkdir(rootB);
   await fs.writeFile(path.join(rootB, "state.json"), JSON.stringify(initialState()), { mode: 0o644 });
-  await assert.rejects(() => readState(rootB), /owner-only/);
+  if (process.platform === "win32") assert.deepEqual(await readState(rootB), initialState());
+  else await assert.rejects(() => readState(rootB), /owner-only/);
   await fs.chmod(path.join(rootB, "state.json"), 0o600);
   await fs.writeFile(path.join(rootB, "state.json"), JSON.stringify({ ...initialState(), schemaVersion: 999 }));
   await assert.rejects(() => readState(rootB), /unsupported/);

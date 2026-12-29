@@ -101,7 +101,7 @@ export async function readState(stateRoot) {
   const stat = await fs.lstat(stateFile).catch((error) => error.code === "ENOENT" ? null : Promise.reject(error));
   if (!stat) return initialState();
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Benny state must be a regular file");
-  if ((stat.mode & 0o077) !== 0) throw new Error("Benny state permissions must be owner-only");
+  if (process.platform !== "win32" && (stat.mode & 0o077) !== 0) throw new Error("Benny state permissions must be owner-only");
   const state = JSON.parse(await fs.readFile(stateFile, "utf8"));
   if (!state || Array.isArray(state) || typeof state !== "object") throw new Error("invalid Benny state");
   if (state.schemaVersion !== STATE_SCHEMA_VERSION) throw new Error("unsupported Benny state schema");
@@ -118,14 +118,19 @@ export async function readState(stateRoot) {
   return state;
 }
 
-export async function writeStateAtomic(stateRoot, state) {
+export async function writeStateAtomic(stateRoot, state, verifyLease) {
   assertSecretFree(state);
   await fs.mkdir(stateRoot, { recursive: true, mode: 0o700 });
   await fs.chmod(stateRoot, 0o700);
   const target = path.join(stateRoot, "state.json");
   const temp = path.join(stateRoot, `.state.${process.pid}.${randomUUID()}.tmp`);
   await fs.writeFile(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600, flag: "wx" });
-  await fs.rename(temp, target);
+  try {
+    if (verifyLease) await verifyLease();
+    await fs.rename(temp, target);
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
   await fs.chmod(target, 0o600);
 }
 
@@ -137,32 +142,65 @@ function validLease(value) {
     && value.expiresAt >= value.acquiredAt;
 }
 
+async function recoverLease(lock, leaseMs, now) {
+  const stat = await fs.lstat(lock);
+  if (!stat.isFile() || stat.isSymbolicLink() || (process.platform !== "win32" && (stat.mode & 0o077) !== 0)) {
+    throw new Error("invalid Benny state lease");
+  }
+  const contents = await fs.readFile(lock, "utf8");
+  let observed;
+  try {
+    observed = JSON.parse(contents);
+  } catch {
+    if (now() - stat.mtimeMs < leaseMs || (contents.trim() && !contents.trimStart().startsWith("{"))) {
+      throw new Error("invalid Benny state lease");
+    }
+  }
+  if (observed !== undefined) {
+    if (!validLease(observed)) throw new Error("invalid Benny state lease");
+    if (observed.expiresAt > now()) throw new Error("Benny state lease is already held");
+  }
+
+  const recovery = `${lock}.recovery`;
+  try {
+    await fs.mkdir(recovery, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    const guard = await fs.lstat(recovery);
+    if (!guard.isDirectory() || Date.now() - guard.mtimeMs < leaseMs) throw new Error("Benny state lease is already held");
+    await fs.rmdir(recovery);
+    return;
+  }
+  try {
+    const current = await fs.lstat(lock);
+    if (current.ino !== stat.ino || current.mtimeMs !== stat.mtimeMs || await fs.readFile(lock, "utf8") !== contents) {
+      throw new Error("Benny state lease changed during stale recovery");
+    }
+    await fs.unlink(lock);
+  } finally {
+    await fs.rmdir(recovery);
+  }
+}
+
 async function acquireLease(lock, ownerToken, leaseMs, now) {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    let handle;
     try {
-      const handle = await fs.open(lock, "wx", 0o600);
+      handle = await fs.open(lock, "wx", 0o600);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      await recoverLease(lock, leaseMs, now).catch((failure) => {
+        if (failure.code !== "ENOENT") throw failure;
+      });
+      continue;
+    }
+    try {
       const acquiredAt = now();
       await handle.writeFile(`${JSON.stringify({ ownerToken, acquiredAt, expiresAt: acquiredAt + leaseMs })}\n`);
       await handle.sync();
-      return handle;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const stat = await fs.lstat(lock);
-      if (!stat.isFile() || stat.isSymbolicLink() || (stat.mode & 0o077) !== 0) throw new Error("invalid Benny state lease");
-      let observed;
-      try { observed = JSON.parse(await fs.readFile(lock, "utf8")); } catch { throw new Error("invalid Benny state lease"); }
-      if (!validLease(observed)) throw new Error("invalid Benny state lease");
-      if (observed.expiresAt > now()) throw new Error("Benny state lease is already held");
-
-      const stale = `${lock}.stale.${ownerToken}`;
-      await fs.rename(lock, stale).catch((renameError) => {
-        if (renameError.code !== "ENOENT") throw renameError;
-      });
-      const moved = await fs.readFile(stale, "utf8").then(JSON.parse).catch(() => null);
-      if (!validLease(moved) || moved.ownerToken !== observed.ownerToken) {
-        throw new Error("Benny state lease changed during stale recovery");
-      }
-      await fs.unlink(stale);
+      return;
+    } finally {
+      await handle.close();
     }
   }
   throw new Error("Benny state lease is already held");
@@ -173,16 +211,22 @@ export async function withStateLease(stateRoot, callback, { leaseMs = 300_000, n
   await fs.mkdir(stateRoot, { recursive: true, mode: 0o700 });
   const lock = path.join(stateRoot, "state.lock");
   const ownerToken = randomUUID();
-  const handle = await acquireLease(lock, ownerToken, leaseMs, now);
+  await acquireLease(lock, ownerToken, leaseMs, now);
+  const readLease = () => fs.readFile(lock, "utf8").then(JSON.parse).catch(() => null);
+  const verifyLease = async () => {
+    const held = await readLease();
+    if (!validLease(held) || held.ownerToken !== ownerToken || held.expiresAt <= now()) {
+      throw new Error("Benny state lease lost or expired");
+    }
+  };
   try {
     const state = await readState(stateRoot);
     const result = await callback(state);
-    await writeStateAtomic(stateRoot, state);
+    await verifyLease();
+    await writeStateAtomic(stateRoot, state, verifyLease);
     return result;
   } finally {
-    await handle.close();
-    const held = await fs.readFile(lock, "utf8").then(JSON.parse).catch(() => null);
-    if (held?.ownerToken === ownerToken) {
+    if ((await readLease())?.ownerToken === ownerToken) {
       await fs.unlink(lock).catch((error) => { if (error.code !== "ENOENT") throw error; });
     }
   }
@@ -237,7 +281,7 @@ export function normalizeReport(raw, config) {
     authorId: String(raw.authorId ?? ""),
     text: truncateUtf8(String(raw.text ?? ""), config.maxTextBytes ?? 16_384),
     attachments: Array.isArray(raw.attachments) ? raw.attachments.slice(0, config.maxAttachments ?? 8).map((item) => ({
-      url: String(item.url ?? ""), mime: String(item.mime ?? ""), size: Number(item.size ?? 0),
+      url: String(item.url ?? ""), mime: typeof item.mime === "string" ? item.mime : "", size: typeof item.size === "number" ? item.size : null,
     })) : [],
   };
   normalized.reportId = reportId(normalized);
@@ -302,6 +346,10 @@ function isNonGlobalAddress(address) {
   const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
   if (mapped) return isNonGlobalAddress(mapped[1]);
   const value = ipv6Number(address);
+  if (ipv6InCidr(value, "2002::", 16)) {
+    const embedded = Number((value >> 80n) & 0xffffffffn);
+    return isNonGlobalAddress([24, 16, 8, 0].map((shift) => (embedded >>> shift) & 255).join("."));
+  }
   const globalUnicast = (value >> 125n) === 1n;
   const protocolAssignments = ipv6InCidr(value, "2001::", 23);
   const documentation = ipv6InCidr(value, "2001:db8::", 32) || ipv6InCidr(value, "3fff::", 20);
@@ -311,8 +359,8 @@ function isNonGlobalAddress(address) {
 
 export async function validateAttachment(input, policy, resolveHost = async () => []) {
   const attachment = typeof input === "string" ? { url: input } : input;
-  if (attachment.size != null && (!Number.isFinite(attachment.size) || attachment.size < 0 || attachment.size > policy.maxBytes)) throw new Error("attachment size rejected");
-  if (attachment.mime && !policy.allowedMime?.includes(attachment.mime)) throw new Error("attachment MIME rejected");
+  if ((policy.maxBytes != null || attachment.size != null) && (!Number.isFinite(attachment.size) || attachment.size < 0 || attachment.size > policy.maxBytes)) throw new Error("attachment size rejected");
+  if (policy.allowedMime != null && (!nonBlank(attachment.mime) || !policy.allowedMime.includes(attachment.mime))) throw new Error("attachment MIME rejected");
   if (attachment.archiveEntries != null && attachment.archiveEntries > policy.maxArchiveEntries) throw new Error("attachment archive entry limit exceeded");
   if (attachment.archiveExpandedBytes != null && attachment.archiveExpandedBytes > policy.maxArchiveExpandedBytes) throw new Error("attachment archive expansion limit exceeded");
   let current = new URL(attachment.url);
@@ -356,10 +404,19 @@ function containsSensitive(value) {
   return new RegExp(`${CREDENTIAL_SOURCE}|${EMAIL_SOURCE}|${PHONE_SOURCE}`, "i").test(value);
 }
 
+function nonBlank(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 export function validateEffect(effect, config) {
   if (!effect || effect.schemaVersion !== EFFECT_SCHEMA_VERSION || !EFFECT_TYPES.has(effect.type)) throw new Error("invalid typed effect");
+  if (effect.type === "thread-verdict" && !nonBlank(effect.channelId)) throw new Error("off-channel effect rejected");
   if (effect.channelId && effect.channelId !== config.sourceChannelId && effect.channelId !== config.operationsChannelId) throw new Error("off-channel effect rejected");
-  if (effect.channelId === config.sourceChannelId && effect.rootTs !== effect.sourceRootTs) throw new Error("source root post rejected");
+  if ((effect.type === "thread-verdict" || (effect.channelId && effect.channelId === config.sourceChannelId)) &&
+      (!nonBlank(effect.rootTs) || !nonBlank(effect.sourceRootTs) || effect.rootTs !== effect.sourceRootTs)) {
+    throw new Error("source root post rejected");
+  }
+  if (effect.type === "draft-pr" && !nonBlank(effect.repository)) throw new Error("off-repository effect rejected");
   if (effect.repository && effect.repository !== config.repository) throw new Error("off-repository effect rejected");
   if (effect.operationKey !== operationKey(effect.reportId, effect.type)) throw new Error("operation key mismatch");
   const outbound = JSON.stringify(effect.payload ?? {});
@@ -433,10 +490,17 @@ export function validateSandboxReceipt(receipt) {
   if (receipt?.credentialsPresent !== false) throw new Error("repository sandbox contains credentials");
   if (receipt?.networkDefault !== "deny") throw new Error("repository sandbox must deny network by default");
   if (!Array.isArray(receipt.allowedHosts)) throw new Error("repository sandbox allowed hosts must be receipted");
-  for (const host of receipt.allowedHosts) {
-    if (!/^[a-z0-9.-]+$/i.test(host) || host === "localhost") throw new Error("invalid repository sandbox host");
-  }
-  return receipt;
+  const allowedHosts = receipt.allowedHosts.map((value) => {
+    const host = typeof value === "string" ? value.toLowerCase().replace(/\.$/, "").replace(/^\[([a-f0-9:.]+)\]$/, "$1") : "";
+    if (isIP(host)) {
+      if (!isNonGlobalAddress(host)) return host;
+    } else if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(host) && !/(?:^|\.)localhost$/.test(host) &&
+               !/^(?:0x[a-f0-9]+|\d+)(?:\.(?:0x[a-f0-9]+|\d+))*$/.test(host)) {
+      return host;
+    }
+    throw new Error("invalid repository sandbox host");
+  });
+  return { ...receipt, allowedHosts };
 }
 
 export function advanceHighWater(state, ordered) {

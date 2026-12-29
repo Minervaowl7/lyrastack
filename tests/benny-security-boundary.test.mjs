@@ -43,20 +43,39 @@ test("trusted markers require exact coordinates, recomputed ID, verdict, and app
 
 test("attachments reject unsafe schemes, domains, redirects, and resolved private addresses", async () => {
   const policy = { allowedDomains: ["files.example.invalid"], allowedMime: ["image/png"], maxBytes: 1024, maxRedirects: 1, maxArchiveEntries: 3, maxArchiveExpandedBytes: 4096, redirects: {} };
-  await assert.rejects(() => validateAttachment("file:///etc/passwd", policy), /scheme/);
-  await assert.rejects(() => validateAttachment("https://evil.invalid/a", policy, async () => ["93.184.216.34"]), /domain/);
-  await assert.rejects(() => validateAttachment("https://files.example.invalid/a", policy, async () => ["127.0.0.1"]), /address/);
-  for (const address of ["0.0.0.0", "10.0.0.1", "100.64.0.1", "169.254.1.1", "192.0.2.1", "198.51.100.2", "203.0.113.2", "224.0.0.1", "::", "::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1", "ff02::1", "2001:db8::1"]) {
-    await assert.rejects(() => validateAttachment("https://files.example.invalid/a", policy, async () => [address]), /address/, address);
+  const attachment = { url: "https://files.example.invalid/a", mime: "image/png", size: 10 };
+  await assert.rejects(() => validateAttachment({ ...attachment, url: "file:///etc/passwd" }, policy), /scheme/);
+  await assert.rejects(() => validateAttachment({ ...attachment, url: "https://evil.invalid/a" }, policy, async () => ["93.184.216.34"]), /domain/);
+  await assert.rejects(() => validateAttachment(attachment, policy, async () => ["127.0.0.1"]), /address/);
+  for (const address of ["0.0.0.0", "10.0.0.1", "100.64.0.1", "169.254.1.1", "192.0.2.1", "198.51.100.2", "203.0.113.2", "224.0.0.1", "::", "::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1", "ff02::1", "2001:db8::1", "2002:7f00:0001::", "2002:0a00:1::", "2002:a9fe:a9fe::"]) {
+    await assert.rejects(() => validateAttachment(attachment, policy, async () => [address]), /address/, address);
   }
-  const safe = await validateAttachment("https://files.example.invalid/a", policy, async () => ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"]);
+  const safe = await validateAttachment(attachment, policy, async () => ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"]);
   assert.equal(safe.forwardCredentials, false);
   assert.deepEqual(safe.resolvedAddresses, ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"]);
   const redirectPolicy = { ...policy, redirects: { "https://files.example.invalid/a": "https://evil.invalid/b" } };
-  await assert.rejects(() => validateAttachment("https://files.example.invalid/a", redirectPolicy, async () => ["93.184.216.34"]), /domain/);
+  await assert.rejects(() => validateAttachment(attachment, redirectPolicy, async () => ["93.184.216.34"]), /domain/);
   await assert.rejects(() => validateAttachment({ url: "https://files.example.invalid/a", mime: "application/zip", size: 10 }, policy, async () => ["93.184.216.34"]), /MIME/);
   await assert.rejects(() => validateAttachment({ url: "https://files.example.invalid/a", mime: "image/png", size: 2048 }, policy, async () => ["93.184.216.34"]), /size/);
   await assert.rejects(() => validateAttachment({ url: "https://files.example.invalid/a", mime: "image/png", size: 10, archiveExpandedBytes: 5000 }, policy, async () => ["93.184.216.34"]), /expansion/);
+});
+
+test("attachment policies require explicit size and MIME even after report normalization", async () => {
+  const policy = { allowedDomains: ["files.example.invalid"], allowedMime: ["image/png"], maxBytes: 1024, maxRedirects: 0 };
+  const url = "https://files.example.invalid/a";
+  const resolve = async () => ["93.184.216.34"];
+  await assert.rejects(validateAttachment(url, policy, resolve), /size|MIME/);
+  for (const size of [undefined, null, -1, NaN, Infinity, "0", false]) {
+    const input = { url, size, mime: "image/png" };
+    const report = normalizeReport({ channelId: "C1", rootTs: "1", attachments: [input] }, { sourceChannelId: "C1", workspaceId: "W1" });
+    await assert.rejects(validateAttachment(input, policy, resolve), /size/);
+    await assert.rejects(validateAttachment(report.attachments[0], policy, resolve), /size/);
+  }
+  for (const mime of [undefined, null, "", "  ", ["image/png"]]) {
+    await assert.rejects(validateAttachment({ url, size: 0, mime }, policy, resolve), /MIME/);
+  }
+  const safe = await validateAttachment({ url, size: 0, mime: "image/png" }, policy, async () => ["2002:5db8:d822::"]);
+  assert.equal(safe.url, url);
 });
 
 test("repository execution requires credential-free default-deny network proof", () => {
@@ -64,6 +83,18 @@ test("repository execution requires credential-free default-deny network proof",
   assert.throws(() => validateSandboxReceipt({ credentialsPresent: true, networkDefault: "deny", allowedHosts: [] }), /credentials/);
   assert.throws(() => validateSandboxReceipt({ credentialsPresent: false, networkDefault: "allow", allowedHosts: [] }), /deny network/);
   assert.throws(() => validateSandboxReceipt({ credentialsPresent: false, networkDefault: "deny", allowedHosts: ["localhost"] }), /invalid/);
+});
+
+test("sandbox hosts exclude local names and non-global address literals", () => {
+  const receipt = { credentialsPresent: false, networkDefault: "deny" };
+  for (const host of ["LOCALHOST", "localhost.", "test.LOCALHOST.", "127.0.0.1", "127.0.0.1.", "127.1", "0x7f000001",
+    "169.254.169.254", "10.0.0.1", "172.16.0.1", "192.168.0.1", "::1", "[::1]", "[FE80::1]", "fc00::1",
+    "[::ffff:127.0.0.1]", "2002:7f00:1::", "bad/host", "", null]) {
+    assert.throws(() => validateSandboxReceipt({ ...receipt, allowedHosts: [host] }), /invalid repository sandbox host/, String(host));
+  }
+  const allowedHosts = ["Registry.Example.Invalid.", "93.184.216.34", "[2606:4700:4700::1111]"];
+  assert.deepEqual(validateSandboxReceipt({ ...receipt, allowedHosts }).allowedHosts,
+    ["registry.example.invalid", "93.184.216.34", "2606:4700:4700::1111"]);
 });
 
 test("typed coordinator effects reject root posts, off-scope targets, credentials, contacts, and extra fields", () => {
@@ -78,6 +109,23 @@ test("typed coordinator effects reject root posts, off-scope targets, credential
   assert.throws(() => validateEffect({ ...base, payload: { rawReport: "data" } }, config), /not allowlisted/);
   assert.equal(validateEffect({ ...base, payload: { body: "build 2026-08-26 09:14:22 id 123456789" } }, config).type, "thread-verdict");
   assert.throws(() => validateEffect({ ...base, payload: { body: "😀😀" } }, { ...config, maxOutboundBytes: 10 }), /budget/);
+});
+
+test("thread verdicts and draft PRs require nonblank destination coordinates", async () => {
+  const id = reportId({ workspaceId: "W1", channelId: "C1", rootTs: "2" });
+  const config = { sourceChannelId: "C1", operationsChannelId: "C-OPS", repository: "org/repo" };
+  const verdict = { schemaVersion: 1, type: "thread-verdict", reportId: id, operationKey: operationKey(id, "thread-verdict"), channelId: "C1", rootTs: "2", sourceRootTs: "2" };
+  const draft = { schemaVersion: 1, type: "draft-pr", reportId: id, operationKey: operationKey(id, "draft-pr"), repository: "org/repo" };
+  assert.equal(validateEffect(draft, config), draft);
+  for (const value of [undefined, null, "", "  ", 2]) {
+    assert.throws(() => validateEffect({ ...verdict, channelId: value }, config), /off-channel/);
+    assert.throws(() => validateEffect({ ...draft, repository: value }, config), /off-repository/);
+    for (const channelId of ["C1", "C-OPS"]) {
+      const invalid = { ...verdict, channelId, rootTs: value, sourceRootTs: value };
+      assert.throws(() => validateEffect(invalid, config), /root post/);
+      assert.deepEqual(await reconcileEffect({}, invalid, config), { status: "quarantined", reason: "effect-validation-failed" });
+    }
+  }
 });
 
 test("effect validation is classified and redaction removes every sensitive value", async () => {

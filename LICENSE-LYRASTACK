@@ -2,12 +2,12 @@ MIT + NO CLAUDE License (MITNC-1.0)
 SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 Scope Note for LyraStack:
-This license applies to LyraStack's original additions, extensions, routing and
-verification scripts, documentation, README text, and original visual assets
-created for LyraStack. Upstream pstack files derived from
-https://github.com/cursor/plugins/tree/a19705b938adff9da71d626b13e8c7901370f8ef/pstack
-remain governed by the upstream MIT License preserved intact in LICENSE and
-documented in NOTICE. Community anime character concepts and derivative artwork
+LyraStack as a whole, including its original additions and adaptations across
+the 140 adapted files, is distributed under MITNC-1.0 (LicenseRef-MITNC-1.0).
+The required upstream MIT copyright and permission notice for pstack 0.15.51
+is preserved intact in LICENSE and documented in NOTICE.
+
+Community anime character concepts and derivative artwork
 referenced in visual assets follow their respective creators' licenses
 (CC BY-NC-SA 4.0).
 
