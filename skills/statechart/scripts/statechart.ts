@@ -209,6 +209,11 @@ try {
     } else if ((verdict === 0 || verdict === 1) && fs.existsSync(done)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       try {
+        if (
+          process.platform === "win32" &&
+          fs.lstatSync(dest, { throwIfNoEntry: false })?.isDirectory()
+        )
+          fs.rmdirSync(dest);
         fs.renameSync(done, dest);
       } catch (error) {
         if (codeOf(error) !== "ENOTEMPTY" && codeOf(error) !== "EEXIST") throw error;

@@ -40,10 +40,29 @@ const install = (name: string, checkPkg: string, ...packages: string[]) => {
       return req;
     } catch {}
   }
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "npm_config_allow_scripts"),
+  );
+  let npm = "npm";
+  const prefix: string[] = [];
+  if (process.platform === "win32") {
+    const npmCli = [
+      process.env.npm_execpath,
+      path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"),
+    ].find((cli) => cli && /^npm-cli\.c?js$/i.test(path.basename(cli)) && fs.existsSync(cli));
+    if (npmCli) {
+      npm = process.execPath;
+      prefix.push(npmCli);
+    } else {
+      npm = "npm.cmd";
+    }
+  }
+  const shell = npm === "npm.cmd";
+  const installDir = shell ? `"${dir}"` : dir;
   execFileSync(
-    "npm",
-    ["install", "--prefix", dir, "--no-audit", "--no-fund", "--save-exact", ...packages],
-    { stdio: ["ignore", "pipe", "pipe"] },
+    npm,
+    [...prefix, "install", "--prefix", installDir, "--no-audit", "--no-fund", "--save-exact", ...packages],
+    { env, shell, stdio: ["ignore", "pipe", "pipe"] },
   );
   return createRequire(pkgJson);
 };
