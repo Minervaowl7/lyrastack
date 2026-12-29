@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   buildCompatibilityMap,
   buildLock,
+  listSkillFiles,
   renderReport,
   sha256,
   validateCompatibility,
@@ -17,7 +18,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 test("every locked upstream path has one complete compatibility entry", async () => {
   const lock = JSON.parse(await fs.readFile(path.join(root, "upstream.lock.json"), "utf8"));
   const map = JSON.parse(await fs.readFile(path.join(root, "compatibility/pstack-map.json"), "utf8"));
-  const result = validateCompatibility(lock, map);
+  const skillFiles = await listSkillFiles(root);
+  const result = validateCompatibility(lock, map, undefined, { skillFiles });
   assert.deepEqual(result.errors, []);
   assert.equal(map.entries.length, 643);
   assert.equal(new Set(map.entries.map((entry) => entry.upstreamPath)).size, 643);
@@ -41,6 +43,24 @@ test("every mapped Codex file exists and preserved artifacts match the locked ha
       assert.equal(sha256(content), entry.upstreamSha256, entry.derivedPath);
     }
   }
+});
+
+test("unlisted skill files block compatibility even inside adapted directories", () => {
+  const { lock, map } = fixtureContract();
+  const skillFiles = [
+    "skills/setup-benny/SKILL.md",
+    "skills/setup-benny/agents/openai.yaml",
+    "skills/setup-benny/unlisted.txt",
+    "skills/poteto-mode/references/worker-principles.md",
+    "skills/poteto-mode/references/retired.md",
+    "skills/unknown/agents/openai.yaml",
+  ];
+  const result = validateCompatibility(lock, map, undefined, { skillFiles });
+  assert.deepEqual(result.errors, [
+    "orphan skill file: skills/setup-benny/unlisted.txt",
+    "orphan skill file: skills/poteto-mode/references/retired.md",
+    "orphan skill file: skills/unknown/agents/openai.yaml",
+  ]);
 });
 
 test("new upstream files block promotion until classified", () => {

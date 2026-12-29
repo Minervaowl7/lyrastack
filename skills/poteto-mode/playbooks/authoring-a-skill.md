@@ -4,7 +4,7 @@ Delegation, lifecycle, isolation, history, and capability fallbacks follow `../r
 
 **You own the skill's voice.** Agent-facing prose has a higher bar than human prose; unhelpful sentences become instructions.
 
-1. Use the **skill-creator** skill for authoring `SKILL.md` files.
+1. Write `SKILL.md` manually. State the task, inputs, steps and verification. Set `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for explicit invocation.
 2. Validate the skill: frontmatter has `name` and `description`, referenced files exist, cross-skill links resolve.
 3. Test cases if structural; skip if subjective.
 4. Run **Opening a PR**.

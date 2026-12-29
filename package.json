@@ -9,7 +9,7 @@
     "test": "npm run verify:release",
     "check:panel": "node scripts/check-panel.mjs",
     "test:offline": "node scripts/run-tests.mjs offline",
-    "test:bun": "bun test --cwd skills/poteto-mode/scripts --timeout 30000 check-plan.test.ts watch-pr",
+    "test:bun": "bun test --cwd skills/poteto-mode/scripts --timeout 30000 watch-pr",
     "typecheck": "bun run --cwd skills/poteto-mode/scripts typecheck && npm --prefix skills/statechart/scripts run typecheck",
     "compatibility:check": "node scripts/generate-compatibility-report.mjs --check",
     "verify": "npm run verify:offline",

@@ -8,7 +8,7 @@ Invoked at the end of every other playbook.
 
 **Commits.** Commit liberally. Rebase into small, ordered commits before opening PRs. Each commit is a future PR: landable, ordered to tell the story. Amend when the fix belongs in a just-made commit. New commit when separable. Commit bodies don't restate the subject.
 
-**PRs.** Run `$deslop` over the diff before commit and `$no-comments` before review. Write every PR title, description, and commit body with `$technical-writing`, then apply `$unslop`. Apply every technical-writing layer except Diátaxis.
+**PRs.** Remove unnecessary guards, casts and wrappers from the diff before commit. Run `$no-comments` before review. Write every PR title, description, and commit body with `$technical-writing`, then apply `$unslop`. Apply every technical-writing layer except Diátaxis.
 
 **Titles.** Conventional Commits `type(scope): subject`, no trailing period. Type such as `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`. Scope is the area, such as `pstack` or `poteto-mode`. Subject is short, imperative, and names a real symbol when one carries the change, for example `fix(pstack): retarget opening-a-pr babysit trigger`.
 
@@ -32,4 +32,4 @@ After the sections, attach videos or screenshots when they prove a claim. Full S
 
 **Babysit.** Opening a PR does not start a babysit. Post the URL and keep building. Finish the phase or stack first. Run a separate babysit pass only when the user asks for one after the whole stack exists. A babysit for each new PR stalls the build and spends checks on commits later waves restart. Push back when feedback drifts from intent.
 
-A subagent that opens a PR runs `$deslop` and `$no-comments`. It returns its reviewed artifact to the parent for publication and does not babysit. An Autopilot owner begins its assigned babysit pass after the code-ready report when its brief explicitly authorizes that loop. The ordinary whole-stack wait does not apply to that owner.
+A subagent that opens a PR reviews its diff for the same issues and runs `$no-comments`. It returns its reviewed artifact to the parent for publication and does not babysit. An Autopilot owner begins its assigned babysit pass after the code-ready report when its brief explicitly authorizes that loop. The ordinary whole-stack wait does not apply to that owner.

@@ -56,7 +56,7 @@ Next: [Steer with principle names](./08-principles.md).
 
 Verification scales with the size and risk of the change. A rebase or minor correction gets a fresh verifier; new behavior or a large new diff calls for broader verification. The verdict must match the final patch, including after patch-changing pushes.
 
-[Orchestrate](../../skills/poteto-mode/playbooks/orchestrate.md) is an agentic coordinator for programs that outlive a single session. It assigns bounded work, checks artifacts, and coordinates integration rather than implementing code itself. The old `orch` CLI is removed. Keep ordinary work in the current task; a standing coordinator, separate task, or heartbeat still needs lifecycle authority.
+Use [`$figure-it-out`](../../skills/figure-it-out/SKILL.md) for a cross-cutting task that needs its own playbook. Keep ordinary work in the current task; a standing coordinator, separate task, or heartbeat still needs lifecycle authority.
 
 ## Catch up without changing the work
 

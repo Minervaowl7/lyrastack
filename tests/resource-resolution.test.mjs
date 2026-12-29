@@ -34,8 +34,8 @@ test("a missing installed resource fails with its owning skill", async (context)
     recursive: true,
     filter,
   });
-  await fs.rm(path.join(temporary, "skills/architect/references/design-red-flags.md"));
+  await fs.rm(path.join(temporary, "skills/poteto-mode/references/worker-principles.md"));
 
   const report = await validatePlugin(temporary, { probeBun: false });
-  assert.match(report.errors.join("\n"), /architect.*references\/design-red-flags\.md/);
+  assert.match(report.errors.join("\n"), /poteto-mode.*references\/worker-principles\.md/);
 });

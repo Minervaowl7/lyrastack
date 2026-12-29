@@ -12,6 +12,37 @@ const CLASSIFICATIONS = new Set([
   "provenance-only",
 ]);
 
+const OWNED_SKILL_FILES = new Set([
+  "skills/no-comments/references/comment-sicko-prompt.md",
+  "skills/poteto-mode/references/codex-agent-runtime.md",
+  "skills/poteto-mode/references/poteto-agent-prompt.md",
+  "skills/poteto-mode/references/worker-principles.md",
+  "skills/poteto-mode/scripts/watch-pr/runner.ts",
+  "skills/setup-benny/SKILL.md",
+  "skills/setup-pstack/references/crew.md",
+  "skills/setup-pstack/references/model-profile.md",
+  "skills/setup-pstack/references/providers.md",
+  "skills/setup-pstack/references/workflows.md",
+  "skills/setup-pstack/scripts/manage-agents.mjs",
+  "skills/statechart/scripts/bun.lock",
+]);
+
+export async function listSkillFiles(root) {
+  const files = [];
+  async function visit(directory) {
+    const entries = await fs.readdir(path.join(root, directory), { withFileTypes: true });
+    for (const entry of entries) {
+      const file = `${directory}/${entry.name}`;
+      if (entry.isDirectory() && entry.name === "node_modules") continue;
+      if (entry.isSymbolicLink()) throw new Error(`Refusing symlink in skills: ${file}`);
+      if (entry.isDirectory()) await visit(file);
+      else if (entry.isFile()) files.push(file);
+    }
+  }
+  await visit("skills");
+  return files.sort();
+}
+
 export function sha256(content) {
   return createHash("sha256").update(content).digest("hex");
 }
@@ -153,6 +184,14 @@ export function validateCompatibility(lock, map, upstreamFiles, derived = {}) {
   const errors = [];
   const lockByPath = new Map(lock.files.map((file) => [file.path, file]));
   const mapByPath = new Map();
+
+  const skillFiles = new Set(derived.skillFiles);
+  for (const file of skillFiles) {
+    if (lockByPath.has(file) || OWNED_SKILL_FILES.has(file)) continue;
+    const metadata = file.match(/^skills\/([^/]+)\/agents\/openai\.yaml$/);
+    if (metadata && skillFiles.has(`skills/${metadata[1]}/SKILL.md`)) continue;
+    errors.push(`orphan skill file: ${file}`);
+  }
 
   if (lock.inventory?.fileCount !== lock.files.length) {
     errors.push(`lock inventory count ${lock.inventory?.fileCount} does not match ${lock.files.length} files`);
@@ -391,7 +430,8 @@ export async function main(argv = process.argv.slice(2)) {
   const baseFiles = args["base-derived-dir"]
     ? await inventoryDirectory(path.resolve(args["base-derived-dir"]))
     : undefined;
-  const result = validateCompatibility(lock, map, upstreamFiles, { currentFiles, baseFiles });
+  const skillFiles = await listSkillFiles(path.resolve(args["derived-dir"] ?? root));
+  const result = validateCompatibility(lock, map, upstreamFiles, { currentFiles, baseFiles, skillFiles });
   const report = renderReport(lock, map, result);
 
   if (args.check) {

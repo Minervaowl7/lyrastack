@@ -214,7 +214,8 @@ export function assessSkillCapacity(pluginName, records) {
   return {
     identityLimit: SKILL_IDENTITY_LIMIT,
     evaluated: records.length,
-    status: dropped.length === 0 ? "fits-with-normalized-aliases" : "exceeds-identity-limit",
+    status: dropped.length ? "exceeds-identity-limit"
+      : Object.keys(aliases).length ? "fits-with-normalized-aliases" : "fits-without-aliases",
     aliases,
     dropped,
   };

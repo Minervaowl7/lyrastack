@@ -11,13 +11,13 @@
 <img src="./assets/lyrastack-banner.jpg" alt="LyraStack: pstack x Codex — Multi-Model Harness linking ChatGPT Dragon, Kimi, DeepSeek Whale Maid, and Gemini" width="100%" />
 
 <p>
-  <strong>Codex port of <code>pstack</code> with 61 explicit skills, 23 Poteto playbooks, and 17-role multi-model routing.</strong>
+  <strong>Codex port of <code>pstack</code> with 61 explicit skills, 22 Poteto playbooks, and 17-role multi-model routing.</strong>
 </p>
 
 <p>
   <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.1.3-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.1.3"></a>
   <a href="./UPSTREAM.md"><img src="https://img.shields.io/badge/pstack-0.15.51-22d3ee?style=flat-square&labelColor=0f172a" alt="Upstream pstack 0.15.51"></a>
-  <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2023%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 23 Playbooks"></a>
+  <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-17%20(4%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="17 Workflow Roles"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Codex-Node%20%E2%89%A522.18-38bdf8?style=flat-square&labelColor=0f172a" alt="Runtime Codex CLI and Node 22.18+"></a>
   <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20MIT-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0 and Upstream MIT"></a>
@@ -306,9 +306,9 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 
 ## Workflows and Skills
 
-### Poteto Mode and 23 Playbooks
+### Poteto Mode and 22 Playbooks
 
-Give `$poteto-mode` an outcome and a checkable finish condition. It matches one of 23 playbooks, opens a verifiable checklist, and calls narrower skills only when a step needs them.
+Give `$poteto-mode` an outcome and a checkable finish condition. It matches one of 22 playbooks, opens a verifiable checklist, and calls narrower skills only when a step needs them.
 
 - [`hooks/hooks.json`](./hooks/hooks.json) registers `SessionStart`, `UserPromptSubmit`, `SessionEnd`, and `SubagentStart` hooks keyed by session and project hash with versioned TTL cleanup.
 - `SubagentStart` matches only `^lyrastack-poteto-agent$`. Without installed profiles, the parent includes [`poteto-agent-prompt.md`](./skills/poteto-mode/references/poteto-agent-prompt.md) in generic worker prompts.
@@ -319,13 +319,13 @@ Give `$poteto-mode` an outcome and a checkable finish condition. It matches one 
 - `$arena` dispatches isolated candidates across `arena runners`, requires a rationale naming rejected alternatives, runs an independent cross-family judge from `arena cross-judge pool`, picks the cleanest base, and grafts useful ideas by hand before verifying.
 - `$interrogate` rejects paper rubrics. Reviewers attempt to break the diff with runnable repros and observed failing output. External seats return text proposals, and only findings reproduced by the parent survive.
 
-### 61 Explicit Skills and 23 Playbooks
+### 61 Explicit Skills and 22 Playbooks
 
 Every skill runs explicitly as `$name` (37 workflow skills and 24 engineering principle skills):
 
 | Group | Skills | What They Do |
 | --- | --- | --- |
-| **Entry & Routing** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | Match tasks to 23 playbooks; draft prompts without starting work; design custom playbooks |
+| **Entry & Routing** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | Match tasks to 22 playbooks; draft prompts without starting work; design custom playbooks |
 | **Code Exploration & Framing** | [`$how`](./skills/how/SKILL.md) · [`$why`](./skills/why/SKILL.md) · [`$recall`](./skills/recall/SKILL.md) · [`$reframe`](./skills/reframe/SKILL.md) · [`$teach`](./skills/teach/SKILL.md) · [`$ketchup`](./skills/ketchup/SKILL.md) · [`$ketchup-video`](./skills/ketchup-video/SKILL.md) | Trace runtime flow and design rationale; rebuild context; reframe with verified terms; short subtitled catch-up video |
 | **Design & Parallel Exploration** | [`$architect`](./skills/architect/SKILL.md) · [`$arena`](./skills/arena/SKILL.md) · [`$swarm`](./skills/swarm/SKILL.md) · [`$blast-radius`](./skills/blast-radius/SKILL.md) | Settle types and boundaries before coding; candidate bakeoffs; sharded parallel sweeps; prove blast radius in code |
 | **Build, Tests & Prose Cleanup** | [`$tdd`](./skills/tdd/SKILL.md) · [`$no-comments`](./skills/no-comments/SKILL.md) · [`$no-prose`](./skills/no-prose/SKILL.md) · [`$unslop`](./skills/unslop/SKILL.md) · [`$technical-writing`](./skills/technical-writing/SKILL.md) · [`$typescript-best-practices`](./skills/typescript-best-practices/SKILL.md) · [`$bro`](./skills/bro/SKILL.md) · [`$in-your-own-words`](./skills/in-your-own-words/SKILL.md) · [`$sharpen`](./skills/sharpen/SKILL.md) | Test-first fixes; strip comment and prose slop; turn repeated prose rules into checks; sharpen noisy prompts |
@@ -333,19 +333,19 @@ Every skill runs explicitly as `$name` (37 workflow skills and 24 engineering pr
 | **Setup, Audit & Tooling** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 17-role setup and profiles; dormant Benny polling pack; turn recurring mistakes into structural checks; `decisions.tsv` logs |
 
 <details>
-<summary><strong>Expand all 24 Principle Skills and all 23 Poteto Playbooks</strong></summary>
+<summary><strong>Expand all 24 Principle Skills and all 22 Poteto Playbooks</strong></summary>
 
 #### 24 Principle Skills (`skills/principle-*`)
 
 - **Core**: [`$principle-attack-the-premise`](./skills/principle-attack-the-premise/SKILL.md) · [`$principle-laziness-protocol`](./skills/principle-laziness-protocol/SKILL.md) · [`$principle-foundational-thinking`](./skills/principle-foundational-thinking/SKILL.md) · [`$principle-redesign-from-first-principles`](./skills/principle-redesign-from-first-principles/SKILL.md) · [`$principle-subtract-before-you-add`](./skills/principle-subtract-before-you-add/SKILL.md) · [`$principle-minimize-reader-load`](./skills/principle-minimize-reader-load/SKILL.md) · [`$principle-outcome-oriented-execution`](./skills/principle-outcome-oriented-execution/SKILL.md) · [`$principle-experience-first`](./skills/principle-experience-first/SKILL.md) · [`$principle-exhaust-the-design-space`](./skills/principle-exhaust-the-design-space/SKILL.md) · [`$principle-build-the-lever`](./skills/principle-build-the-lever/SKILL.md)
-- **Architecture**: [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md) (normalized alias) · [`$principle-separate-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md) (normalized alias)
+- **Architecture**: [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-then-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md) · [`$principle-separate-before-serializing-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md)
 - **Verification & Delegation**: [`$principle-prove-it-works`](./skills/principle-prove-it-works/SKILL.md) · [`$principle-fix-root-causes`](./skills/principle-fix-root-causes/SKILL.md) · [`$principle-sequence-verifiable-units`](./skills/principle-sequence-verifiable-units/SKILL.md) · [`$principle-test-behavior-not-implementation`](./skills/principle-test-behavior-not-implementation/SKILL.md) · [`$principle-explain-the-number`](./skills/principle-explain-the-number/SKILL.md) · [`$principle-guard-the-context-window`](./skills/principle-guard-the-context-window/SKILL.md) · [`$principle-never-block-on-the-human`](./skills/principle-never-block-on-the-human/SKILL.md) · [`$principle-encode-lessons-in-structure`](./skills/principle-encode-lessons-in-structure/SKILL.md)
 
-#### 23 Poteto Playbooks (`skills/poteto-mode/playbooks/`)
+#### 22 Poteto Playbooks (`skills/poteto-mode/playbooks/`)
 
 - **Build & Change**: [`feature`](./skills/poteto-mode/playbooks/feature.md) · [`bug-fix`](./skills/poteto-mode/playbooks/bug-fix.md) · [`refactoring`](./skills/poteto-mode/playbooks/refactoring.md) · [`prototype`](./skills/poteto-mode/playbooks/prototype.md) · [`visual-parity`](./skills/poteto-mode/playbooks/visual-parity.md) · [`multi-phase-plan`](./skills/poteto-mode/playbooks/multi-phase-plan.md)
 - **Investigation & Forensics**: [`investigation`](./skills/poteto-mode/playbooks/investigation.md) · [`perf-issue`](./skills/poteto-mode/playbooks/perf-issue.md) · [`hillclimb`](./skills/poteto-mode/playbooks/hillclimb.md) · [`runtime-forensics`](./skills/poteto-mode/playbooks/runtime-forensics.md) · [`trace-forensics`](./skills/poteto-mode/playbooks/trace-forensics.md)
-- **Orchestration & Delivery**: [`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`orchestrate`](./skills/poteto-mode/playbooks/orchestrate.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
+- **Orchestration & Delivery**: [`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
 - **Authoring & Lifecycle**: [`authoring-a-skill`](./skills/poteto-mode/playbooks/authoring-a-skill.md) · [`eval`](./skills/poteto-mode/playbooks/eval.md) · [`session-pickup`](./skills/poteto-mode/playbooks/session-pickup.md) · [`pause-safely`](./skills/poteto-mode/playbooks/pause-safely.md) · [`worktree-cleanup`](./skills/poteto-mode/playbooks/worktree-cleanup.md)
 
 </details>
@@ -363,10 +363,10 @@ LyraStack tracks upstream `pstack 0.15.51` (commit `a19705b9`). [`upstream.lock.
 | Area | Upstream `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
 | --- | --- | --- |
 | **Host & Discovery** | Original host manifest and implicit trigger assumptions | Codex-native `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`; all 61 skills explicit-only (`CODEX`-only) |
-| **Namespace Limit** | 60 skills without a 64-char namespace cap | 61 skills (adds Codex-only `$setup-benny`); 2 long principles get deterministic aliases so zero skills are dropped |
+| **Namespace Limit** | 60 skills without a 64-char namespace cap | 61 skills (adds Codex-only `$setup-benny`), all within the 64-character limit under their canonical names |
 | **Multi-Model Routing** | Single-host defaults | Adds `scripts/routes.mjs` (17 layered roles), `crew.mjs`/`crew-check.mjs` (DSH Crew X MCP), `kimi.mjs` & `panel-cli.mjs` (Kimi Code & Antigravity isolated snapshots) |
 | **Panel Self-Check** | No unified connectivity probe | Adds `scripts/check-panel.mjs` for dry-run or live concurrent probes up to 16 seats with monotonic timing and `reportedModel` receipts |
-| **Orchestration** | Legacy `orch` CLI and queue DB | Removes `orch`; moves orchestration into [`orchestrate.md`](./skills/poteto-mode/playbooks/orchestrate.md) with isolated workspaces or serial fallback |
+| **Orchestration** | Legacy `orch` CLI and queue DB | Uses [`$figure-it-out`](./skills/figure-it-out/SKILL.md) with isolated workspaces or serial fallback |
 | **Windows Hooks & Cache** | Unix-centric hook paths | PowerShell `commandWindows` hooks with stage exit codes 10–14; `watch-pr` installs runtime deps out-of-tree under `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/` |
 | **Benny Automation** | Event-driven assumptions | Bounded polling (`pstack-benny-triage`, `pstack-benny-reproduce`), shipped `PAUSED` until 6 canaries pass and explicit activation is requested |
 
@@ -425,7 +425,7 @@ codex mcp add dsh-crew --env DSH_CREW_MAX_PERMISSION=read-only -- node "/path/to
 <details>
 <summary><strong>3. Develop, Verify, Update &amp; Remove</strong></summary>
 
-Run these in a separate development checkout (requires Node.js `>=22.18`; `watch-pr` and plan-check use [Bun](https://bun.sh/); live TLA+ checks require Java 11+ and TLC 1.7.4; live Lean extraction requires Lean v4.34.1):
+Run these in a separate development checkout (requires Node.js `>=22.18`; `watch-pr` uses [Bun](https://bun.sh/); live TLA+ checks require Java 11+ and TLC 1.7.4; live Lean extraction requires Lean v4.34.1):
 
 ```bash
 (cd skills/poteto-mode/scripts && bun install --frozen-lockfile)

@@ -21,9 +21,6 @@ test("Codex package identity is consistent", () => {
   assert.equal(packageJson.name, "@lyrastack/poteto-mode-tools");
   assert.match(lock, /"name": "@lyrastack\/poteto-mode-tools"/);
   assert.doesNotMatch(lock, /@cursor-skill/);
-  const checker = readFileSync(join(scripts, "check-plan.mjs"), "utf8");
-  assert.doesNotMatch(checker, /grok-4\.6-fast-xhigh|"\/goal"/);
-  assert.match(checker, /configured fast profile/);
 });
 
 test("missing Bun fails before dependency state is created", async () => {
@@ -146,5 +143,4 @@ test("retired orchestration CLI is replaced rather than left as a broken launche
   assert.equal(existsSync(join(scripts, "orch")), false);
   const packageJson = JSON.parse(readFileSync(join(scripts, "package.json"), "utf8"));
   assert.doesNotMatch(JSON.stringify(packageJson.scripts), /\borch\b/);
-  assert.match(readFileSync(join(root, "skills/poteto-mode/playbooks/orchestrate.md"), "utf8"), /codex-agent-runtime\.md/);
 });

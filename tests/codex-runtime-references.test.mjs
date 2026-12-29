@@ -35,6 +35,7 @@ const LEGACY_REVIEW_AUTHOR_ALLOWLIST = new Map([
 async function markdownFiles(directory) {
   const entries = await fs.readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(entries.map(async (entry) => {
+    if (entry.name === "node_modules") return [];
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) return markdownFiles(absolute);
     return entry.isFile() && entry.name.endsWith(".md") ? [absolute] : [];
@@ -47,7 +48,7 @@ test("all skill runtime instructions use the central Codex contract", async () =
   const failures = [];
 
   for (const file of files) {
-    const relative = path.relative(skillsRoot, file);
+    const relative = path.relative(skillsRoot, file).split(path.sep).join("/");
     let content = await fs.readFile(file, "utf8");
     for (const allowed of LEGACY_REVIEW_AUTHOR_ALLOWLIST.get(relative) ?? []) {
       content = content.replace(allowed, "LEGACY_REVIEW_AUTHOR");

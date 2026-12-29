@@ -56,7 +56,7 @@
     <circle cx="46" cy="94" r="4.5" fill="#0284c7"/>
     <text x="60" y="99" fill="#0f172a" font-size="12.5" class="lbl">Codex Host 入口</text>
     <text x="42" y="128" fill="#0284c7" font-size="11.2" class="mono">$poteto-mode · $setup-pstack</text>
-    <text x="42" y="150" fill="#475569" font-size="11.5" class="body">61 显式技能 ($name) · 23 套 Playbooks</text>
+    <text x="42" y="150" fill="#475569" font-size="11.5" class="body">61 显式技能 ($name) · 22 套 Playbooks</text>
     <text x="42" y="170" fill="#475569" font-size="11.5" class="body">可信会话钩子 (Poteto sticky receipt)</text>
     <text x="42" y="190" fill="#64748b" font-size="10.2" class="mono">hooks/scripts/poteto-mode-state.mjs</text>
 

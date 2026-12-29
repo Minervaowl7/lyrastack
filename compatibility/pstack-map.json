@@ -3020,19 +3020,18 @@
     {
       "upstreamPath": "skills/statechart/scripts/statechart.ts",
       "upstreamSha256": "52c00116bfb1a956882f00923c14c88c560a0fb6989953da746447cae25649a6",
-      "classification": "preserved",
+      "classification": "adapted",
       "derivedPath": "skills/statechart/scripts/statechart.ts",
       "preservedInvariants": [
-        "the Statechart implementation or fixture remains byte-identical"
+        "Statechart CLI and rendering behavior remains consistent across Windows and POSIX"
       ],
       "validations": [
-        "statechart",
-        "upstream-hash"
+        "statechart"
       ],
       "refreshDisposition": {
         "upstreamSha256": "52c00116bfb1a956882f00923c14c88c560a0fb6989953da746447cae25649a6",
-        "disposition": "preserved-byte-identical",
-        "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+        "disposition": "adapted-for-windows",
+        "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
       }
     },
     {
@@ -9733,19 +9732,18 @@
     {
       "upstreamPath": "skills/statechart/scripts/test/lean-cli.test.ts",
       "upstreamSha256": "e5b12c3cbb50cf60f8dc2cc90060d3623922ee39b0599062d63443228391b067",
-      "classification": "preserved",
+      "classification": "adapted",
       "derivedPath": "skills/statechart/scripts/test/lean-cli.test.ts",
       "preservedInvariants": [
-        "the Statechart implementation or fixture remains byte-identical"
+        "Statechart CLI and rendering behavior remains consistent across Windows and POSIX"
       ],
       "validations": [
-        "statechart",
-        "upstream-hash"
+        "statechart"
       ],
       "refreshDisposition": {
         "upstreamSha256": "e5b12c3cbb50cf60f8dc2cc90060d3623922ee39b0599062d63443228391b067",
-        "disposition": "preserved-byte-identical",
-        "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+        "disposition": "adapted-for-windows",
+        "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
       }
     },
     {
@@ -10849,19 +10847,18 @@
     {
       "upstreamPath": "skills/statechart/scripts/test/lean-render.test.ts",
       "upstreamSha256": "7dc81448fcf93cd6d73b65158813f7e964cd0ddb54faa684572ffd6dfe0a8576",
-      "classification": "preserved",
+      "classification": "adapted",
       "derivedPath": "skills/statechart/scripts/test/lean-render.test.ts",
       "preservedInvariants": [
-        "the Statechart implementation or fixture remains byte-identical"
+        "Statechart CLI and rendering behavior remains consistent across Windows and POSIX"
       ],
       "validations": [
-        "statechart",
-        "upstream-hash"
+        "statechart"
       ],
       "refreshDisposition": {
         "upstreamSha256": "7dc81448fcf93cd6d73b65158813f7e964cd0ddb54faa684572ffd6dfe0a8576",
-        "disposition": "preserved-byte-identical",
-        "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+        "disposition": "adapted-for-windows",
+        "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
       }
     },
     {
@@ -10921,19 +10918,18 @@
     {
       "upstreamPath": "skills/statechart/scripts/test/pipeline.test.ts",
       "upstreamSha256": "e2f6bc9809abad6036bf9993ab423150e04a4f6e57d0c9d02bddc6099a316803",
-      "classification": "preserved",
+      "classification": "adapted",
       "derivedPath": "skills/statechart/scripts/test/pipeline.test.ts",
       "preservedInvariants": [
-        "the Statechart implementation or fixture remains byte-identical"
+        "Statechart CLI and rendering behavior remains consistent across Windows and POSIX"
       ],
       "validations": [
-        "statechart",
-        "upstream-hash"
+        "statechart"
       ],
       "refreshDisposition": {
         "upstreamSha256": "e2f6bc9809abad6036bf9993ab423150e04a4f6e57d0c9d02bddc6099a316803",
-        "disposition": "preserved-byte-identical",
-        "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+        "disposition": "adapted-for-windows",
+        "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
       }
     },
     {
@@ -14241,8 +14237,8 @@
       "kind": "changed",
       "oldSha256": "5d5feff7d78204c828a8e30d531d23419234a81a7149dc3e48efb08dd770d6c1",
       "newSha256": "52c00116bfb1a956882f00923c14c88c560a0fb6989953da746447cae25649a6",
-      "disposition": "preserved-byte-identical",
-      "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+      "disposition": "adapted-for-windows",
+      "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
     },
     {
       "path": "skills/statechart/scripts/test/lean-attribute.test.ts",
@@ -14257,8 +14253,8 @@
       "kind": "added",
       "oldSha256": null,
       "newSha256": "e5b12c3cbb50cf60f8dc2cc90060d3623922ee39b0599062d63443228391b067",
-      "disposition": "preserved-byte-identical",
-      "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+      "disposition": "adapted-for-windows",
+      "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
     },
     {
       "path": "skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean",
@@ -14753,8 +14749,8 @@
       "kind": "added",
       "oldSha256": null,
       "newSha256": "7dc81448fcf93cd6d73b65158813f7e964cd0ddb54faa684572ffd6dfe0a8576",
-      "disposition": "preserved-byte-identical",
-      "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+      "disposition": "adapted-for-windows",
+      "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
     },
     {
       "path": "skills/statechart/scripts/test/lean-steps.test.ts",
@@ -14777,8 +14773,8 @@
       "kind": "changed",
       "oldSha256": "0f091c3e6e104fd545e113ad437df8d4856618a775073a37d41050ebf663e479",
       "newSha256": "e2f6bc9809abad6036bf9993ab423150e04a4f6e57d0c9d02bddc6099a316803",
-      "disposition": "preserved-byte-identical",
-      "rationale": "Import the reviewed Statechart implementation, test, or fixture verbatim."
+      "disposition": "adapted-for-windows",
+      "rationale": "Keep Statechart behavior across platforms with Windows path, command shim and empty output fixes."
     },
     {
       "path": "skills/statechart/scripts/worker.ts",

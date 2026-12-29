@@ -146,13 +146,14 @@ test("a held lock blocks even a valid change and leaves the active file intact",
   assert.equal(resolve("bug-fix").seats[0].provider, "inherit");
 });
 
-test("every configured role is named in its consuming skill or playbook", (t) => {
+test("every configured role is named in its consuming workflow", (t) => {
   const { run, preset } = fixture(t);
   const keys = Object.keys(run("preview", ...preset).roles);
   const sources = ["how", "why", "reflect", "swarm", "arena", "architect", "interrogate"]
     .map((name) => name + "/SKILL.md")
     .concat(
-      ["feature", "refactoring", "bug-fix", "perf-issue", "hillclimb", "orchestrate"].map(
+      "poteto-mode/references/worker-principles.md",
+      ["feature", "refactoring", "bug-fix", "perf-issue", "hillclimb"].map(
         (name) => "poteto-mode/playbooks/" + name + ".md",
       ),
     )

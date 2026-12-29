@@ -4,18 +4,25 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { listSkillFiles } from "../scripts/generate-compatibility-report.mjs";
+import { listSkillRecords } from "../scripts/validate-plugin.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeRoots = ["skills", "hooks", "automations", "templates"];
+const records = await listSkillRecords(root);
+const commands = [...records.map(({ name }) => name), "add-plugin", "loop", "automate"];
+const legacyCommand = new RegExp(String.raw`(?<![\w./\\-])(?<![a-z]:)/(?:${commands.join("|")})(?![\w/\\-]|\.\w)`, "i");
 const forbidden = [
   [/\.cursor(?:\/|\b)|\.cursor-plugin\//i, "legacy host filesystem contract"],
   [/\bCursor(?:'s)?\b/, "legacy host name"],
   [/\bagent-transcripts\b/i, "private transcript contract"],
   [/\bsubagent_type\b|\brun_in_background\b|\bAskQuestion\b/i, "legacy agent/tool schema"],
-  [/(?:^|\s)\/(?:add-plugin|setup-pstack|poteto-mode|how|why|arena|swarm|interrogate|loop|automate)(?:\s|$)/im, "legacy slash command"],
+  [legacyCommand, "legacy slash command"],
   [/SendSlackMessage|cloud_base_branch|cloud-sleeper/i, "legacy external action contract"],
 ];
 
 async function filesBelow(relative) {
+  if (relative === "skills") return (await listSkillFiles(root)).map((file) => path.join(root, file));
   const files = [];
   async function visit(directory) {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -28,6 +35,13 @@ async function filesBelow(relative) {
   await visit(path.join(root, relative));
   return files;
 }
+
+test("slash commands include every skill but exclude URLs and resource paths", () => {
+  for (const { name } of records) {
+    assert.match(`Run \`/${name}\`.`, legacyCommand);
+    assert.doesNotMatch(`https://example.org/${name} ../${name} C:/${name} /${name}/SKILL.md /${name}.md`, legacyCommand);
+  }
+});
 
 test("active plugin runtime contains no legacy host contracts", async () => {
   const findings = [];

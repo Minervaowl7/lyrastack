@@ -6,9 +6,9 @@ This document explains how the upstream pstack workflows map to Codex. It descri
 
 The plugin manifest is [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json). The local marketplace manifest is [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json). Codex discovers 61 skills under `skills/`. Each skill has `agents/openai.yaml` metadata and sets `allow_implicit_invocation: false`.
 
-Installed identities use the plugin namespace. Prompts use the explicit `$skill-name` form. Two long principle identities receive deterministic registered aliases to fit the 64-character namespaced identity limit. No skill is dropped.
+Installed identities use the plugin namespace. Prompts use the explicit `$skill-name` form. All 61 canonical names fit the 64-character limit including the plugin namespace.
 
-The 23 Poteto Mode playbooks remain ordinary Markdown resources under [`skills/poteto-mode/playbooks/`](../skills/poteto-mode/playbooks/). They are not independently registered skills.
+The 22 Poteto Mode playbooks remain ordinary Markdown resources under [`skills/poteto-mode/playbooks/`](../skills/poteto-mode/playbooks/). They are not independently registered skills.
 
 ## Session lifecycle and hook trust
 
@@ -57,7 +57,7 @@ Connectors, browser or app control, issue trackers, chat systems, review APIs, m
 
 `$interrogate` prioritizes executable bug evidence over a paper scoring rubric. Workers submit reproducible findings; the parent independently reruns them against the reviewed code and reports verified findings, rejected claims, and checks that remain blocked. Requested model diversity still needs live evidence. A plan without code calls for a spike or prototype rather than invented runtime certainty.
 
-The orchestrate playbook uses a coordinator that assigns bounded work, checks worker results, and integrates through authorized lanes. It no longer depends on the removed `orch` CLI or its queue database. Shared writers still need isolation, and child reports never authorize a merge. Autopilot-stack is autopilot without merging: independent changes stay independent; a PR stacks only on a real dependency. Verification effort scales with change size, and a later rebase or minor correction gets a fresh verifier while new behavior or a large diff triggers broader review. The verdict must cover the final patch.
+Use `$figure-it-out` for cross-cutting work without a matching playbook. Shared writers still need isolation, and child reports never authorize a merge. Autopilot-stack is autopilot without merging: independent changes stay independent; a PR stacks only on a real dependency. Verification effort scales with change size, and a later rebase or minor correction gets a fresh verifier while new behavior or a large diff triggers broader review. The verdict must cover the final patch.
 
 ## Formal verification and statecharts
 
@@ -69,7 +69,7 @@ The orchestrate playbook uses a coordinator that assigns bounded work, checks wo
 
 ## Script dependencies and verification
 
-Plugin discovery and the basic Node.js tests do not require Bun. Install dependencies in both `skills/poteto-mode/scripts/` and `skills/statechart/scripts/` with `bun install --frozen-lockfile`, then run `npm test` from the repository root for the release suite. `npm run verify:offline` is a narrower gate, not installation proof. Watch-PR and plan-check scripts still use Bun; the legacy orchestrator is removed. Offline statechart fixtures do not establish live TLC correctness.
+Plugin discovery and the basic Node.js tests do not require Bun. Install dependencies in both `skills/poteto-mode/scripts/` and `skills/statechart/scripts/` with `bun install --frozen-lockfile`, then run `npm test` from the repository root for the release suite. `npm run verify:offline` is a narrower gate, not installation proof. Watch-PR uses Bun. Offline statechart fixtures do not establish live TLC correctness.
 
 When a runtime or verifier is unavailable, validation must report the missing capability. A workflow that needs it must use its declared fallback or stop. The current environment is Codex CLI `0.167.0-alpha.4`; this document does not claim an installed smoke run succeeded.
 

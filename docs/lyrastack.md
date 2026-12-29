@@ -1,6 +1,6 @@
 # LyraStack
 
-LyraStack 基于 pstack-for-codex 0.7.0。它保留 61 个技能和 23 份 Poteto 工作流程。插件、两个可选代理和安装记录使用独立名称。旧插件的代理、收据和 agystack 配置不需要迁移或删除。
+LyraStack 基于 pstack-for-codex 0.7.0。它保留 61 个技能和 22 份 Poteto 工作流程。插件、两个可选代理和安装记录使用独立名称。旧插件的代理、收据和 agystack 配置不需要迁移或删除。
 
 ## 首次使用
 

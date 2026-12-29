@@ -11,13 +11,13 @@
 <img src="./assets/lyrastack-banner.jpg" alt="LyraStack: pstack x Codex — ChatGPT 龙娘、Kimi 娘、DeepSeek 大肥鱼与 Gemini 娘一键连通全家桶 Harness" width="100%" />
 
 <p>
-  <strong>Codex 版 <code>pstack</code>：61 个显式技能、23 套 Poteto 工作流，外加 17 席本地多模型路由。</strong>
+  <strong>Codex 版 <code>pstack</code>：61 个显式技能、22 套 Poteto 工作流，外加 17 席本地多模型路由。</strong>
 </p>
 
 <p>
   <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.1.3-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.1.3"></a>
   <a href="./UPSTREAM.md"><img src="https://img.shields.io/badge/pstack-0.15.51-22d3ee?style=flat-square&labelColor=0f172a" alt="Upstream pstack 0.15.51"></a>
-  <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2023%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 23 Playbooks"></a>
+  <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-17%20(4%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="17 Workflow Roles"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Codex-Node%20%E2%89%A522.18-38bdf8?style=flat-square&labelColor=0f172a" alt="Runtime Codex CLI and Node 22.18+"></a>
   <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20MIT-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0 and Upstream MIT"></a>
@@ -298,7 +298,7 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 
 ## 工作流与技能
 
-### Poteto Mode 与 23 套 Playbook
+### Poteto Mode 与 22 套 Playbook
 
 给 `$poteto-mode` 一个明确目标和验收标准，它会先挑出匹配的 Playbook，把步骤拉成清单，用到哪个窄技能再调哪个，不会上来就乱改文件。
 
@@ -312,13 +312,13 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 
 `$interrogate` 不看口头点评。每个审查席位必须交出能跑通的复现命令和实际报错输出，风格吐槽和没跑过的猜测一律丢掉。外部席位只回文本方案，父代理在本地隔离环境亲手复跑出问题，才算有效缺陷。
 
-### 61 个显式技能与 23 套 Playbook
+### 61 个显式技能与 22 套 Playbook
 
 全部 61 个技能包含 37 个工作流技能和 24 条工程原则技能，统一用 `$name` 调用：
 
 | 分组 | 技能 | 用途 |
 | --- | --- | --- |
-| **入口与路由** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | 路由 23 套 Playbook，只给提示词不开工，给复杂迁移定流程 |
+| **入口与路由** | [`$poteto-mode`](./skills/poteto-mode/SKILL.md) · [`$poteto-help`](./skills/poteto-help/SKILL.md) · [`$figure-it-out`](./skills/figure-it-out/SKILL.md) | 路由 22 套 Playbook，只给提示词不开工，给复杂迁移定流程 |
 | **代码理解与问题梳理** | [`$how`](./skills/how/SKILL.md) · [`$why`](./skills/why/SKILL.md) · [`$recall`](./skills/recall/SKILL.md) · [`$reframe`](./skills/reframe/SKILL.md) · [`$teach`](./skills/teach/SKILL.md) · [`$ketchup`](./skills/ketchup/SKILL.md) · [`$ketchup-video`](./skills/ketchup-video/SKILL.md) | 查清实现和历史原因，重建上下文，用准确术语重写问题，做带字幕回顾视频 |
 | **设计与并行探索** | [`$architect`](./skills/architect/SKILL.md) · [`$arena`](./skills/arena/SKILL.md) · [`$swarm`](./skills/swarm/SKILL.md) · [`$blast-radius`](./skills/blast-radius/SKILL.md) | 写代码前定接口和边界，多候选竞标嫁接，分片并行探索，跑代码核查影响范围 |
 | **实现、测试与文档清理** | [`$tdd`](./skills/tdd/SKILL.md) · [`$no-comments`](./skills/no-comments/SKILL.md) · [`$no-prose`](./skills/no-prose/SKILL.md) · [`$unslop`](./skills/unslop/SKILL.md) · [`$technical-writing`](./skills/technical-writing/SKILL.md) · [`$typescript-best-practices`](./skills/typescript-best-practices/SKILL.md) · [`$bro`](./skills/bro/SKILL.md) · [`$in-your-own-words`](./skills/in-your-own-words/SKILL.md) · [`$sharpen`](./skills/sharpen/SKILL.md) | 先写失败测试再修，删废话注释和 AI 腔，把重复规矩改成校验脚本，打磨提示词 |
@@ -326,21 +326,21 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 | **配置、复盘与工具** | [`$setup-pstack`](./skills/setup-pstack/SKILL.md) · [`$setup-benny`](./skills/setup-benny/SKILL.md) · [`$correct`](./skills/correct/SKILL.md) · [`$reflect`](./skills/reflect/SKILL.md) · [`$automate-me`](./skills/automate-me/SKILL.md) · [`$show-me-your-work`](./skills/show-me-your-work/SKILL.md) · [`$make-bot-ui`](./skills/make-bot-ui/SKILL.md) | 17 席配置和代理管理，休眠态 Benny 轮询包，把常犯错误固化进检查，`decisions.tsv` 决策记录 |
 
 <details>
-<summary><strong>展开查看全部 24 条工程原则技能与 23 套 Poteto Playbooks</strong></summary>
+<summary><strong>展开查看全部 24 条工程原则技能与 22 套 Poteto Playbooks</strong></summary>
 
 #### 24 条工程原则技能（`skills/principle-*`）
 
 | 分类 | 技能 |
 | --- | --- |
 | **核心思维** | [`$principle-attack-the-premise`](./skills/principle-attack-the-premise/SKILL.md) · [`$principle-laziness-protocol`](./skills/principle-laziness-protocol/SKILL.md) · [`$principle-foundational-thinking`](./skills/principle-foundational-thinking/SKILL.md) · [`$principle-redesign-from-first-principles`](./skills/principle-redesign-from-first-principles/SKILL.md) · [`$principle-subtract-before-you-add`](./skills/principle-subtract-before-you-add/SKILL.md) · [`$principle-minimize-reader-load`](./skills/principle-minimize-reader-load/SKILL.md) · [`$principle-outcome-oriented-execution`](./skills/principle-outcome-oriented-execution/SKILL.md) · [`$principle-experience-first`](./skills/principle-experience-first/SKILL.md) · [`$principle-exhaust-the-design-space`](./skills/principle-exhaust-the-design-space/SKILL.md) · [`$principle-build-the-lever`](./skills/principle-build-the-lever/SKILL.md) |
-| **架构纪律** | [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md)（64 字符别名） · [`$principle-separate-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md)（64 字符别名） |
+| **架构纪律** | [`$principle-model-the-domain`](./skills/principle-model-the-domain/SKILL.md) · [`$principle-boundary-discipline`](./skills/principle-boundary-discipline/SKILL.md) · [`$principle-type-system-discipline`](./skills/principle-type-system-discipline/SKILL.md) · [`$principle-make-operations-idempotent`](./skills/principle-make-operations-idempotent/SKILL.md) · [`$principle-migrate-callers-then-delete-legacy-apis`](./skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md) · [`$principle-separate-before-serializing-shared-state`](./skills/principle-separate-before-serializing-shared-state/SKILL.md) |
 | **验证与协作** | [`$principle-prove-it-works`](./skills/principle-prove-it-works/SKILL.md) · [`$principle-fix-root-causes`](./skills/principle-fix-root-causes/SKILL.md) · [`$principle-sequence-verifiable-units`](./skills/principle-sequence-verifiable-units/SKILL.md) · [`$principle-test-behavior-not-implementation`](./skills/principle-test-behavior-not-implementation/SKILL.md) · [`$principle-explain-the-number`](./skills/principle-explain-the-number/SKILL.md) · [`$principle-guard-the-context-window`](./skills/principle-guard-the-context-window/SKILL.md) · [`$principle-never-block-on-the-human`](./skills/principle-never-block-on-the-human/SKILL.md) · [`$principle-encode-lessons-in-structure`](./skills/principle-encode-lessons-in-structure/SKILL.md) |
 
-#### 23 套 Poteto Playbooks（`skills/poteto-mode/playbooks/`）
+#### 22 套 Poteto Playbooks（`skills/poteto-mode/playbooks/`）
 
 - **开发与重构**：[`feature`](./skills/poteto-mode/playbooks/feature.md) · [`bug-fix`](./skills/poteto-mode/playbooks/bug-fix.md) · [`refactoring`](./skills/poteto-mode/playbooks/refactoring.md) · [`prototype`](./skills/poteto-mode/playbooks/prototype.md) · [`visual-parity`](./skills/poteto-mode/playbooks/visual-parity.md) · [`multi-phase-plan`](./skills/poteto-mode/playbooks/multi-phase-plan.md)
 - **性能与取证**：[`investigation`](./skills/poteto-mode/playbooks/investigation.md) · [`perf-issue`](./skills/poteto-mode/playbooks/perf-issue.md) · [`hillclimb`](./skills/poteto-mode/playbooks/hillclimb.md) · [`runtime-forensics`](./skills/poteto-mode/playbooks/runtime-forensics.md) · [`trace-forensics`](./skills/poteto-mode/playbooks/trace-forensics.md)
-- **编排与交付**：[`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`orchestrate`](./skills/poteto-mode/playbooks/orchestrate.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
+- **编排与交付**：[`autonomous-run`](./skills/poteto-mode/playbooks/autonomous-run.md) · [`autopilot-full`](./skills/poteto-mode/playbooks/autopilot-full.md) · [`autopilot-stack`](./skills/poteto-mode/playbooks/autopilot-stack.md) · [`babysit`](./skills/poteto-mode/playbooks/babysit.md) · [`shipping`](./skills/poteto-mode/playbooks/shipping.md) · [`opening-a-pr`](./skills/poteto-mode/playbooks/opening-a-pr.md)
 - **技能研发与会话**：[`authoring-a-skill`](./skills/poteto-mode/playbooks/authoring-a-skill.md) · [`eval`](./skills/poteto-mode/playbooks/eval.md) · [`session-pickup`](./skills/poteto-mode/playbooks/session-pickup.md) · [`pause-safely`](./skills/poteto-mode/playbooks/pause-safely.md) · [`worktree-cleanup`](./skills/poteto-mode/playbooks/worktree-cleanup.md)
 
 </details>
@@ -358,10 +358,10 @@ LyraStack 追着上游 `pstack 0.15.51`（commit `a19705b9`）维护，643 个�
 | 项目 | 上游 `pstack` (`0.15.51`) | LyraStack (`0.1.3`) |
 | --- | --- | --- |
 | **宿主与清单** | 原宿主清单与隐式触发假设 | Codex 原生 `.codex-plugin/plugin.json` 和 `.agents/plugins/marketplace.json`，61 个技能全部显式触发（`CODEX`-only） |
-| **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），两条超长原则用确定性短别名映射，不删技能 |
+| **技能数量与别名** | 60 个技能，无 64 字符命名空间限制 | 61 个技能（新增 Codex 专属 `$setup-benny`），所有技能的完整名称加上命名空间均在 64 字符以内 |
 | **多模型调度** | 单宿主模型配置 | 新增 `scripts/routes.mjs`（17 席分层路由）、`crew.mjs`/`crew-check.mjs`（DSH Crew X MCP）、`kimi.mjs` 和 `panel-cli.mjs`（Kimi Code 与 Antigravity 独立快照） |
 | **连通性自检** | 无统一面板自检 | 新增 `scripts/check-panel.mjs`，并发实测最多 16 席，输出单调计时和 `reportedModel` 回执 |
-| **编排方式** | 依赖旧 `orch` CLI 和队列库 | 移除 `orch` CLI，改由 [`orchestrate.md`](./skills/poteto-mode/playbooks/orchestrate.md) 按隔离工作区或串行流程协调 |
+| **编排方式** | 依赖旧 `orch` CLI 和队列库 | 移除 `orch` CLI，改由 [`$figure-it-out`](./skills/figure-it-out/SKILL.md) 按隔离工作区或串行流程协调 |
 | **Windows 钩子与缓存** | Unix 风格脚本假设 | 补齐 PowerShell `commandWindows` 钩子和 10–14 退出码，`watch-pr` 依赖外置到 `${XDG_CACHE_HOME:-$HOME/.cache}/lyrastack/poteto-mode-tools/`，不破坏插件指纹 |
 | **Benny 自动化** | 事件驱动假设 | 改为有界轮询（`pstack-benny-triage`、`pstack-benny-reproduce`），默认 `PAUSED`，过完 6 项金丝雀验证并单独授权后才能启用 |
 
@@ -420,7 +420,7 @@ codex mcp add dsh-crew --env DSH_CREW_MAX_PERMISSION=read-only -- node "/path/to
 <details>
 <summary><strong>3. 本地开发、测试与插件更新/卸载</strong></summary>
 
-以下命令只用于独立的开发检出目录。需要 Node.js `>=22.18`，`watch-pr` 和计划检查脚本用 [Bun](https://bun.sh/)。实时 TLA+ 检查需要 Java 11+ 和 TLC 1.7.4，Lean 证明提取需要 Lean v4.34.1，按需装就行：
+以下命令只用于独立的开发检出目录。需要 Node.js `>=22.18`，`watch-pr` 使用 [Bun](https://bun.sh/)。实时 TLA+ 检查需要 Java 11+ 和 TLC 1.7.4，Lean 证明提取需要 Lean v4.34.1，按需装就行：
 
 ```bash
 # 安装脚本子包锁定依赖（仅限开发检出目录）
