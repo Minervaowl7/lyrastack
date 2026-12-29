@@ -43,10 +43,10 @@ test("hook manifest uses current Codex events and exact Poteto matcher", async (
   assert.equal(manifest.hooks.SessionStart[0].matcher, "resume|compact");
   assert.equal(manifest.hooks.SubagentStart[0].matcher, "^lyrastack-poteto-agent$");
   assert.match(manifest.hooks.UserPromptSubmit[0].hooks[0].command, /\$PLUGIN_ROOT/);
-  for (const [group] of Object.values(manifest.hooks)) {
+  for (const [event, [group]] of Object.entries(manifest.hooks)) {
     const [hook] = group.hooks;
     assert.match(hook.commandWindows, /PLUGIN_ROOT/);
-    assert.equal(hook.timeout, 5);
+    assert.equal(hook.timeout, event === "SessionEnd" ? 3 : 5);
   }
   assert.equal("matcher" in manifest.hooks.UserPromptSubmit[0], false);
 });

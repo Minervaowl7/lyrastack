@@ -15,7 +15,7 @@
 </p>
 
 <p>
-  <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.2.0-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.2.0"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="https://img.shields.io/badge/LyraStack-v0.2.1-ffd43b?style=flat-square&labelColor=0f172a" alt="Version v0.2.1"></a>
   <a href="./UPSTREAM.md"><img src="https://img.shields.io/badge/pstack-0.15.51-22d3ee?style=flat-square&labelColor=0f172a" alt="Upstream pstack 0.15.51"></a>
   <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-10%20(3%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="10 Workflow Roles"></a>
@@ -370,7 +370,7 @@ Every skill runs explicitly as `$name` (37 workflow skills and 24 engineering pr
 
 LyraStack tracks upstream `pstack 0.15.51` (commit `a19705b9`). [`upstream.lock.json`](./upstream.lock.json) and [`compatibility/report.md`](./compatibility/report.md) record SHA-256 hashes and migration status for all 643 upstream files:
 
-| Area | Upstream `pstack` (`0.15.51`) | LyraStack (`0.2.0`) |
+| Area | Upstream `pstack` (`0.15.51`) | LyraStack (`0.2.1`) |
 | --- | --- | --- |
 | **Host & Discovery** | Original host manifest and implicit trigger assumptions | Codex-native `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`; all 61 skills explicit-only (`CODEX`-only) |
 | **Namespace Limit** | 60 skills without a 64-char namespace cap | 61 skills (adds Codex-only `$setup-benny`), all within the 64-character limit using canonical names, including principles, without aliases |

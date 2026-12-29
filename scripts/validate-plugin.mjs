@@ -230,6 +230,9 @@ export async function validateHooks(root) {
           errors.push("invalid command hook or timeout for " + event);
           continue;
         }
+        if (event === "SessionEnd" && "timeout" in hook && hook.timeout > 3) {
+          errors.push("SessionEnd hook timeout exceeds Codex 3s ceiling");
+        }
         for (const field of ["command", "commandWindows"]) {
           if (field === "commandWindows" && !(field in hook)) continue;
           const command = hook[field];

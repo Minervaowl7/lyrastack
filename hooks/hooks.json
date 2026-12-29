@@ -35,7 +35,7 @@
             "type": "command",
             "command": "node \"$PLUGIN_ROOT/hooks/scripts/poteto-mode-state.mjs\"",
             "commandWindows": "if (!$env:PLUGIN_ROOT) { exit 10 }; try { node.exe \"$env:PLUGIN_ROOT\\hooks\\scripts\\poteto-mode-state.mjs\" 2>$null; exit $LASTEXITCODE } catch { exit 11 }",
-            "timeout": 5
+            "timeout": 3
           }
         ]
       }

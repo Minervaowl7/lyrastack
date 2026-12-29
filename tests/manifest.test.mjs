@@ -52,6 +52,10 @@ test("hooks require command arrays, valid timeouts and real scripts under the pl
   }
   await fs.writeFile(path.join(dir, "hooks/test file.mjs"), "");
   assert.deepEqual(await validate(config(hook)), []);
+  assert.match(
+    (await validate({ hooks: { SessionEnd: [{ hooks: [{ ...hook, timeout: 4 }] }] } })).join(),
+    /SessionEnd.*3s/,
+  );
   for (const malformed of [{}, { hooks: [] }, { hooks: { SessionStart: [{}] } },
     ...[{ type: "other" }, { command: " " }, { commandWindows: 1 }, { timeout: 0 }, { timeout: "1" }]
       .map((patch) => config({ ...hook, ...patch }))]) assert.ok((await validate(malformed)).length);

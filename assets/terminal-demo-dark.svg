@@ -38,7 +38,7 @@
   <text x="26" y="72" fill="#2dd4bf" class="mono">❯</text>
   <text x="44" y="72" fill="#e2e8f0" class="mono">codex plugin marketplace add https://github.com/Minervaowl7/lyrastack &amp;&amp; codex plugin add lyrastack@lyrastack-local</text>
   <text x="44" y="96" fill="#34d399" class="mono">✓</text>
-  <text x="62" y="96" fill="#94a3b8" class="mono">Installed lyrastack@lyrastack-local (v0.2.0 · 61 explicit skills · 22 playbooks · 10 workflow roles)</text>
+  <text x="62" y="96" fill="#94a3b8" class="mono">Installed lyrastack@lyrastack-local (v0.2.1 · 61 explicit skills · 22 playbooks · 10 workflow roles)</text>
 
   <text x="26" y="130" fill="#ffd43b" class="mono">❯</text>
   <text x="44" y="130" fill="#e2e8f0" class="mono">node scripts/check-panel.mjs --live</text>
