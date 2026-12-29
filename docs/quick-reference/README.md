@@ -1,12 +1,12 @@
 # LyraStack 技能速查
 
-[返回首页](../../README.md) · [English](./README_EN.md) · [交互版单文件](./index.html)
+[返回首页](../../README.md) · [English](./README_EN.md) · [打开在线速查](https://minervaowl7.github.io/lyrastack/) · [离线交互版](./index.html)
 
-打开[交互速查](./index.html)，在 **按任务找** 里选“读懂项目”或“修复报错”等任务。填入自己的情况，检查下方的提示词，然后点 **复制提示词**，粘贴到 Codex 对话里发送。
+在 **按任务找** 里选“读懂项目”或“修复报错”等任务。填入自己的情况，检查下方的提示词，然后点 **复制提示词**，粘贴到 Codex 对话里发送。
 
 不知道技能名？按 `/` 搜“怎么写测试”或“帮我审查代码”。也可以选 **不知道选哪个**，让 Codex 先推荐一个入口。
 
-**离线使用**　在 GitHub 打开 `index.html`，点 **Download raw file**，用浏览器打开下载的文件。已有本地仓库时直接打开 `docs/quick-reference/index.html`。无需启动服务或安装依赖。
+**离线使用**　在[在线速查](https://minervaowl7.github.io/lyrastack/)的 **安装与帮助** 里点 **下载离线版**，用浏览器打开下载的文件。也可以在 GitHub 打开 [`index.html`](./index.html)，点 **Download raw file**。已有本地仓库时直接打开 `docs/quick-reference/index.html`。无需启动服务或安装依赖。
 
 ## 先选一个入口
 
@@ -21,7 +21,7 @@
 
 `$poteto-mode` 是简写。遇到同名插件时用完整名称，例如 `$lyrastack:poteto-mode`。交互版按 `P` 切换写法，按 `T` 切换主题，按 `?` 看安装步骤。图里的连线是搭配建议。复制不会执行命令。
 
-[![按任务选提示词，填写情况并查看验收方法](./atlas.webp)](./index.html)
+[![按任务选提示词，填写情况并查看验收方法](./atlas.webp)](https://minervaowl7.github.io/lyrastack/)
 
 <details>
 <summary><strong>用好这 12 个任务模板</strong></summary>

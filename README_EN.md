@@ -8,16 +8,16 @@
 <p align="center"><strong>LyraStack is a fork of <a href="./UPSTREAM.md">pstack</a> reworked for Codex.</strong><br>Have Poteto reproduce the bug. Ask other models what the fix missed.</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.0"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.1"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>
 
-<p align="center"><a href="./README.md">中文</a> · <strong>English</strong>　<a href="#install">Install</a> · <a href="#poteto-mode">Poteto</a> · <a href="#meet-the-review-panel">Cast</a> · <a href="./docs/quick-reference/README_EN.md">Guide</a></p>
+<p align="center"><a href="./README.md">中文</a> · <strong>English</strong>　<a href="#install">Install</a> · <a href="#poteto-mode">Poteto</a> · <a href="#meet-the-review-panel">Cast</a> · <a href="https://minervaowl7.github.io/lyrastack/">Online guide in Chinese</a></p>
 
 ## Install
 
-You'll need a Codex CLI with `codex plugin`, read access to the repository, and Node.js 22.18 or later. If an older pstack plugin is active, disable it first to avoid duplicate triggers.
+You'll need a Codex CLI with `codex plugin` and Node.js 22.18 or later. If an older pstack plugin is active, disable it first to avoid duplicate triggers.
 
 <details>
 <summary><strong>Ask Codex to install it</strong></summary>
@@ -107,7 +107,9 @@ Poteto picks the [bug fix playbook](./skills/poteto-mode/playbooks/bug-fix.md). 
 
 All [61 skills](./skills/) require explicit invocation, including [24 engineering principles](./docs/guide/08-principles.md). Poteto selects a sequence of steps from [22 playbooks](./skills/poteto-mode/playbooks/).
 
-Unsure which skill to use? Try the [quick reference](./docs/quick-reference/README_EN.md) or ask [`$poteto-help`](./skills/poteto-help/SKILL.md). Download the [interactive guide in Chinese](./docs/quick-reference/index.html) and open it in a browser. Choose one of 12 tasks, add your details and copy the prompt. Each task explains what to verify.
+Unsure which skill to use? Open the [online guide in Chinese](https://minervaowl7.github.io/lyrastack/) or ask [`$poteto-help`](./skills/poteto-help/SKILL.md). Choose one of 12 tasks, add your details and copy the prompt. Each task explains what to verify.
+
+[Skill index](./docs/quick-reference/README_EN.md) · [Offline guide in Chinese](./docs/quick-reference/index.html)
 
 ## Meet the review panel
 

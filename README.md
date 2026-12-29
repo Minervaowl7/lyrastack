@@ -8,16 +8,16 @@
 <p align="center"><strong>LyraStack 是为 Codex 深度定制的 <a href="./UPSTREAM.md">pstack</a> 二改。</strong><br>用 Poteto 修 bug，按需请其他模型审补丁。</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.0"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.1"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>
 
-<p align="center"><strong>中文</strong> · <a href="./README_EN.md">English</a>　<a href="#安装">安装</a> · <a href="#poteto-mode">Poteto</a> · <a href="#模型娘与-harness">模型娘</a> · <a href="./docs/quick-reference/README.md">速查</a></p>
+<p align="center"><strong>中文</strong> · <a href="./README_EN.md">English</a>　<a href="#安装">安装</a> · <a href="#poteto-mode">Poteto</a> · <a href="#模型娘与-harness">模型娘</a> · <a href="https://minervaowl7.github.io/lyrastack/">在线速查</a></p>
 
 ## 安装
 
-准备好支持 `codex plugin` 的 Codex CLI、Node.js 22.18+ 和仓库读取权限。已启用旧版 pstack 的话，先停用它。
+准备好支持 `codex plugin` 的 Codex CLI 和 Node.js 22.18+。已启用旧版 pstack 的话，先停用它。
 
 <details>
 <summary><strong>复制给 Codex，让它帮你安装</strong></summary>
@@ -102,7 +102,9 @@ Poteto 会选[修复流程](./skills/poteto-mode/playbooks/bug-fix.md)，先证�
 
 [61 个技能](./skills/) 都需要显式调用，其中包括 [24 个工程原则](./docs/guide/08-principles.md)。[22 套 Playbook](./skills/poteto-mode/playbooks/) 是 Poteto 按任务挑选的步骤。
 
-拿不准用哪个？打开[技能速查](./docs/quick-reference/README.md)，从 12 个常用任务里选一项，也可以直接问 [`$poteto-help`](./skills/poteto-help/SKILL.md)。[离线交互版](./docs/quick-reference/index.html) 下载后用浏览器打开，能填入自己的情况、复制提示词并查看验收方法。
+拿不准用哪个？打开[在线速查](https://minervaowl7.github.io/lyrastack/)，从 12 个常用任务里选一项，填入自己的情况，复制提示词并查看验收方法。也可以直接问 [`$poteto-help`](./skills/poteto-help/SKILL.md)。
+
+[技能索引](./docs/quick-reference/README.md) · [离线交互版](./docs/quick-reference/index.html)
 
 ## 模型娘与 Harness
 

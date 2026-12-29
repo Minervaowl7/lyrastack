@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="按开发任务查找 LyraStack 的 Codex 技能、工作流和模型通道，填写项目情况，复制提示词。支持下载后离线使用。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e99221' d='M18 0l2 11 12 2-13 5-5 14-2-13-12-1 13-6z'/%3E%3Cpath d='M12 19l7-7' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
 <title>LyraStack · Codex 技能速查</title>
 <style>
 :root {
@@ -2890,6 +2892,8 @@ code {
   color: var(--text-muted);
 }
 
+.guide-links {display:flex;flex-wrap:wrap;column-gap:18px;margin-top:3px;}
+
 .onboard-strip {
   padding: 12px 14px;
   border-radius: 10px;
@@ -3975,6 +3979,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,
       <div>
         <h2 id="shortcuts-modal-title" class="modal-title">安装与帮助</h2>
         <p class="modal-sub" id="modal-sub"></p>
+        <nav class="guide-links" aria-label="速查与项目">
+          <a class="text-action" id="guide-format" href="./index.html" download="lyrastack-quick-reference.html">下载离线版</a>
+          <a class="text-action" href="https://github.com/Minervaowl7/lyrastack" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        </nav>
       </div>
       <button class="icon-close" id="close-shortcuts" type="button" aria-label="关闭弹窗">×</button>
     </div>
@@ -4013,7 +4021,7 @@ node scripts/routes.mjs preview --preset portable
     <div class="onboard-strip">
       <div class="onboard-line" id="modal-profile-tip"></div>
       <div class="onboard-line">先在“按任务找”选择任务，补充具体情况。点“复制提示词”，回到 Codex 粘贴后再发送。按 <code>/</code> 搜任务、技能或模型通道。图中的连线是建议搭配。</div>
-      <div class="onboard-line">收藏、主题、前缀和手动勾选的清单保存在当前浏览器。最近复制的内容只留在当前标签页会话中。页面不检查安装状态，不发送请求。</div>
+      <div class="onboard-line">收藏、主题、前缀和手动勾选的清单保存在当前浏览器。最近复制的 6 条提示词只保留在当前标签页会话中，可随时清空。页面不上传填写的内容，也不检查本机安装状态。</div>
       <div class="onboard-line">在本地文件中，定位按钮复制以 <code>#</code> 开头的页面位置。把它接在同一份速查页的地址后即可跳转。</div>
     </div>
     </details>
@@ -4148,7 +4156,7 @@ SOFTWARE.</pre>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="catalog">
 {
-  "meta": {"name": "LyraStack", "version": "0.3.0", "upstreamRepo": "cursor/plugins/pstack", "upstreamVersion": "0.15.51", "upstreamCommit": "a19705b938adff9da71d626b13e8c7901370f8ef"},
+  "meta": {"name": "LyraStack", "version": "0.3.1", "upstreamRepo": "cursor/plugins/pstack", "upstreamVersion": "0.15.51", "upstreamCommit": "a19705b938adff9da71d626b13e8c7901370f8ef"},
   "runtimeProfiles": [
     {"id": "short", "label": "简写", "short": "$skill", "cmdPrefix": "$", "notes": "同时安装多个同名技能时，可切换到完整名称。", "modelsPath": "~/.lyrastack/config.json", "installCmd": "codex plugin marketplace add https://github.com/Minervaowl7/lyrastack\ncodex plugin add lyrastack@lyrastack-local\ncodex plugin list --json", "stickyTip": "可信 Hook 返回 Poteto sticky receipt 时，模式才能在当前项目和会话中跨轮生效。"},
     {"id": "full", "label": "全名", "short": "$lyrastack:skill", "cmdPrefix": "$lyrastack:", "notes": "完整名称明确指定 LyraStack 插件。", "modelsPath": "~/.lyrastack/config.json", "installCmd": "codex plugin marketplace add https://github.com/Minervaowl7/lyrastack\ncodex plugin add lyrastack@lyrastack-local\ncodex plugin list --json", "stickyTip": "可信 Hook 返回 Poteto sticky receipt 时，模式才能在当前项目和会话中跨轮生效。"}
@@ -4461,7 +4469,7 @@ SOFTWARE.</pre>
     {"id": "agy-neon", "avatar": "gemini-star", "name": "Gemini 娘", "driver": "Antigravity", "scope": "CLI", "ids": ["agy-neon", "agy-helium"], "summary": "在临时副本中以计划模式寻找边界条件，交回文字建议。内置两个配置，分别是 Neon High 和 Helium Medium。", "keywords": ["双子", "星星", "gemini", "agy", "neon", "helium", "计划模式"]}
   ],
   "readinessChecklist": [
-    {"id": "install", "title": "从 GitHub 安装插件", "desc": "在终端运行下面三条命令。需要仓库读取权限、支持插件的 Codex CLI 和 Node.js 22.18+。如已启用旧版 pstack，请先停用。", "cmdTemplate": "{installCmd}"},
+    {"id": "install", "title": "从 GitHub 安装插件", "desc": "准备好支持插件的 Codex CLI 和 Node.js 22.18+，在终端运行下面三条命令。如已启用旧版 pstack，请先停用。", "cmdTemplate": "{installCmd}"},
     {"id": "preview", "title": "在新任务预览模型配置", "desc": "新开 Codex 任务，发送下面这段话。portable 沿用当前模型。先看预览，确认后再写入。", "cmdTemplate": "{setup-pstack} 先预览 portable。保留已有配置，不安装命名代理。"},
     {"id": "prompt", "title": "试一次只读调查", "desc": "在同一个对话里发送这段话。核对回复里的文件路径和测试命令。", "cmdTemplate": "{poteto-mode} 只读查找本项目测试入口，列出命令和出处。不改文件，不运行测试，不调用外部模型。"},
     {"id": "panels", "title": "可选 · 在插件根目录检查配置", "desc": "脚本只读预览用户层评审名单。配置好席位不代表模型在线。只有得到授权才能添加 --live，可能计费。", "cmdTemplate": "node scripts/doctor.mjs\nnode scripts/check-panel.mjs"}
@@ -6591,11 +6599,15 @@ function hydrateHeaderMeta() {
   if (switcher && RUNTIME_PROFILES.length > 0) {
     switcher.innerHTML = RUNTIME_PROFILES.map(p => '<button class="seg-btn" type="button" data-profile="' + esc(p.id) + '" title="' + esc(p.label + ' (' + p.short + ')') + '">' + esc(p.label) + ' <code>' + esc(p.short) + '</code></button>').join('');
   }
-  const modalSub = document.getElementById('modal-sub');
-  if (modalSub) {
-    const parts = ['LyraStack ' + META.version, '离线速查'];
-    if (META.upstreamVersion) parts.push('pstack ' + META.upstreamVersion);
-    modalSub.textContent = parts.join(' · ');
+  const offline = location.protocol === 'file:';
+  const parts = ['LyraStack ' + META.version, offline ? '离线速查' : '在线速查'];
+  if (META.upstreamVersion) parts.push('pstack\u00a0' + META.upstreamVersion);
+  document.getElementById('modal-sub').textContent = parts.join(' · ');
+  if (offline) {
+    const link = document.getElementById('guide-format');
+    link.removeAttribute('download');
+    link.href = 'https://minervaowl7.github.io/lyrastack/';
+    link.textContent = '打开在线版';
   }
 }
 

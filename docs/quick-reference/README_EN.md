@@ -1,12 +1,12 @@
 # LyraStack quick reference
 
-[Home](../../README_EN.md) · [中文](./README.md) · [Interactive guide in Chinese](./index.html)
+[Home](../../README_EN.md) · [中文](./README.md) · [Open the online guide in Chinese](https://minervaowl7.github.io/lyrastack/) · [Offline guide in Chinese](./index.html)
 
-Open the [interactive guide](./index.html) and choose a task under **按任务找**. Add project details, check the preview and select **复制提示词**. Paste the result into your Codex conversation.
+Choose a task under **按任务找**. Add project details, check the preview and select **复制提示词**. Paste the result into your Codex conversation.
 
 Press `/` to find a skill such as `$how` or a route such as `Kimi`. If you are unsure where to start, choose **不知道选哪个** to draft a request for a recommendation.
 
-**Offline use**　Open `index.html` on GitHub, select **Download raw file**, then open it in a browser. In a local checkout, open `docs/quick-reference/index.html` directly. The page works without a server or dependencies.
+**Offline use**　In the [online guide](https://minervaowl7.github.io/lyrastack/), open **安装与帮助** and select **下载离线版**. Open the downloaded file in a browser. You can also open [`index.html`](./index.html) on GitHub and select **Download raw file**. In a local checkout, open `docs/quick-reference/index.html` directly. The page works without a server or dependencies.
 
 ## Pick a starting point
 
@@ -21,7 +21,7 @@ Press `/` to find a skill such as `$how` or a route such as `Kimi`. If you are u
 
 Use a full name such as `$lyrastack:poteto-mode` to disambiguate a shorthand like `$poteto-mode`. In the guide, press `P` to switch formats, `T` to change themes or `?` for setup. Lines suggest combinations. Copying a command never runs it.
 
-[![The guide turns a task and your project details into a prompt with a check for success](./atlas.webp)](./index.html)
+[![The guide turns a task and your project details into a prompt with a check for success](./atlas.webp)](https://minervaowl7.github.io/lyrastack/)
 
 <details>
 <summary><strong>Use the 12 task templates</strong></summary>

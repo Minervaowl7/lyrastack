@@ -11,6 +11,18 @@ const ids = (items) => items.map(({ id }) => id);
 const skills = new Set(ids(catalog.skills));
 const playbooks = new Set(ids(catalog.playbooks));
 
+test("both languages link to the hosted guide and its standalone HTML", () => {
+  const online = "https://minervaowl7.github.io/lyrastack/";
+  for (const name of ["README.md", "README_EN.md"]) {
+    const home = read(name);
+    const guide = read("docs/quick-reference/" + name);
+    assert.ok(home.split("\n## ")[0].includes(`href="${online}"`), name);
+    assert.ok(home.includes("](./docs/quick-reference/index.html)"), name);
+    assert.ok(guide.includes(`](${online})`), name);
+    assert.ok(guide.includes("](./index.html)"), name);
+  }
+});
+
 test("the offline reference and both Markdown indexes cover the installed inventory", () => {
   const manifest = JSON.parse(read(".codex-plugin/plugin.json"));
   const { source } = JSON.parse(read("upstream.lock.json"));
@@ -28,7 +40,6 @@ test("the offline reference and both Markdown indexes cover the installed invent
   for (const name of ["README.md", "README_EN.md"]) {
     const guide = read("docs/quick-reference/" + name);
     assert.ok(read(name).includes("./docs/quick-reference/" + name));
-    assert.ok(guide.includes("](./index.html)"));
     for (const id of files) assert.ok(guide.includes("(../../skills/" + id + "/SKILL.md)"), id);
     for (const flow of flows) assert.ok(guide.includes("(../../skills/poteto-mode/playbooks/" + flow + ")"), flow);
   }
