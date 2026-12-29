@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { gradeInventory } from "../evals/behavior/grade.mjs";
 import { EXPECTED_SKILL_COUNT, listSkillRecords } from "../scripts/validate-plugin.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,33 +59,12 @@ test("inventory accounts for every upstream file, skill, and playbook", async ()
   assert.equal(playbooks.length, 22);
 });
 
-test("behavioral coverage maps all 60 upstream skills and all 22 playbooks", async () => {
-  const [lock, coverage, representative] = await Promise.all([
-    readJson("upstream.lock.json"),
-    readJson("evals/cases/coverage.yaml"),
-    readJson("evals/cases/representative.yaml"),
-  ]);
-  const upstreamSkills = lock.files
-    .map((entry) => entry.path.match(/^skills\/([^/]+)\/SKILL\.md$/)?.[1])
-    .filter(Boolean)
-    .sort();
-  const playbooks = lock.files
-    .map((entry) => entry.path.match(/^skills\/poteto-mode\/playbooks\/([^/]+)\.md$/)?.[1])
-    .filter(Boolean)
-    .sort();
-  assert.deepEqual(coverage.upstream_skills.map((entry) => entry.id.slice(6)).sort(), upstreamSkills);
-  assert.deepEqual(coverage.playbooks.map((entry) => entry.id.slice(9)).sort(), playbooks);
-  for (const entry of [...coverage.upstream_skills, ...coverage.playbooks]) {
-    assert.equal(entry.verdict, "passed-offline-contract");
-    assert.match(entry.disposition, /explicit-only/);
-    assert.ok(entry.positive_outcome.length > 20);
-    for (const dimension of ["workflow", "role", "authority", "evidence", "stop_condition"]) {
-      assert.equal(entry.grades[dimension], "required");
-    }
-    for (const boundary of ["authority", "capability", "negative-trigger"]) {
-      assert.ok(entry.boundaries.includes(boundary), `${entry.id} lacks ${boundary}`);
-    }
-  }
+test("offline contracts cover all 61 skills and 22 routed playbooks", async () => {
+  assert.deepEqual(await gradeInventory(), { skills: 61, playbooks: 22 });
+});
+
+test("representative cases specify each dimension of the live rubric", async () => {
+  const representative = await readJson("evals/cases/representative.yaml");
   assert.deepEqual(
     new Set(representative.cases.map((entry) => entry.category)),
     new Set(["direct", "indirect", "incomplete-input", "negative-trigger", "unsupported-action", "setup", "hook", "connector-boundary"]),

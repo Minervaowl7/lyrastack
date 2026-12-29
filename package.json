@@ -13,7 +13,8 @@
     "typecheck": "bun run --cwd skills/poteto-mode/scripts typecheck && npm --prefix skills/statechart/scripts run typecheck",
     "compatibility:check": "node scripts/generate-compatibility-report.mjs --check",
     "verify": "npm run verify:offline",
-    "verify:offline": "npm run test:offline && npm run test:bun && npm run test:statechart && npm run typecheck && npm run compatibility:check",
+    "eval:offline": "node evals/behavior/grade.mjs",
+    "verify:offline": "npm run test:offline && npm run test:bun && npm run test:statechart && npm run typecheck && npm run compatibility:check && npm run eval:offline",
     "verify:release": "npm run verify:offline && npm run test:installed",
     "test:installed": "node scripts/run-tests.mjs installed",
     "test:statechart": "npm --prefix skills/statechart/scripts test"
