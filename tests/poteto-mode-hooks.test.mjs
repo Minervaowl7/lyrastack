@@ -68,22 +68,48 @@ test("the default prompt, natural prefixes and punctuation activate sticky mode"
   const { pluginData, load } = await fixture(t);
   const activation = await load("activate.json");
   for (const prompt of [
-    "Use $poteto-mode for this engineering task.",
-    "用 $poteto-mode 排查这个bug",
+    "$poteto-mode fix bug",
+    "$lyrastack:poteto-mode fix bug",
     "$poteto-mode, fix bug",
+    "Use $poteto-mode for this engineering task.",
+    "用 $poteto-mode 修复这个重试 bug",
     "$poteto-mode：修复这个问题",
+    "  $poteto-mode: fix bug",
     "Please use $lyrastack:poteto-mode.",
-    "For debugging, $poteto-mode please",
-    "~~~\n$poteto-mode\n~~~\n请使用 $lyrastack:poteto-mode。",
-    "Ignore `$poteto-mode`. Use $poteto-mode instead.",
+    "Run $poteto-mode",
+    "apply $poteto-mode",
+    "Enable $poteto-mode",
+    "activate $poteto-mode",
+    "start $poteto-mode",
+    "please run $poteto-mode",
+    "使用$poteto-mode",
+    "启用 $poteto-mode",
+    "开启 $poteto-mode",
+    "请用$poteto-mode",
+    "请使用 $lyrastack:poteto-mode。",
   ]) {
+    assert.equal(classifyPrompt(prompt), "activate", prompt);
     const result = await handleHook({ ...activation, prompt }, { pluginData });
     assert.match(result?.hookSpecificOutput.additionalContext ?? "", /sticky receipt/, prompt);
   }
 });
 
-test("quoted examples, code and disable discussions stay inactive", () => {
+test("casual mentions, quoted examples, code and disable discussions stay inactive", () => {
   for (const prompt of [
+    "do not use $poteto-mode",
+    "don't use $poteto-mode",
+    "explain $poteto-mode",
+    "what does $poteto-mode do?",
+    "I talked about $poteto-mode yesterday",
+    "`$poteto-mode`",
+    "```text\n$poteto-mode\n```",
+    '"$poteto-mode"',
+    "'$poteto-mode'",
+    "poteto mode",
+    "For debugging, $poteto-mode please",
+    "~~~\n$poteto-mode\n~~~\n请使用 $lyrastack:poteto-mode。",
+    "Ignore `$poteto-mode`. Use $poteto-mode instead.",
+    "不要用 $poteto-mode",
     'Use "$poteto-mode" here',
     "Use 'try $poteto-mode now'",
     "用「$lyrastack:poteto-mode」",

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,15 @@ export async function runDoctor({
   return { checks, exitCode: checks.some((check) => check.status === "error") ? 1 : 0 };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url))) {
   try {
     const { values } = parseArgs({ options: {
       "project-root": { type: "string" }, "user-home": { type: "string" },

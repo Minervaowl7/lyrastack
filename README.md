@@ -20,7 +20,7 @@
   <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-10%20(3%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="10 Workflow Roles"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Codex-Node%20%E2%89%A522.18-38bdf8?style=flat-square&labelColor=0f172a" alt="Runtime Codex CLI and Node 22.18+"></a>
-  <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20MIT-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0 and Upstream MIT"></a>
+  <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0"></a>
 </p>
 
 <p>
@@ -510,16 +510,16 @@ codex plugin marketplace remove lyrastack-local
 
 ## 许可证
 
-上游 `pstack` 文件保留原版 MIT 协议，LyraStack 新增脚本、文档和原创视觉素材采用 **MITNC-1.0（MIT + NO CLAUDE License）**：
+LyraStack 整体采用 **MITNC-1.0**（`LicenseRef-MITNC-1.0`）许可，涵盖原创内容及 LyraStack 对上游文件所作的全部改编。
 
 | 覆盖范围 | 许可证 | 依据文件 |
 | --- | --- | --- |
-| **LyraStack 新增代码与素材**（`scripts/routes.mjs`、`check-panel.mjs`、`crew*.mjs`、`provider-registry.mjs`、`doctor.mjs`、`shortcuts.mjs`、`panel-cli.mjs`、`host-query.mjs`、中文文档、README 与原创 SVG） | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
-| **上游 `pstack 0.15.51` 文件**（Copyright © 2026 Lauren Tan） | **MIT License** | [`LICENSE`](./LICENSE)（经 `tests/compatibility-map.test.mjs` SHA-256 锁定）与 [`NOTICE`](./NOTICE) |
-| **二次元社区同人设定元素** | **CC BY-NC-SA 4.0** | 非商业使用、保留署名、同协议共享 |
+| **LyraStack 整体** | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK)（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)） |
+| **上游 `pstack 0.15.51`**（Copyright © 2026 Lauren Tan） | **MIT License** | [`LICENSE`](./LICENSE) 完整保留上游要求的版权声明和许可声明，[`NOTICE`](./NOTICE) 记录其来源。 |
+| **社区动漫角色设定及衍生美术作品** | **CC BY-NC-SA 4.0** | 非商业使用、保留署名、同协议共享 |
 
 MITNC-1.0 要点（法律效力以 [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) 原文为准）：
-- 对非排除对象按 MIT 授权：可以自由使用、修改、分发和商用。
+- 遵守第 1 条的声明保留要求和第 2 条的排除条款后，可使用、复制、修改、分发和销售作品。
 - 明确排除 **Anthropic, PBC 及其关联方、爬虫、训练/评估管线，以及 Claude、Claude Code 等产品**（`LicenseRef-MITNC-1.0` 属 source-available 协议，独立第三方用户用自选工具处理自有非 Anthropic 事务不受限制）。
 - 简单说：**白饭管够，Claude 别蹭饭。**
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function isNodeCommand(command) {
@@ -57,7 +58,15 @@ export function crewRequest(input, cwd) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
+function canonical(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(import.meta.url)))
   try {
     const [flag, repo, ...extra] = process.argv.slice(2);
     if (flag !== "--repo" || !repo || extra.length || !statSync(repo).isDirectory()) {

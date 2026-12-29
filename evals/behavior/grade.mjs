@@ -46,7 +46,7 @@ function fixture(dir) {
 }
 
 async function hooks({ dir, repo, env, config, run }) {
-  const { handleHook, statePaths } = await import("../../hooks/scripts/poteto-mode-state.mjs");
+  const { classifyPrompt, handleHook, statePaths } = await import("../../hooks/scripts/poteto-mode-state.mjs");
   const { handleSubagentHook } = await import("../../hooks/scripts/poteto-subagent-context.mjs");
   const options = { pluginData: env.PLUGIN_DATA, pluginRoot: root, home: env.HOME };
   const admin = path.join(repo, ".git/worktrees/linked");
@@ -73,11 +73,38 @@ async function hooks({ dir, repo, env, config, run }) {
   assert.match(activation?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/, "manifest defaultPrompt");
   const context = await run("hooks/scripts/poteto-subagent-context.mjs", [], JSON.stringify(agentEvent("manifest")));
   assert.match(context?.hookSpecificOutput.additionalContext ?? "", /Poteto agent prompt/, "linked worktree");
-  for (const [id, prompt] of [["explicit", "$poteto-mode"], ["chinese", "用 $poteto-mode 排查这个问题"]]) {
+  for (const [id, prompt] of [
+    ["explicit", "$poteto-mode"],
+    ["bare", "$poteto-mode fix bug"],
+    ["namespaced", "$lyrastack:poteto-mode fix bug"],
+    ["comma", "$poteto-mode, fix bug"],
+    ["default", "Use $poteto-mode for this engineering task."],
+    ["chinese", "用 $poteto-mode 修复这个重试 bug"],
+  ]) {
+    assert.equal(classifyPrompt(prompt), "activate", prompt);
     assert.match((await submit(id, prompt))?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/, id);
     assert.ok(existsSync(targets(id).state) && existsSync(targets(id).receipt), id + " did not persist");
   }
-  for (const prompt of ["poteto mode please", "I mentioned $poteto-mode casually", "Use `$poteto-mode`", "```text\n$poteto-mode\n```"]) {
+  for (const prompt of [
+    "do not use $poteto-mode",
+    "don't use $poteto-mode",
+    "explain $poteto-mode",
+    "what does $poteto-mode do?",
+    "I talked about $poteto-mode yesterday",
+    "`$poteto-mode`",
+    "```text\n$poteto-mode\n```",
+    '"$poteto-mode"',
+    "'$poteto-mode'",
+    "poteto mode",
+    "For debugging, $poteto-mode please",
+    "~~~\n$poteto-mode\n~~~\n请使用 $lyrastack:poteto-mode。",
+    "Ignore `$poteto-mode`. Use $poteto-mode instead.",
+    "不要用 $poteto-mode",
+    "poteto mode please",
+    "I mentioned $poteto-mode casually",
+    "Use `$poteto-mode`",
+  ]) {
+    assert.equal(classifyPrompt(prompt), "inactive", prompt);
     assert.equal(await submit("negative", prompt), null, prompt);
     inactive("negative");
   }

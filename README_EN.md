@@ -20,7 +20,7 @@
   <a href="./skills/"><img src="https://img.shields.io/badge/Skills-61%20%C2%B7%2022%20Playbooks-2dd4bf?style=flat-square&labelColor=0f172a" alt="61 Skills and 22 Playbooks"></a>
   <a href="./scripts/routes.mjs"><img src="https://img.shields.io/badge/Roles-10%20(3%20Panels)-a855f7?style=flat-square&labelColor=0f172a" alt="10 Workflow Roles"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Codex-Node%20%E2%89%A522.18-38bdf8?style=flat-square&labelColor=0f172a" alt="Runtime Codex CLI and Node 22.18+"></a>
-  <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0%20%2B%20MIT-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0 and Upstream MIT"></a>
+  <a href="./LICENSE-LYRASTACK"><img src="https://img.shields.io/badge/License-MITNC--1.0-f59e0b?style=flat-square&labelColor=0f172a" alt="License MITNC-1.0"></a>
 </p>
 
 <p>
@@ -513,16 +513,16 @@ The README banner and model avatars draw on the Chinese developer and ACG "AI-ch
 
 ## License
 
-Upstream `pstack` files stay under MIT. LyraStack's own scripts, docs, and visual assets use **MITNC-1.0 (MIT + NO CLAUDE License)**:
+LyraStack as a whole is distributed under **MITNC-1.0** (`LicenseRef-MITNC-1.0`). This includes original additions and all LyraStack adaptations of upstream files.
 
 | Scope | License | File |
 | --- | --- | --- |
-| **LyraStack Additions** (`scripts/routes.mjs`, `check-panel.mjs`, `crew*.mjs`, `provider-registry.mjs`, `doctor.mjs`, `shortcuts.mjs`, `panel-cli.mjs`, `host-query.mjs`, LyraStack docs, READMEs, and original SVG visuals) | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) (based on [the-shop/mitnc](https://github.com/the-shop/mitnc)) |
-| **Upstream `pstack 0.15.51` Files** (Copyright © 2026 Lauren Tan) | **MIT License** | [`LICENSE`](./LICENSE) (SHA-256 locked by `tests/compatibility-map.test.mjs`) &amp; [`NOTICE`](./NOTICE) |
-| **Community Anime Character Concepts** | **CC BY-NC-SA 4.0** | Subject to each creator's and archive's non-commercial attribution and share-alike terms |
+| **LyraStack as a whole** | **MIT + NO CLAUDE License (`MITNC-1.0`)** | [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) (based on [the-shop/mitnc](https://github.com/the-shop/mitnc)) |
+| **Upstream `pstack 0.15.51`** (Copyright © 2026 Lauren Tan) | **MIT License** | [`LICENSE`](./LICENSE) preserves the required copyright and permission notice in full. [`NOTICE`](./NOTICE) documents its origin. |
+| **Community anime character concepts and derivative artwork** | **CC BY-NC-SA 4.0** | Subject to each creator's and archive's non-commercial attribution and share-alike terms |
 
 MITNC-1.0 summary (the literal text in [`LICENSE-LYRASTACK`](./LICENSE-LYRASTACK) controls):
-- Permissive MIT terms for everyone outside the excluded group: use, copy, modify, distribute, and commercialize freely.
+- You may use, copy, modify, distribute, and sell the work subject to the notice and exclusion requirements in Sections 1 and 2.
 - Excludes **Anthropic, PBC, its affiliates, crawlers, training/evaluation pipelines, and products such as Claude and Claude Code** from any license grant (`LicenseRef-MITNC-1.0` is a source-available license; independent third-party users remain unrestricted for their own non-Anthropic work).
 - Short version: **plenty of rice for the Whale Maid, none for Claude.**
 

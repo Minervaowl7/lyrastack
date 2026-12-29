@@ -14,7 +14,7 @@ test("new upstream skills retain explicit-only Codex discovery and bounded autho
   for (const name of skills) {
     const body = read(`skills/${name}/SKILL.md`);
     const metadata = read(`skills/${name}/agents/openai.yaml`);
-    assert.match(body, new RegExp(`name: ${name}\\n`));
+    assert.match(body, new RegExp(`name: ${name}\\r?\\n`));
     assert.ok(`lyrastack:${name}`.length <= 64);
     assert.match(metadata, /allow_implicit_invocation: false/);
     assert.match(metadata, /- CODEX/);

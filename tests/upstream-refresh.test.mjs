@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the plan template includes verification and the audit cadence", async () => {
   const playbook = await fs.readFile(path.join(root, "skills/poteto-mode/playbooks/multi-phase-plan.md"), "utf8");
-  const plan = playbook.split("````markdown\n")[1].split("\n````")[0];
+  const plan = playbook.split(/````markdown\r?\n/)[1].split(/\r?\n````/)[0];
   assert.match(plan, /configured fast profile/);
   assert.match(plan, /hourly audit/);
   assert.match(plan, /unit, live, and perf boxes/);
