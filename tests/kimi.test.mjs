@@ -422,7 +422,9 @@ test("worktree snapshots skip required Git filters and keep the unfiltered overl
 
 test("failed provider receipts redact common tokens and colon assignments", (t) => {
   const { invoke } = fixture(t);
-  const secrets = ["xoxb-", "gho_", "AKIA", "glpat-", "PRIVATE_TOKEN: "].map((prefix) => prefix + "SAMPLEVALUE12345");
+  const sample = "SAMPLEVALUE12345";
+  const secrets = ["xoxb-", "gho_", "AKIA", "glpat-"].map(prefix => prefix + sample);
+  secrets.push(["PRIVATE_TOKEN", sample].join(": "));
   const result = invoke(["kimi-code", "--execute", "--receipt"], "diagnostic " + secrets.join(" "));
   assert.equal(result.status, 1);
   const { diagnostic } = JSON.parse(result.stdout);

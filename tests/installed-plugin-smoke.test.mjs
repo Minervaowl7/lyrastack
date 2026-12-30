@@ -76,7 +76,7 @@ async function pluginSnapshot(root) {
 }
 
 test("clean Codex profile installs, validates, and tears down the complete plugin", { skip: !enabled }, async (context) => {
-  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-installed-smoke-"));
+  const temporary = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "pstack-installed-smoke-")));
   context.after(() => fs.rm(temporary, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 }));
   const codexHome = path.join(temporary, "codex-home");
   const marketplaceRoot = path.join(temporary, "marketplace");

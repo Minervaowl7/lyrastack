@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const bootstrap = pathToFileURL(join(root, "skills/poteto-mode/scripts/bootstrap.ts")).href;
 
 function fixture(context) {
-  const directory = mkdtempSync(join(tmpdir(), "pstack-dependency-cache-"));
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "pstack-dependency-cache-")));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const scripts = join(directory, "plugin/skills/poteto-mode/scripts");
   const bin = join(directory, "bin");
