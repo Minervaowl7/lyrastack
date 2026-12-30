@@ -426,3 +426,35 @@ test("host models CLI pages through a local app-server and never infers families
   writeFileSync(script, readFileSync(script, "utf8").replace('params.cursor === "page2"', "false"));
   assert.throws(() => query(), /repeated model\/list cursor/);
 });
+
+test("project patches reject redirected inputs before changing settings", (t) => {
+  const { root, run, file } = fixture(t);
+  const target = file("outside", { version: 1, roles: { "bug-fix": "inherit-parent" } });
+  const link = path.join(root, "link");
+  try {
+    symlinkSync(target, link);
+  } catch (error) {
+    if (process.platform === "win32" && error.code === "EPERM") return t.skip("file symlinks require Windows privileges");
+    throw error;
+  }
+  assert.throws(() => run("apply", "--scope", "project", "--file", link), /redirected/);
+  assert.equal(existsSync(path.join(root, "project/.lyrastack/config.json")), false);
+});
+
+test("unlimited budgets use each model's supported ceiling and explicit family evidence", (t) => {
+  const { run, file, preset, resolve } = fixture(t);
+  file("models.json", [
+    { slug: "a", reasoning_efforts: ["persistent", "low", "medium", "high", "xhigh", "max", "ultra"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh", "ultra"] },
+  ]);
+  const { roles } = run("apply", "--scope", "user", ...preset, "--budget", "unlimited");
+  assert.equal(roles.hillclimb.reasoning_effort, "persistent");
+  assert.equal(roles["bug-fix"].reasoning_effort, "ultra");
+  const families = file("families", { a: "first", b: "second" });
+  const judge = "arena cross-judge pool";
+  run("apply", "--scope", "user", "--file", file("native", { version: 1, roles: {
+    [judge]: [roles.hillclimb, roles["swarm workers"]],
+  } }));
+  assert.deepEqual(resolve(judge, "--family", "first").seats, []);
+  assert.equal(resolve(judge, "--family", "first", "--families", families).seats[0].model, "b");
+});

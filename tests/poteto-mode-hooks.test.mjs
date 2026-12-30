@@ -699,3 +699,38 @@ test("inactive and malformed hook input produce no output or state", async (t) =
   assert.ok(elapsedMs < 100, `inactive path took ${elapsedMs.toFixed(2)}ms`);
   await assert.rejects(fs.stat(path.join(pluginData, "poteto-mode")), { code: "ENOENT" });
 });
+
+test("concurrent renewals cannot revive a disabled session", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  const targets = statePaths(pluginData, input.session_id);
+  await handleHook(input, { pluginData });
+  await Promise.all(["continue", "disable $poteto-mode", "continue"].map(prompt =>
+    handleHook({ ...input, prompt }, { pluginData })));
+  for (const file of [targets.state, targets.receipt]) await assert.rejects(fs.stat(file), { code: "ENOENT" });
+  assert.equal(await handleHook({ ...input, prompt: "continue" }, { pluginData }), null);
+});
+
+test("invalid hook settings cannot enable a session", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const home = path.join(pluginData, "home");
+  await fs.mkdir(path.join(home, ".lyrastack"), { recursive: true });
+  for (const value of ['{"session_hook":false,}', '{"session_hook":"false"}', "null"]) {
+    await fs.writeFile(path.join(home, ".lyrastack/config.json"), value);
+    assert.equal(await handleHook(await load("activate.json"), { pluginData, home }), null);
+  }
+});
+
+test("collection removes only expired temporary hook writes", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  await handleHook(input, { pluginData });
+  const { receipt } = statePaths(pluginData, input.session_id);
+  const stale = receipt + ".32.00000000-0000-4000-8000-000000000001.tmp";
+  const fresh = receipt + ".33.00000000-0000-4000-8000-000000000002.tmp";
+  for (const file of [stale, fresh]) await fs.writeFile(file, "");
+  await fs.utimes(stale, 1, 1);
+  await collectExpired(pluginData);
+  await assert.rejects(fs.stat(stale), { code: "ENOENT" });
+  await fs.stat(fresh);
+});
