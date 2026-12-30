@@ -10,7 +10,7 @@
 <p align="center"><strong>LyraStack 是为 Codex 深度定制的 <a href="./UPSTREAM.md">pstack</a> 二改。</strong><br>白龙娘用 Poteto 修 bug，其他模型按需评审。</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.3"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.4.0"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>

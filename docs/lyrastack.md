@@ -24,7 +24,7 @@ codex plugin list --json
 
 ```powershell
 $configHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.3.3'
+$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.4.0'
 node "$installed/scripts/doctor.mjs" --hooks
 ```
 

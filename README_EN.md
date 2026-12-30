@@ -10,7 +10,7 @@
 <p align="center"><strong>LyraStack is a fork of <a href="./UPSTREAM.md">pstack</a> reworked for Codex.</strong><br>The white dragon fixes bugs with Poteto. Other models can review the patch.</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.3"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.4.0"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>
