@@ -79,6 +79,12 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", li
   assert.match(detail(run(0, root, ["--hooks", "--codex", clean]), "hooks"), /trusted/);
   put(".lyrastack/config.json", '{"version":1,"roles":{},"session_hook":false}');
   assert.match(detail(run(1, root, ["--hooks", "--codex", clean]), "session_hook"), /disabled.*\/hooks/);
+  const resultWithHome = spawnSync(process.execPath,
+    ["scripts/doctor.mjs", "--hooks", "--codex", clean, "--project-root", cwd, "--json"], {
+      encoding: "utf8", env: { ...process.env, HOME: path.dirname(cwd), USERPROFILE: cwd },
+    });
+  assert.equal(resultWithHome.status, 1);
+  assert.match(detail(JSON.parse(resultWithHome.stdout), "session_hook"), /disabled/);
 });
 
 test("resolves launchers without running them and reports registration and retired roles", (t) => {

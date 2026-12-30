@@ -28,9 +28,10 @@ function crewStatus(home) {
 }
 
 export async function runDoctor({
-  projectRoot = process.cwd(), userHome = homedir(), pluginRoot = path.resolve(import.meta.dirname, ".."),
+  projectRoot = process.cwd(), pluginRoot = path.resolve(import.meta.dirname, ".."),
   nodeVersion = process.versions.node,
   hooks = false, codex = process.env.CODEX_APP_RUNTIME_CLI_PATH || "codex",
+  userHome = hooks ? process.env.HOME || process.env.USERPROFILE || homedir() : homedir(),
 } = {}) {
   const checks = [];
   const add = (name, status, detail) => checks.push({ name, status, detail });
