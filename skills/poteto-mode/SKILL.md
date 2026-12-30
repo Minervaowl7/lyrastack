@@ -17,7 +17,7 @@ Send `disable $poteto-mode` or `disable $lyrastack:poteto-mode` alone as plain t
 
 The activation hook adds a `Poteto sticky receipt` context line when it ran successfully. If that receipt is absent, unknown, stale, or reports a mismatch, follow this skill for the current turn and state that cross-turn sticky behavior is inactive because trusted hooks could not be verified. Never infer global or cross-session activation.
 
-After an upgrade, a missing receipt warrants checking all four LyraStack hooks in `/hooks`. It does not prove a trust failure. Never auto-approve hooks.
+After upgrades, check all five LyraStack hooks in `/hooks` if the receipt is missing. It does not prove a trust failure. Never auto-approve hooks.
 
 Later active turns receive compact developer context from the hook. Compaction and resume use the same stable session state and must not duplicate the mode wrapper. Only the exact `lyrastack-poteto-agent` custom profile receives hook-provided subagent context. Generic delegates never inherit Poteto Mode merely because the parent session is active.
 

@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "inputs": { "type": "array", "items": { "type": "integer" } }
+  },
+  "required": ["inputs"],
+  "additionalProperties": false
+}

@@ -158,3 +158,27 @@ test("state persistence rejects credential fields and secret-shaped values", asy
   valueState.setupReceipt = { note: syntheticSlack };
   await assert.rejects(() => writeStateAtomic("/tmp/.codex/benny/security-test", valueState), /credential-like/);
 });
+
+test("archive metadata and attachment limits must be nonnegative finite counts", async () => {
+  const policy = { allowedDomains: ["files.example.invalid"], maxRedirects: 1, maxBytes: 10,
+    maxArchiveEntries: 5, maxArchiveExpandedBytes: 10 };
+  const input = { url: "https://files.example.invalid/a", size: 1, archiveEntries: 1, archiveExpandedBytes: 5 };
+  const resolve = async () => ["93.184.216.34"];
+  for (const invalid of [NaN, Infinity, -1, 0.5]) {
+    for (const field of ["archiveEntries", "archiveExpandedBytes"])
+      await assert.rejects(validateAttachment({ ...input, [field]: invalid }, policy, resolve));
+    for (const field of ["maxBytes", "maxArchiveEntries", "maxArchiveExpandedBytes", "maxRedirects"])
+      await assert.rejects(validateAttachment(input, { ...policy, [field]: invalid }, resolve));
+  }
+});
+
+test("normalizing reports preserves archive limits for later validation", async () => {
+  const policy = { allowedDomains: ["files.example.invalid"], maxRedirects: 0, maxArchiveEntries: 3, maxArchiveExpandedBytes: 10 };
+  const resolve = async () => ["93.184.216.34"];
+  for (const metadata of [{ archiveEntries: 4 }, { archiveExpandedBytes: 11 }, { archiveEntries: NaN }]) {
+    const report = normalizeReport({
+      channelId: "C1", rootTs: "1", attachments: [{ url: "https://files.example.invalid/a", ...metadata }],
+    }, { sourceChannelId: "C1", workspaceId: "W1" });
+    await assert.rejects(validateAttachment(report.attachments[0], policy, resolve), /archive/);
+  }
+});

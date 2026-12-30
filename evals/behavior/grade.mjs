@@ -181,7 +181,7 @@ async function panel({ dir, repo, env, config, run }) {
   writeFileSync(source, "uncommitted");
   writeFileSync(path.join(repo, "new.txt"), "untracked");
 
-  const binary = "lyra-fixture";
+  const binary = "kimi";
   config({ providers: { fixture: { kind: "cli", binary, model: "offline" } } });
   env.PATH = [dir, path.dirname(process.execPath), env.PATH].join(path.delimiter);
   const windows = process.platform === "win32";

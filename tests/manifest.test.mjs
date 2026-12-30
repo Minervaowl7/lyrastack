@@ -90,3 +90,10 @@ test("manifest and optional package must use the same LyraStack license", async 
   const report = await validatePlugin(dir, { probeBun: false });
   assert.match(report.errors.join(), /package.json license/);
 });
+
+test("plugin scans ignore repository suppression rules", async () => {
+  const workflow = await fs.readFile(path.join(root, ".github/workflows/plugin-scan.yml"), "utf8");
+  assert.match(workflow, /trust_repository_policy: "false"/);
+  assert.doesNotMatch(workflow, /^\s*baseline:/m);
+  await assert.rejects(fs.stat(path.join(root, "scanner-baseline.txt")), { code: "ENOENT" });
+});

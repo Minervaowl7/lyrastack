@@ -42,7 +42,7 @@ function fixture(t) {
 test("status and remove are safe before install and the default prompt honors the home directory", (t) => {
   const { home, directory, invoke, run } = fixture(t);
   assert.deepEqual(run("status"), [{ name: "po.md", status: "missing" }]);
-  run("remove");
+  assert.deepEqual(run("remove"), []);
   assert.equal(existsSync(directory), false);
   const result = invoke("install");
   assert.equal(result.status, 0, result.stderr);
@@ -173,4 +173,70 @@ test("a linked shortcut or receipt fails before writing any files", (t) => {
     }
     unlinkSync(file);
   }
+});
+
+test("installation resumes after the first prompt write without claiming unrelated files", (t) => {
+  const { directory, run, po, receipt } = fixture(t);
+  const interrupt = `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...args) => {
+      write(file, ...args);
+      if (file.endsWith("po.md")) process.exit(77);
+    };
+    syncBuiltinESMExports();
+  `;
+  const result = spawnSync(process.execPath, [
+    "--import", "data:text/javascript," + encodeURIComponent(interrupt), script, "install", "--prompts-dir", directory,
+  ]);
+  assert.equal(result.status, 77);
+  const before = read(po);
+  assert.deepEqual(run("install"), [{ name: "po.md", status: "installed" }]);
+  assert.equal(read(po), before);
+  assert.equal(JSON.parse(read(receipt)).files["po.md"], createHash("sha256").update(before).digest("hex"));
+});
+
+test("default prompts allow a redirected home directory", (t) => {
+  const { home, directory } = fixture(t);
+  const redirect = path.join(home, "redirect");
+  mkdirSync(directory);
+  symlinkSync(directory, redirect, "junction");
+  const install = () => spawnSync(process.execPath, [script, "install"], {
+    encoding: "utf8", env: { ...process.env, HOME: redirect, USERPROFILE: redirect },
+  });
+  const result = install();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(existsSync(path.join(directory, ".codex/prompts/po.md")));
+});
+
+test("Windows installation retries a transient sharing violation", { skip: process.platform !== "win32" }, (t) => {
+  const { directory, run } = fixture(t);
+  const busy = `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const rename = fs.renameSync;
+    let first = true;
+    fs.renameSync = (...args) => {
+      if (!first) return rename(...args);
+      first = false;
+      throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    };
+    syncBuiltinESMExports();
+  `;
+  const result = spawnSync(process.execPath, [
+    "--import", "data:text/javascript," + encodeURIComponent(busy), script, "install", "--prompts-dir", directory,
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(run("status"), [{ name: "po.md", status: "installed" }]);
+});
+
+test("install completes a managed upgrade interrupted before receipt refresh", (t) => {
+  const { po, receipt, run } = fixture(t);
+  run("install");
+  const prior = JSON.parse(read(receipt));
+  prior.files["po.md"] = createHash("sha256").update("older managed version").digest("hex");
+  writeFileSync(receipt, JSON.stringify(prior));
+  assert.deepEqual(run("install"), [{ name: "po.md", status: "installed" }]);
+  assert.equal(JSON.parse(read(receipt)).files["po.md"], createHash("sha256").update(read(po)).digest("hex"));
 });

@@ -1,6 +1,6 @@
 {
   "name": "lyrastack",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "license": "LicenseRef-MITNC-1.0",
   "description": "Verification entry point for the Codex-native pstack derivative",
@@ -17,6 +17,7 @@
     "eval:tasks": "node evals/tasks/run.mjs",
     "verify:offline": "npm run test:offline && npm run test:bun && npm run test:statechart && npm run typecheck && npm run compatibility:check && npm run eval:offline",
     "verify:release": "npm run verify:offline && npm run test:installed",
+    "test:runtime": "node scripts/run-tests.mjs runtime",
     "test:installed": "node scripts/run-tests.mjs installed",
     "test:statechart": "npm --prefix skills/statechart/scripts test"
   },

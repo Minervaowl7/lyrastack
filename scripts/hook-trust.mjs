@@ -1,6 +1,6 @@
 import path from "node:path";
 
-const events = ["sessionStart", "sessionEnd", "userPromptSubmit", "subagentStart"];
+const events = ["sessionStart", "stop", "sessionEnd", "userPromptSubmit", "subagentStart"];
 const pluginId = "lyrastack@lyrastack-local";
 
 function samePath(value, expected) {
@@ -35,5 +35,5 @@ export function inspectHookTrust(result, { projectRoot, pluginRoot }) {
     return { status: "error", detail: issues.join(", ") +
       ". Review " + pluginId + " in /hooks. Verify the installed source and commands before enabling or trusting hooks." };
   }
-  return { status: "ok", detail: "All four " + pluginId + " hooks are enabled and trusted." };
+  return { status: "ok", detail: "All five " + pluginId + " hooks are enabled and trusted." };
 }

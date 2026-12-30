@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -48,6 +49,8 @@ test("project-scoped templates render supported Codex agent TOML", async (t) => 
     "utf8",
   );
   assert.match(commentProfile, /^sandbox_mode = "read-only"$/m);
+  assert.match(commentProfile, /^features\.apps = false$/m);
+  assert.match(commentProfile, /^features\.plugins = false$/m);
   assert.match(commentProfile, /Do not use connectors or external network tools/);
 });
 
@@ -120,4 +123,24 @@ test("agent names must be top-level and outside TOML strings", async (t) => {
   ];
   for (const [index, content] of examples.entries()) await fs.writeFile(path.join(dir, index + ".toml"), content);
   assert.deepEqual((await scanAgentNames(options)).records.map((r) => r.name), ["real", "literal", "after-comment"]);
+});
+
+test("the agent CLI rejects unknown options before installing", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  const result = spawnSync(process.execPath, [
+    path.join(root, "skills/setup-pstack/scripts/manage-agents.mjs"),
+    "install", "--project-root", projectRoot, "--user-home", userHome, "--model", "unused",
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--model/);
+  assert.deepEqual(await fs.readdir(projectRoot), []);
+});
+
+test("agent names decode TOML long Unicode escapes exactly once", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  const directory = path.join(projectRoot, ".codex", "agents");
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(path.join(directory, "user.toml"), String.raw`name = "\U00000041\U0001F680\\U00000041"`);
+  const { records } = await scanAgentNames({ projectRoot, userHome });
+  assert.equal(records[0].name, "A\u{1F680}\\U00000041");
 });

@@ -44,7 +44,7 @@ If the run cannot reach the finish condition after repeated evidence-based attem
 
 Benny is a polling automation pack, not an overnight shortcut. Use `$setup-benny` only when you intend to configure Slack, tracker, repository, control-adapter, and canonical-state integration.
 
-Setup does not activate Benny. It can reconcile exactly two `PAUSED` project automations only after explicit authority. A later request is required to activate them after the six canaries pass. Polling may add up to one schedule interval of latency, and overlap windows can reread events. Destination idempotency prevents duplicate effects.
+Use the native local automation adapter only if it supports paused jobs, project scope and stable job IDs. Otherwise keep the pack dormant. Setup does not activate Benny. It can reconcile exactly two `PAUSED` project automations only after explicit authority. A later request is required to activate them after the six canaries pass. Polling may add up to one schedule interval of latency, and overlap windows can reread events. Destination idempotency prevents duplicate effects.
 
 Next: [Steer with principle names](./08-principles.md).
 

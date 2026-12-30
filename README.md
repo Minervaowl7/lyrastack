@@ -10,7 +10,7 @@
 <p align="center"><strong>LyraStack 是为 Codex 深度定制的 <a href="./UPSTREAM.md">pstack</a> 二改。</strong><br>白龙娘用 Poteto 修 bug，其他模型按需评审。</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.3"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.4.0"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>
@@ -66,7 +66,7 @@ $poteto-mode 怎么跑测试？
 
 本地安装请用[发行包](https://github.com/Minervaowl7/lyrastack/releases/latest)解压后的干净目录，在该目录把第一条命令换成 `codex plugin marketplace add "$PWD"`。不要直接注册含开发依赖的工作目录。
 
-需要跨轮延续时，安装或升级后先在 `/hooks` 复核 LyraStack 的四项钩子。即使启动命令没变，插件内容变化也会使旧授权失效。[检查安装副本的信任状态](./docs/lyrastack.md#升级后检查跨轮延续)。
+需要跨轮延续时，安装或升级后先在 `/hooks` 复核 LyraStack 的五项钩子。即使启动命令没变，插件内容变化也会使旧授权失效。[中文入门](./docs/guide/start-zh.md) · [检查安装副本的信任状态](./docs/lyrastack.md#升级后检查跨轮延续)。
 
 ## 为 Codex 改了什么
 

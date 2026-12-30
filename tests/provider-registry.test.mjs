@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  builtins, getDefaultPanelProviders, getProviders, mergeProviders, resolveBinary, validateProviders,
+  builtins, getDefaultPanelProviders, getProviders, invocation, mergeProviders, resolveBinary, validateProviders,
 } from "../scripts/provider-registry.mjs";
 
 function fixture(t) {
@@ -145,17 +146,22 @@ test("Windows short paths and parentheses are safe only for compatible launchers
       assert.deepEqual(resolve(name), {
         command: process.execPath, args: [target], resolvedPath: shim, shim: true, shell: false,
       });
-    const batch = file(folder + "/plain.cmd", "@echo off");
-    for (const name of ["plain", batch]) {
-      if (folder === "RUNNER~1") assert.deepEqual(resolve(name).args, ["/d", "/s", "/c", batch]);
-      else assert.equal(resolve(name), null);
+    for (const ext of ["cmd", "bat"]) {
+      const batch = file(folder + "/plain." + ext, "@echo %~1\r\n");
+      const descriptor = resolve("plain." + ext);
+      assert.deepEqual(descriptor.args, ["/d", "/s", "/c", batch]);
+      assert.deepEqual(resolve(batch), descriptor);
+      if (process.platform === "win32") {
+        const result = execFileSync(...invocation(descriptor, ["a b"], { encoding: "utf8" }));
+        assert.equal(result.trim(), "a b");
+      }
     }
   }
   for (const token of ";&\x60$'[]{}") {
     const exe = file("a" + token + "b.exe");
     assert.equal(resolveBinary(exe, "win32"), null);
   }
-  for (const token of "&()%!^") {
+  for (const token of "&%!^") {
     const batch = file("a" + token + "b/plain.bat");
     assert.equal(resolveBinary("plain.bat", "win32", { pathEnv: path.dirname(batch) }), null);
   }
@@ -167,4 +173,14 @@ test("a Node shim cannot follow a directory link outside its own directory", (t)
   file("outside/tool.js");
   symlinkSync(path.join(dir, "outside"), path.join(dir, "bin/lib"), "junction");
   assert.equal(resolveBinary(shim, "win32"), null);
+});
+
+test("Windows watch-pr passes options to Bun from an unrelated working directory", { skip: process.platform !== "win32" }, (t) => {
+  const { dir, file } = fixture(t);
+  const watcher = path.resolve(import.meta.dirname, "../skills/poteto-mode/scripts/watch-pr/watch-pr.cmd");
+  file("bun.cmd", "@echo %~nx1 %~2\r\n");
+  const result = execFileSync(process.env.ComSpec, ["/d", "/c", "watch-pr.cmd", "--help"], {
+    cwd: dir, env: { ...process.env, PATH: [dir, path.dirname(watcher)].join(";") }, encoding: "utf8",
+  });
+  assert.equal(result.trim(), "runner.ts --help");
 });

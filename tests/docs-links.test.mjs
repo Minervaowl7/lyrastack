@@ -14,6 +14,7 @@ const documentation = [
   "UPSTREAM.md",
   "docs/codex-adaptation.md",
   "docs/guide/README.md",
+  "docs/guide/start-zh.md",
   ...Array.from({ length: 10 }, (_, index) => `docs/guide/${String(index + 1).padStart(2, "0")}-${[
     "setup",
     "poteto-mode",

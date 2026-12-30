@@ -196,8 +196,8 @@ test("native probe keeps launcher arguments and requires a completed JSONL turn"
   const catalog = [{ model: "test", supportedReasoningEfforts: [{ reasoningEffort: "high" }] }];
   const probe = (type) => native({
     command: process.execPath,
-    args: ["-e", 'process.stdin.resume();console.log("warning\\n\\n{invalid");' +
-      'console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:"[2,5]"}}));' +
+    args: ["-e", 'if(!process.argv.includes("--output-schema"))process.exit(1);process.stdin.resume();console.log("warning\\n\\n{invalid");' +
+      'console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:JSON.stringify({inputs:[2,5]})}}));' +
       'console.log(JSON.stringify({type:process.argv[1]}))', type],
   }, tmpdir(), seat, catalog);
   assert.deepEqual(await probe("turn.completed"), { answer: "[2,5]", reportedModel: null });
@@ -205,7 +205,7 @@ test("native probe keeps launcher arguments and requires a completed JSONL turn"
 });
 
 test("native probe rejects answers and model evidence from different turns", async () => {
-  const answer = { type: "item.completed", item: { type: "agent_message", text: "[2,5]" } };
+  const answer = { type: "item.completed", item: { type: "agent_message", text: JSON.stringify({inputs:[2,5]}) } };
   const done = { type: "turn.completed", model: "target" };
   const seat = { model: "target", reasoning_effort: "high" };
   const catalog = [{ slug: "target", reasoning_efforts: ["high"] }];
@@ -234,7 +234,7 @@ test("live probe uses later catalog pages and fails a wrong served model even wi
     'import { createInterface } from "node:readline";',
     'if (process.argv[2] === "exec") {',
     '  process.stdin.resume();',
-    '  console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "[2,5]" } }));',
+    '  console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: JSON.stringify({inputs:[2,5]}) } }));',
     '  console.log(JSON.stringify({ type: "turn.completed", model: "different" }));',
     '} else for await (const line of createInterface({ input: process.stdin })) {',
     '  const { id, method, params } = JSON.parse(line);',

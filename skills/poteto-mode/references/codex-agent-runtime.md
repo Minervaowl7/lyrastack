@@ -17,12 +17,18 @@ node "<plugin>/scripts/host-query.mjs" models --format routes
 node "<plugin>/scripts/routes.mjs" resolve --role "<key>" --project-root "<project>" --models "<models.json>"
 ```
 
-With omitted or empty catalog, resolution warns and retains Codex pairs as `verified: false`. Add `--strict-catalog` to drop them. A populated list requires exact pairs. Host enumeration returns `family: null`. For cross-judging, supply `--family <observed-parent-family>` and optionally `--families <file>` mapping external IDs to verified families. Overrides precede registry defaults. Only the first known outside-family judge qualifies. Never infer family from a slug.
+With omitted or empty catalog, resolution warns and retains Codex pairs as `verified: false`. Add `--strict-catalog` to drop them. A populated list requires exact pairs. Host enumeration returns `family: null`. For cross-judging, supply `--family <observed-parent-family>` and optionally `--families <file>` mapping model IDs or external provider IDs to verified families. Overrides precede registry defaults. Only the first known outside-family judge qualifies. Never infer family from a slug.
 
 Read the returned `role`, `seats` and `warnings`. Report warnings and dropouts. Use skill defaults only for `configured: false`. An empty configured panel or a resolution error is a coverage gap. Apply the declared fallback below without silently restoring seats.
 
 - For `inherit`, omit model and effort overrides. For `codex`, report verification status and pass the requested `model` and `reasoning_effort` separately to the native subagent tool. Respect the host's override restrictions. When an exact pair conflicts with a named profile, use a generic agent with the owning portable prompt if permitted. Otherwise report the missing seat.
 - For external IDs, follow the [external provider instructions](../../setup-pstack/references/providers.md). Only panel roles accept external seats. Never pass those IDs to native subagent tools. A route grants no permission to send content outside the host. If authorization or isolation is missing, skip the seat and report it. External responses are proposals. Only the parent applies reviewed edits.
+
+## Native tools
+
+Read the live schema. Use `spawn_agent` and `wait_agent` under the available namespace, including `collaboration`. Steer through `send_message` or `send_input` when exposed. Use `request_user_input` or its async variant for blocking choices. Use `update_plan` when available, otherwise track checks locally. A configured service tier applies to supported CLI probes only. Children inherit the parent service tier.
+
+For a local review, choose one supported target with `codex review --base <branch>`, `--uncommitted` or `--commit <sha>`. Check the scope first. For an isolated candidate, use `codex exec --worktree` if supported and the parent can verify ownership. Keep external providers on the existing snapshot and size limits.
 
 ## Select a role and declare its fallback
 

@@ -1,6 +1,6 @@
 {
   "name": "lyrastack",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Codex-native engineering workflows derived from pstack. Skills remain explicit-only so users retain workflow and authority control.",
   "author": {
     "name": "LyraStack maintainers"
@@ -24,14 +24,17 @@
     "websiteURL": "https://github.com/Minervaowl7/lyrastack",
     "category": "Developer Tools",
     "capabilities": [
-      "Plan engineering work",
-      "Orchestrate bounded agents",
-      "Review and verify changes"
+      "Read",
+      "Write",
+      "Interactive"
     ],
     "defaultPrompt": [
       "Use $poteto-mode for this engineering task.",
       "Use $architect to design this change before implementation.",
       "Use $blast-radius to assess what this change could break."
-    ]
+    ],
+    "brandColor": "#284C85",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
   }
 }
