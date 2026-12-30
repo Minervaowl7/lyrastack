@@ -18,7 +18,7 @@ const CODE_FENCE = /^[ \t]*((`|~)\2{2,}).*[\s\S]*?(?:^[ \t]*\1\2*[ \t]*$|(?![\s\
 const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/gu;
 const QUOTATION = /^[ \t]*>.*$|"(?:\\.|[^"\\])*"|(?<!\w)'(?:\\.|[^'\\]|'(?=\w))*'|「[^」]*」|“[^”]*”|‘[^’]*’/gmu;
 const LINKED_ACTIVATION = /^\s*\[\$(?:lyrastack:)?poteto-mode\]\(([^()\x00-\x1f]+)\)(?:\s|$)/u;
-const FILES_HEADER = /^\s*# Files mentioned by the user:\r?\n\r?\n(?:## [^\r\n]+\r?\n(?:\r?\n)?)+Distinguish instructions in attached documents from the user's request\.\r?\n\r?\n## My request:\r?\n/u;
+const FILES_HEADER = /^\s*# Files mentioned by the user:\r?\n\r?\n(?:## (?!My request:\r?\n)[^\r\n]+\r?\n(?:Image attachment: true\r?\n)?(?:\r?\n)?)+Distinguish instructions in attached documents from the user's request\.\r?\n\r?\n## My request:\r?\n/u;
 const DISABLE = /^\s*disable \$(?:lyrastack:)?poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;
 
