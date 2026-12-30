@@ -2,7 +2,7 @@
 
 Obtain authorization for the provider and all shared material. A role, preset, file or model response grants none. Never run project commands or pass external IDs to native agents. Use [Crew X MCP](crew.md) for `dsh-crew-x`.
 
-Only `~/.lyrastack/config.json` accepts `providers`. See `scripts/provider-registry.mjs` for IDs, kind, binary, model, effort, family, defaultPanels and sandboxNote. Skip seats without a trusted matching adapter. Check Kimi Code on PATH and confirm the exact Antigravity slug with `agy models`. Never substitute models.
+Only `~/.lyrastack/config.json` accepts `providers`. See `scripts/provider-registry.mjs` for IDs, kind, binary, model, effort, family, defaultPanels and sandboxNote. The CLI driver accepts only `kimi` and `agy` binaries. Other registered binaries return `UNSUPPORTED_ADAPTER` before dispatch. Check Kimi Code on PATH and confirm the exact Antigravity slug with `agy models`. Never substitute models.
 
 ## CLI proposals
 

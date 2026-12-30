@@ -10,7 +10,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
@@ -28,7 +28,10 @@ function promptsDirectory(input) {
   const raw = input ?? path.join(home, ".codex", "prompts");
   if (!raw.trim() || raw.split(/[\\/]/).includes("..")) throw new Error("Invalid prompts directory");
   const directory = path.resolve(raw);
+  const roots = [path.resolve(home), path.resolve(tmpdir())];
+  if (process.platform === "darwin") roots.push("/var", "/tmp");
   for (let current = directory; current !== path.dirname(current); current = path.dirname(current)) {
+    if (current !== directory && roots.some((root) => path.relative(root, current) === "")) break;
     const stats = lstatSync(current, { throwIfNoEntry: false });
     if (stats && !stats.isDirectory()) throw new Error("Expected a directory without symbolic links");
   }
@@ -63,11 +66,16 @@ function readReceipt(file) {
 function replaceFile(file, data) {
   const temp = `${file}.${randomUUID()}.tmp`;
   writeFileSync(temp, data, { flag: "wx" });
-  try {
-    renameSync(temp, file);
-  } catch (error) {
-    unlinkSync(temp);
-    throw error;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return renameSync(temp, file);
+    } catch (error) {
+      if (process.platform !== "win32" || !["EPERM", "EBUSY", "EACCES"].includes(error.code) || attempt >= 7) {
+        unlinkSync(temp);
+        throw error;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4 * 2 ** attempt);
+    }
   }
 }
 
@@ -90,12 +98,27 @@ function shortcuts(action, directory, all) {
     const data = readFile(path.join(directory, name));
     if (!data) return { name, status: "missing" };
     if (!owned[name]) return { name, status: "conflict" };
-    if (digest(data) !== owned[name]) return { name, status: "modified" };
+    if (digest(data) !== owned[name]) {
+      if (action !== "install" || !data.equals(Buffer.from(prompt(name)))) return { name, status: "modified" };
+      owned[name] = digest(data);
+    }
     if (!data.includes("<!-- Managed by LyraStack -->")) throw new Error(`Missing ownership marker: ${name}`);
     return { name, status: "installed" };
   });
   if (action === "status") return files;
-  if (action === "install") mkdirSync(directory, { recursive: true });
+  let saved = original ?? {};
+  function saveReceipt() {
+    if (isDeepStrictEqual(saved, owned)) return;
+    replaceFile(receipt, JSON.stringify({ version: 1, files: owned }, null, 2) + "\n");
+    saved = { ...owned };
+  }
+  if (action === "install") {
+    mkdirSync(directory, { recursive: true });
+    for (const { name, status } of files) {
+      if (status === "missing") owned[name] = digest(prompt(name));
+    }
+    saveReceipt();
+  }
   for (const file of files) {
     const target = path.join(directory, file.name);
     if (file.status === "modified" || file.status === "conflict") {
@@ -117,10 +140,8 @@ function shortcuts(action, directory, all) {
   }
   if (!Object.keys(owned).length) {
     if (original) unlinkSync(receipt);
-  } else if (!isDeepStrictEqual(original, owned)) {
-    replaceFile(receipt, JSON.stringify({ version: 1, files: owned }, null, 2) + "\n");
-  }
-  return files;
+  } else saveReceipt();
+  return action === "remove" ? files.filter((file) => file.status !== "missing" || original?.[file.name]) : files;
 }
 
 try {

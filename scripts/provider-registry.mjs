@@ -131,7 +131,7 @@ export function resolveBinary(name, platform = process.platform, options = {}) {
         const source = readFileSync(resolvedPath, "utf8");
         const match = source.match(/"(?:%dp0%|%~dp0)[\\/]?([^"\r\n]+\.[cm]?js)"/i);
         if (match) return nodeShim(resolvedPath, match[1]);
-        if (unsafe.test(resolvedPath) || /[()%!^]/.test(resolvedPath)) return null;
+        if (unsafe.test(resolvedPath) || /[%!^]/.test(resolvedPath)) return null;
         return {
           command: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", resolvedPath],
           resolvedPath, shim: true, shell: false,

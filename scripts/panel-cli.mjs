@@ -59,8 +59,8 @@ function diagnostic(bytes, truncated) {
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/\bauthorization\s*:[^\r\n]*/gi, "[redacted]")
     .replace(/[^\P{Cc}\r\n]|\p{Cf}/gu, " ")
-    .replace(/\b(?:bearer|basic)\s+\S+|\b(?:\w+_)?(?:API_KEY|SECRET|TOKEN|PASSWORD)\s*=\s*(?:"[^"]*"|'[^']*'|\S+)/gi, "[redacted]")
-    .replace(/(?:sk-|AIza|ghp_|github_pat_)[\w-]{8,}/gi, "[redacted]")
+    .replace(/\b(?:bearer|basic)\s+\S+|\b(?:\w+_)?(?:API_KEY|SECRET|TOKEN|PASSWORD)\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi, "[redacted]")
+    .replace(/(?:sk-|AIza|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|AKIA)[\w-]{8,}/gi, "[redacted]")
     .trim();
   if (truncated) safe = safe.replace(/^\S*(?:[ \t]+\S+)?/, "[truncated]");
   return Buffer.from(safe.replace(/[\r\n]+/g, " ")).subarray(-2048).toString("utf8").replace(/^\uFFFD/, "") || null;
@@ -84,12 +84,10 @@ function ask(cwd, env, { binary: cli, model, effort }, prompt, timeout) {
     prompt = JSON.stringify({ event: "user", message: { content: prompt } }) + "\n";
   } else {
     args.push("-m", model, "-p", "--stdin", "--output-format", "text");
-    if (cli === "kimi") {
-      for (const key of ["KIMI_CODE_HOME", "KIMI_API_KEY"]) {
-        if (process.env[key]) env[key] = process.env[key];
-      }
-      if (effort) env.KIMI_MODEL_THINKING_EFFORT = effort;
+    for (const key of ["KIMI_CODE_HOME", "KIMI_API_KEY"]) {
+      if (process.env[key]) env[key] = process.env[key];
     }
+    if (effort) env.KIMI_MODEL_THINKING_EFFORT = effort;
   }
   return new Promise((resolve, reject) => {
     const child = spawn(...invocation(program, args, {
@@ -231,7 +229,16 @@ function prepareSnapshot(repo, snapshot, env, { "committed-only": committedOnly 
         GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
       },
     } : undefined;
-    return runGit(["-C", repo, "-c", "core.fsmonitor=false", command, ...args], options);
+    const local = ["-C", repo, "-c", "core.fsmonitor=false"];
+    if (command === "diff") {
+      const names = runGit([...local, "config", "--null", "--list", "--name-only"]);
+      for (const key of new Set(names.split("\0"))) {
+        if (!/^filter\..+\.(clean|process|required)$/is.test(key)) continue;
+        if (key.includes("=")) throw Error("unsupported filter name");
+        local.push("-c", key + (/\.required$/i.test(key) ? "=false" : "="));
+      }
+    }
+    return runGit([...local, command, ...args], options);
   };
   let head;
   try {
@@ -351,6 +358,8 @@ function argumentsForPanel() {
       "expected a panel route, --execute --repo <local path> and optional --base <rev>, --committed-only, --timeout-ms (1..1800000)",
     );
   }
+  if (!["kimi", "agy"].includes(route.binary))
+    throw new PanelError("UNSUPPORTED_ADAPTER", "panel CLI requires a kimi or agy adapter");
   return { route, timeout, values };
 }
 

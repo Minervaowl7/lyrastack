@@ -68,7 +68,8 @@ function inside(candidate, parent) {
 
 export function validateStateRoot(stateRoot, projectRoot, worktreeRoots = []) {
   if (!path.isAbsolute(stateRoot)) throw new Error("canonical state root must be absolute");
-  if (!stateRoot.split(path.sep).includes(".codex") || !stateRoot.split(path.sep).includes("benny")) {
+  const segments = path.resolve(stateRoot).split(path.sep);
+  if (!segments.some((part, index) => part === ".codex" && segments[index + 1] === "benny")) {
     throw new Error("canonical state root must be a user-owned .codex/benny location");
   }
   for (const root of [projectRoot, ...worktreeRoots].filter(Boolean)) {
@@ -167,7 +168,7 @@ async function recoverLease(lock, leaseMs, now) {
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
     const guard = await fs.lstat(recovery);
-    if (!guard.isDirectory() || Date.now() - guard.mtimeMs < leaseMs) throw new Error("Benny state lease is already held");
+    if (!guard.isDirectory() || now() - guard.mtimeMs < leaseMs) throw new Error("Benny state lease is already held");
     await fs.rmdir(recovery);
     return;
   }
@@ -282,10 +283,17 @@ export function normalizeReport(raw, config) {
     text: truncateUtf8(String(raw.text ?? ""), config.maxTextBytes ?? 16_384),
     attachments: Array.isArray(raw.attachments) ? raw.attachments.slice(0, config.maxAttachments ?? 8).map((item) => ({
       url: String(item.url ?? ""), mime: typeof item.mime === "string" ? item.mime : "", size: typeof item.size === "number" ? item.size : null,
+      archiveEntries: archiveCount(item.archiveEntries),
+      archiveExpandedBytes: archiveCount(item.archiveExpandedBytes),
     })) : [],
   };
   normalized.reportId = reportId(normalized);
   return normalized;
+}
+
+function archiveCount(value) {
+  if (value == null) return;
+  return validCount(value) ? value : -1;
 }
 
 function truncateUtf8(value, maxBytes) {
@@ -357,12 +365,19 @@ function isNonGlobalAddress(address) {
   return !globalUnicast || protocolAssignments || documentation || segmentRouting;
 }
 
+function validCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
 export async function validateAttachment(input, policy, resolveHost = async () => []) {
   const attachment = typeof input === "string" ? { url: input } : input;
-  if ((policy.maxBytes != null || attachment.size != null) && (!Number.isFinite(attachment.size) || attachment.size < 0 || attachment.size > policy.maxBytes)) throw new Error("attachment size rejected");
+  for (const field of ["maxBytes", "maxArchiveEntries", "maxArchiveExpandedBytes", "maxRedirects"]) {
+    if (policy[field] != null && !validCount(policy[field])) throw new Error("invalid attachment limit");
+  }
+  if ((policy.maxBytes != null || attachment.size != null) && (!validCount(attachment.size) || attachment.size > policy.maxBytes)) throw new Error("attachment size rejected");
   if (policy.allowedMime != null && (!nonBlank(attachment.mime) || !policy.allowedMime.includes(attachment.mime))) throw new Error("attachment MIME rejected");
-  if (attachment.archiveEntries != null && attachment.archiveEntries > policy.maxArchiveEntries) throw new Error("attachment archive entry limit exceeded");
-  if (attachment.archiveExpandedBytes != null && attachment.archiveExpandedBytes > policy.maxArchiveExpandedBytes) throw new Error("attachment archive expansion limit exceeded");
+  if (attachment.archiveEntries != null && (!validCount(attachment.archiveEntries) || attachment.archiveEntries > policy.maxArchiveEntries)) throw new Error("attachment archive entry limit exceeded");
+  if (attachment.archiveExpandedBytes != null && (!validCount(attachment.archiveExpandedBytes) || attachment.archiveExpandedBytes > policy.maxArchiveExpandedBytes)) throw new Error("attachment archive expansion limit exceeded");
   let current = new URL(attachment.url);
   for (let hop = 0; hop <= policy.maxRedirects; hop += 1) {
     if (current.protocol !== "https:") throw new Error("attachment scheme rejected");
@@ -457,9 +472,17 @@ export function redactReason(reason) {
 }
 
 export function selectPollBatch(pages, state, { cutoff, overlapSeconds = 120, batchLimit = 50 }) {
-  const floor = Math.max(0, Number(state.highWater.providerTs) - overlapSeconds);
+  function timestamp(value) {
+    const number = typeof value === "number" || nonBlank(value) ? Number(value) : NaN;
+    if (!Number.isFinite(number) || number < 0) throw new Error("invalid polling timestamp");
+    return number;
+  }
+  if (!Number.isFinite(overlapSeconds) || overlapSeconds < 0 || !validCount(batchLimit)) throw new Error("invalid polling window");
+  const upper = timestamp(cutoff);
+  const floor = Math.max(0, timestamp(state.highWater.providerTs) - overlapSeconds);
   return pages.flat().filter((item) => {
-    if (Number(item.providerTs) > Number(cutoff) || Number(item.providerTs) < floor) return false;
+    const time = timestamp(item.providerTs);
+    if (time > upper || time < floor) return false;
     if (compareTuple(item, state.highWater) > 0) return true;
     const id = reportId(item);
     const status = state.reports[id]?.status ?? (state.deadLetters[id] ? "dead-lettered" : "pending");

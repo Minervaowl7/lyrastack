@@ -18,6 +18,7 @@ const OWNED_SKILL_FILES = new Set([
   "skills/poteto-mode/references/poteto-agent-prompt.md",
   "skills/poteto-mode/references/worker-principles.md",
   "skills/poteto-mode/scripts/watch-pr/runner.ts",
+  "skills/poteto-mode/scripts/watch-pr/watch-pr.cmd",
   "skills/setup-benny/SKILL.md",
   "skills/setup-pstack/references/crew.md",
   "skills/setup-pstack/references/model-profile.md",

@@ -5,6 +5,7 @@ import { constants, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 import { acquireLock } from "../../../scripts/routes.mjs";
 
@@ -66,7 +67,16 @@ function topLevelName(content) {
     if (!multiline) {
       if (/^\s*\[/.test(line)) break;
       const match = line.match(/^\s*name\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')\s*(?:#.*)?$/);
-      if (match) return match[1] === undefined ? match[2] : JSON.parse('"' + match[1] + '"');
+      if (match) {
+        if (match[2] !== undefined) return match[2];
+        const escaped = match[1].replace(/\\U([\da-fA-F]{8})|\\./g, (token, hex) => {
+          if (!hex) return token;
+          const point = Number.parseInt(hex, 16);
+          if (point >= 0xd800 && point <= 0xdfff) throw new Error("invalid Unicode scalar in agent name");
+          return JSON.stringify(String.fromCodePoint(point)).slice(1, -1);
+        });
+        return JSON.parse('"' + escaped + '"');
+      }
     }
     for (let i = 0; i < line.length; i++) {
       if (multiline) {
@@ -393,13 +403,16 @@ async function uninstallLocked(target, scope) {
 
 async function main(argv) {
   const action = argv[0];
-  const options = {};
-  for (let index = 1; index < argv.length; index += 2) {
-    const flag = argv[index];
-    const value = argv[index + 1];
-    if (!flag?.startsWith("--") || value === undefined) throw new Error(`invalid argument near "${flag ?? ""}"`);
-    options[flag.slice(2)] = value;
-  }
+  const { values: options } = parseArgs({
+    args: argv.slice(1),
+    options: {
+      scope: { type: "string" },
+      "project-root": { type: "string" },
+      "user-home": { type: "string" },
+      profile: { type: "string" },
+      models: { type: "string" },
+    },
+  });
   const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
   const common = {
     pluginRoot,
