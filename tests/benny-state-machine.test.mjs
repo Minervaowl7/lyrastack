@@ -335,3 +335,31 @@ test("manual replay CLI rejects unknown, duplicate, and value-less flags", () =>
   assert.throws(() => parseReplayArgs([...valid, "--report-id", "duplicate"]), /usage:/);
   assert.throws(() => parseReplayArgs(["--state-root", "--project-root", "/tmp/project"]), /usage:/);
 });
+
+test("Benny state roots require normalized .codex/benny segments in order", () => {
+  const root = path.resolve(os.tmpdir(), ".codex", "benny", "state");
+  assert.equal(validateStateRoot(root.split(path.sep).join("/")), root);
+  assert.throws(() => validateStateRoot(path.resolve(os.tmpdir(), "benny", ".codex", "state")));
+  assert.throws(() => validateStateRoot(root + "/../../elsewhere"));
+});
+
+test("polling rejects invalid time windows and report timestamps", () => {
+  for (const invalid of [NaN, Infinity, -1]) {
+    for (const field of ["cutoff", "overlapSeconds", "batchLimit"])
+      assert.throws(() => selectPollBatch(pages, initialState(), { cutoff: 100, [field]: invalid }));
+    const item = { ...pages[0][0], providerTs: String(invalid) };
+    assert.throws(() => selectPollBatch([[item]], initialState(), { cutoff: 100 }));
+    assert.throws(() => selectPollBatch(pages, { ...initialState(), highWater: item }, { cutoff: 100 }));
+  }
+});
+
+test("lease recovery checks guard freshness on the injected clock", async (t) => {
+  const { directory, lock } = await leaseFixture(t);
+  await fs.writeFile(lock, "", { mode: 0o600 });
+  await fs.utimes(lock, 1, 1);
+  const recovery = lock + ".recovery";
+  await fs.mkdir(recovery);
+  await fs.utimes(recovery, 2, 2);
+  await assert.rejects(withStateLease(directory, () => {}, { now: () => 2050, leaseMs: 100 }), /already held/);
+  await withStateLease(directory, () => {}, { now: () => 2101, leaseMs: 100 });
+});

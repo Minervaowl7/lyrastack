@@ -55,6 +55,7 @@ function fixture(t) {
       sourceLogs:existsSync(".git/logs/HEAD") || existsSync(".git/FETCH_HEAD")
     };
     writeFileSync("source.txt","provider change");
+    if (prompt.startsWith("diagnostic ")) { console.error(prompt); process.exit(7); }
     if (prompt === "fail") { console.error("access denied: Bearer sensitive-error"); process.exit(7); }
     if (prompt === "hang") setInterval(()=>{}, 1000);
     console.log(JSON.stringify(snapshot));
@@ -406,4 +407,36 @@ test("agy sends one literal message to the selected model without Kimi credentia
   const unknown = JSON.parse(call("agy-helium", prompt, "--receipt").stdout);
   assert.equal(unknown.reportedModel, null);
   assert.equal(unknown.effort, "medium");
+});
+
+test("worktree snapshots skip required Git filters and keep the unfiltered overlay", (t) => {
+  const { dir, git, invoke } = fixture(t);
+  writeFileSync(path.join(dir, ".gitattributes"), "source.txt filter=Test.Filter\n");
+  git("config", "filter.Test.Filter.clean", "echo ran > filter-ran && cat");
+  git("config", "filter.Test.Filter.required", "true");
+  const result = invoke(["kimi-code", "--execute", "--base", "HEAD"]);
+  assert.equal(existsSync(path.join(dir, "filter-ran")), false);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).content, "unsaved");
+});
+
+test("failed provider receipts redact common tokens and colon assignments", (t) => {
+  const { invoke } = fixture(t);
+  const secrets = ["xoxb-", "gho_", "AKIA", "glpat-", "PRIVATE_TOKEN: "].map((prefix) => prefix + "SAMPLEVALUE12345");
+  const result = invoke(["kimi-code", "--execute", "--receipt"], "diagnostic " + secrets.join(" "));
+  assert.equal(result.status, 1);
+  const { diagnostic } = JSON.parse(result.stdout);
+  assert.match(diagnostic, /diagnostic/);
+  assert.doesNotMatch(diagnostic, /SAMPLEVALUE/);
+});
+
+test("a custom CLI without a supported adapter is rejected before dispatch", (t) => {
+  const { dir, invoke } = fixture(t);
+  mkdirSync(path.join(dir, ".lyrastack"));
+  writeFileSync(path.join(dir, ".lyrastack/config.json"), JSON.stringify({
+    providers: { custom: { kind: "cli", binary: "other-tool", model: "custom" } },
+  }));
+  const result = invoke(["custom", "--execute", "--receipt"]);
+  assert.equal(result.status, 1);
+  assert.equal(JSON.parse(result.stdout).code, "UNSUPPORTED_ADAPTER");
 });
