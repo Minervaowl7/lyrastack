@@ -43,7 +43,7 @@ export function isRetiredWorkflowRole(role) {
 function preset(args, models, providers, warnings) {
   const { preset, strong, fast, budget = "large" } = args;
   check(["agystack", "native", "portable"].includes(preset), "choose agystack, native or portable");
-  const scale = ["low", "medium", "high", "xhigh", "max"];
+  const scale = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
   const top = ["small", "medium", "large", "unlimited"].indexOf(budget) + 1;
   check(top > 0, "invalid budget");
   if (preset !== "portable") check(label(strong) && label(fast), "supply both --strong and --fast");
@@ -51,14 +51,12 @@ function preset(args, models, providers, warnings) {
     if (preset === "portable") return inherit;
     const supported = models.get(model)?.reasoning_efforts;
     const low = budget === "small" && offset === 2 && supported?.includes("low");
-    const index = low ? 0 : Math.max(1, top - offset);
-    const requested = scale[index];
-    const highest = scale.findLastIndex((effort) => supported?.includes(effort));
-    if (highest >= 0 && highest < index) {
-      warnings.add("clamped " + model + " effort from " + requested + " to " + scale[highest]);
-      return { model, reasoning_effort: scale[highest] };
-    }
-    return { model, reasoning_effort: requested };
+    const highest = scale.findLastIndex(effort => supported?.includes(effort));
+    const ceiling = budget === "unlimited" ? Math.max(top, highest) : top;
+    const index = low ? 0 : Math.max(1, ceiling - offset);
+    const effort = scale.slice(0, index + 1).findLast(value => supported?.includes(value)) ?? scale[index];
+    if (effort !== scale[index]) warnings.add("clamped " + model + " effort from " + scale[index] + " to " + effort);
+    return { model, reasoning_effort: effort };
   }
   const tiers = { deep: pair(strong, 0), strong: pair(strong, 1), quick: pair(fast, 1), fast: pair(fast, 2) };
   const roles = {};
@@ -71,7 +69,7 @@ function preset(args, models, providers, warnings) {
   return roles;
 }
 
-function validate(roles, providers, patch = false, allowEmpty = false) {
+function validate(roles, providers, { patch, allowEmpty, scope } = {}) {
   check(record(roles), "expected roles object");
   for (const [role, value] of Object.entries(roles)) {
     check(Object.hasOwn(all, role), "unknown workflow role: " + role);
@@ -81,7 +79,9 @@ function validate(roles, providers, patch = false, allowEmpty = false) {
     for (const seat of panel ? value : [value]) {
       if (seat === inherit || (panel && typeof seat === "string" && Object.hasOwn(providers, seat))) continue;
       check(
-        record(seat) && Object.keys(seat).length === 2 && label(seat.model) && label(seat.reasoning_effort),
+        record(seat) && label(seat.model) && label(seat.reasoning_effort) &&
+          Object.keys(seat).every(key => ["model", "reasoning_effort", "service_tier"].includes(key)) &&
+          (!("service_tier" in seat) || (scope !== "project" && label(seat.service_tier))),
         "expected explicit model and reasoning_effort for " + role,
       );
     }
@@ -95,7 +95,7 @@ function checkSettingsPath(file, scope) {
 }
 
 function layer(file, scope, deprecatedRoles, patch = false) {
-  if (scope === "project" && !patch) checkSettingsPath(file, scope);
+  if (scope === "project") checkSettingsPath(file, scope);
   let config;
   try {
     config = json(file);
@@ -105,11 +105,13 @@ function layer(file, scope, deprecatedRoles, patch = false) {
   }
   check(config?.version === 1 && record(config.roles), "expected version 1 and roles in " + file);
   for (const key of Object.keys(config)) {
-    check(["version", "roles", "defaultsVersion", "session_hook", "providers"].includes(key), "unknown config key: " + key);
+    check(["version", "roles", "defaultsVersion", "session_hook", "require_verification", "providers"].includes(key), "unknown config key: " + key);
   }
   if ("defaultsVersion" in config)
     check(Number.isInteger(config.defaultsVersion) && config.defaultsVersion > 0, "invalid defaultsVersion");
   if ("session_hook" in config) check(typeof config.session_hook === "boolean", "invalid session_hook");
+  if ("require_verification" in config)
+    check(scope === "user" && typeof config.require_verification === "boolean", "expected user verification setting");
   if ("providers" in config) check(scope === "user", "providers allowed in user config only");
   for (const role of Object.keys(config.roles)) {
     if (!isRetiredWorkflowRole(role)) continue;
@@ -136,7 +138,7 @@ function resolve(role, roles, models, providers, deprecatedRoles, args) {
   const result = { role, configured, seats: [], ...migration(deprecatedRoles) };
   const { seats, warnings } = result;
   const families = args.families ? json(args.families) : {};
-  check(record(families), "expected external family map");
+  check(record(families), "expected family map");
   for (const item of configured ? [roles[role]].flat() : []) {
     let seat;
     if (item === inherit) seat = { provider: "inherit" };
@@ -144,7 +146,7 @@ function resolve(role, roles, models, providers, deprecatedRoles, args) {
       const family = Object.hasOwn(families, item) ? families[item] : providers[item].family;
       seat = { provider: item, family: label(family) ? family : null };
     } else if (!models.size) {
-      if (args["strict-catalog"]) {
+      if (args["strict-catalog"] || item.service_tier) {
         warnings.push("catalog unavailable; dropped unverified seat: " + item.model);
         continue;
       }
@@ -152,11 +154,15 @@ function resolve(role, roles, models, providers, deprecatedRoles, args) {
       seat = { provider: "codex", ...item, family: null, verified: false };
     } else {
       const match = models.get(item.model);
+      if (item.service_tier && !match?.service_tiers?.includes(item.service_tier)) {
+        warnings.push("unavailable service tier: " + item.service_tier);
+        continue;
+      }
       if (!match?.reasoning_efforts.includes(item.reasoning_effort)) {
         warnings.push("unavailable model or effort: " + item.model + " / " + item.reasoning_effort);
         continue;
       }
-      seat = { provider: "codex", ...item, family: match.family ?? null, verified: true };
+      seat = { provider: "codex", ...item, family: Object.hasOwn(families, item.model) ? families[item.model] : match.family ?? null, verified: true };
     }
     if (role === judge && (!label(args.family) || !label(seat.family) || seat.family.toLowerCase() === args.family.toLowerCase())) {
       warnings.push("judge excluded: inherited, same family or missing evidence");
@@ -277,7 +283,8 @@ function main() {
   check(Array.isArray(catalog), "expected model list");
   for (const m of catalog) {
     check(
-      label(m?.slug) && !models.has(m.slug) && Array.isArray(m.reasoning_efforts) && m.reasoning_efforts.every(label),
+      label(m?.slug) && !models.has(m.slug) && Array.isArray(m.reasoning_efforts) && m.reasoning_efforts.every(label) &&
+        (m.service_tiers === undefined || (Array.isArray(m.service_tiers) && m.service_tiers.every(label))),
       "invalid or duplicate catalog record",
     );
     models.set(m.slug, m);
@@ -287,7 +294,7 @@ function main() {
     const settings = layer(paths.user, "user", deprecated);
     const providers = mergeProviders(settings.providers);
     const user = validate(settings.roles, providers);
-    const project = validate(layer(paths.project, "project", deprecated).roles, providers);
+    const project = validate(layer(paths.project, "project", deprecated).roles, providers, { scope: "project" });
     const roles = { ...user, ...project };
     return cmd === "show" ? { paths, user, project, roles, ...migration(deprecated) }
       : resolve(args.role, roles, models, providers, deprecated, args);
@@ -300,21 +307,22 @@ function main() {
     const user = layer(paths.user, "user", scope === "user" ? deprecated : new Set());
     const config = scope === "user" ? user : layer(paths.project, scope, deprecated);
     const providers = mergeProviders(user.providers);
-    validate(config.roles, providers);
+    validate(config.roles, providers, { scope });
     const warnings = new Set();
     const ignored = new Set();
     const patch = args.file ? layer(args.file, scope, ignored, true) : { version: 1 };
     if ("providers" in patch) patch.providers = { ...user.providers, ...validateProviders(patch.providers) };
     const merged = patch.providers ? mergeProviders(patch.providers) : providers;
     if (args.preset) patch.roles = preset(args, models, merged, warnings);
-    validate(patch.roles, merged, true);
+    validate(patch.roles, merged, { patch: true, scope });
     for (const value of Object.values(patch.roles).flat()) {
       if (!record(value)) continue;
       if (cmd === "preview" && args.models === undefined && !args["strict-catalog"]) {
         warnings.add("catalog not supplied; Codex pairs are unverified");
       } else {
         check(
-          models.get(value.model)?.reasoning_efforts.includes(value.reasoning_effort),
+          models.get(value.model)?.reasoning_efforts.includes(value.reasoning_effort) &&
+            (!value.service_tier || models.get(value.model).service_tiers?.includes(value.service_tier)),
           "unsupported or unverified pair: " + value.model + " / " + value.reasoning_effort,
         );
       }
@@ -354,7 +362,7 @@ export function readWorkflowLayer(root, scope, providers, preview = false) {
   const deprecated = new Set();
   const config = layer(path.join(root, ".lyrastack/config.json"), scope, deprecated);
   const registry = providers ?? mergeProviders(config.providers);
-  validate(config.roles, registry, false, preview);
+  validate(config.roles, registry, { allowEmpty: preview, scope });
   return { roles: config.roles, session_hook: config.session_hook, providers: registry, ...migration(deprecated) };
 }
 

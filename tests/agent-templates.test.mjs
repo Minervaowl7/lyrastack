@@ -49,6 +49,8 @@ test("project-scoped templates render supported Codex agent TOML", async (t) => 
     "utf8",
   );
   assert.match(commentProfile, /^sandbox_mode = "read-only"$/m);
+  assert.match(commentProfile, /^features\.apps = false$/m);
+  assert.match(commentProfile, /^features\.plugins = false$/m);
   assert.match(commentProfile, /Do not use connectors or external network tools/);
 });
 

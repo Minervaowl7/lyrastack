@@ -48,7 +48,7 @@ test("--hooks queries the selected host by project, fails on modified trust and 
   const { put, run, options } = fixture(t);
   const cwd = options.projectRoot;
   mkdirSync(cwd);
-  const hooks = ["sessionStart", "sessionEnd", "subagentStart", "userPromptSubmit"].map(eventName => ({
+  const hooks = ["sessionStart", "stop", "sessionEnd", "subagentStart", "userPromptSubmit"].map(eventName => ({
     eventName, pluginId: "lyrastack@lyrastack-local", source: "plugin", enabled: true, trustStatus: "trusted",
     sourcePath: path.join(root, "hooks/hooks.json"), command: "secret-command",
   }));
@@ -67,7 +67,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", li
   };
   const result = { data: [{ cwd, hooks, errors: [], warnings: [] }] };
   const clean = host("clean", { result });
-  hooks[3].trustStatus = "modified";
+  hooks[4].trustStatus = "modified";
   host("desktop", { result });
   const failed = host("failed", { error: { message: "secret-stderr" } });
   const modified = run(1, root, ["--hooks"]);

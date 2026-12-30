@@ -14,8 +14,10 @@ import { workflowSeats } from "./routes.mjs";
 
 const cli = fileURLToPath(new URL("./panel-cli.mjs", import.meta.url));
 const timeoutMs = 150000;
-const prompt =
-  "Review only this synthetic JS expression. No tools, network or files. For integers x, x>2 && x<=5 is supposed to accept [2,5). Return only the two wrong inputs in ascending order as a JSON array.";
+const question =
+  "Review only this synthetic JS expression. No tools, network or files. For integers x, x>2 && x<=5 is supposed to accept [2,5).";
+const answerFormat = "the two wrong inputs in ascending order as a JSON array.";
+const prompt = question + " Return only " + answerFormat;
 const fail = (code) => Object.assign(new Error(code), { code });
 const provider = (seat) => (typeof seat === "string" ? seat : "codex");
 
@@ -36,8 +38,10 @@ function invoke(bin, args, cwd, input = "", timeout = timeoutMs) {
 
 export async function native(binary, repo, seat, catalog) {
   if (!catalog) throw fail("CATALOG_UNAVAILABLE");
-  if (!normalizeModels(catalog).some((m) => m.slug === seat.model && m.reasoning_efforts.includes(seat.reasoning_effort)))
+  const model = normalizeModels(catalog).find(m => m.slug === seat.model);
+  if (!model?.reasoning_efforts.includes(seat.reasoning_effort))
     throw fail("PAIR_UNAVAILABLE");
+  if (seat.service_tier && !model.service_tiers?.includes(seat.service_tier)) throw fail("TIER_UNAVAILABLE");
   const r = await invoke(
     binary,
     [
@@ -48,6 +52,9 @@ export async function native(binary, repo, seat, catalog) {
       "--sandbox",
       "read-only",
       "--json",
+      "--output-schema",
+      path.join(import.meta.dirname, "panel-answer.schema.json"),
+      ...(seat.service_tier ? ["--service-tier", seat.service_tier] : []),
       "--model",
       seat.model,
       "--effort",
@@ -55,11 +62,19 @@ export async function native(binary, repo, seat, catalog) {
       "-",
     ],
     repo,
-    prompt,
+    question + " Put the two wrong inputs in ascending order in the inputs array.",
   );
   if (!r.ok) throw fail("NATIVE_EXIT");
   const { answer, reportedModel } = nativeTurn(r.stdout);
-  return { answer, reportedModel };
+  let result;
+  try {
+    result = JSON.parse(answer);
+  } catch {
+    throw fail("INVALID_ANSWER");
+  }
+  if (!Array.isArray(result?.inputs) || !result.inputs.every(Number.isInteger) || Object.keys(result).length !== 1)
+    throw fail("INVALID_ANSWER");
+  return { answer: JSON.stringify(result.inputs), reportedModel };
 }
 
 function launchDesktop() {
@@ -91,10 +106,7 @@ async function crew(binary, repo, startDesktop) {
     !server.replaceAll("\\", "/").endsWith("/dsh-crew-x/lib/server.mjs")
   )
     throw fail("CREW_REGISTRATION");
-  const brief = prompt.replace(
-    "Return only",
-    "After the required Crew verdict and findings, put on the very last line only",
-  );
+  const brief = question + " After the required Crew verdict and findings, put on the very last line only " + answerFormat;
   return checkCrew({ server, repo, prompt: brief, timeoutMs, desktopOnly: true, startDesktop });
 }
 

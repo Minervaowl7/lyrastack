@@ -7,14 +7,14 @@ const projectRoot = path.resolve("project");
 const pluginRoot = path.resolve("安装 目录", "current");
 const sourcePath = path.join(pluginRoot, "hooks/hooks.json");
 const options = { projectRoot, pluginRoot };
-const hooks = ["sessionStart", "sessionEnd", "subagentStart", "userPromptSubmit"].map(eventName => ({
+const hooks = ["sessionStart", "stop", "sessionEnd", "subagentStart", "userPromptSubmit"].map(eventName => ({
   eventName, pluginId: "lyrastack@lyrastack-local", source: "plugin", sourcePath, enabled: true, trustStatus: "trusted",
 }));
 const submit = hooks.at(-1);
 const entry = { cwd: projectRoot, errors: [], warnings: [], hooks };
 const inspect = overrides => inspectHookTrust({ data: [{ ...entry, ...overrides }] }, options);
 
-test("only the requested installation can satisfy all four events", () => {
+test("only the requested installation can satisfy all five events", () => {
   assert.equal(inspect({
     cwd: path.toNamespacedPath(projectRoot),
     hooks: hooks.map(hook => ({ ...hook, sourcePath: path.toNamespacedPath(sourcePath) })),

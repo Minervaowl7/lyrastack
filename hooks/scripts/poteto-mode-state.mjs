@@ -127,10 +127,8 @@ async function atomicWrite(target, value) {
 }
 
 async function writeStateAndReceipt(targets, state, receipt) {
-  await Promise.all([
-    atomicWrite(targets.state, state),
-    atomicWrite(targets.receipt, receipt),
-  ]);
+  await atomicWrite(targets.receipt, receipt);
+  await atomicWrite(targets.state, state);
 }
 
 async function removeFile(target, fileSystem = fs) {
@@ -186,9 +184,18 @@ export async function collectExpired(
       if (error?.code === "ENOENT") continue;
       throw error;
     }
-    const candidates = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json"));
+    const candidates = entries.filter((entry) => entry.isFile() &&
+      (entry.name.endsWith(".json") || /^[a-f0-9]{64}\.json\.\d+\.[a-f0-9-]{36}\.tmp$/.test(entry.name)));
     await runBounded(candidates, concurrency, async (entry) => {
       const target = path.join(directory, entry.name);
+      if (entry.name.endsWith(".tmp")) {
+        try {
+          if (now - (await fileSystem.stat(target)).mtimeMs > ttlMs) await removeFile(target, fileSystem);
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+        return;
+      }
       const value = await readJson(target, fileSystem);
       const timestamp = Date.parse(value?.updatedAt ?? value?.lastHookAt ?? "");
       if (value?.schema !== STATE_SCHEMA || !Number.isFinite(timestamp) || now - timestamp > ttlMs) {
@@ -203,12 +210,14 @@ export async function removeStateAndReceipt(targets, remove = removeFile) {
   await remove(targets.receipt);
 }
 
-async function sessionHooksEnabled(home = process.env.HOME || process.env.USERPROFILE || homedir()) {
+async function sessionSettings(home = process.env.HOME || process.env.USERPROFILE || homedir()) {
   try {
     const source = await fs.readFile(path.join(home, ".lyrastack/config.json"), "utf8");
-    return JSON.parse(source)?.session_hook !== false;
-  } catch {
-    return true;
+    const config = JSON.parse(source.replace(/^\uFEFF/, ""));
+    return config !== null && typeof config === "object" && !Array.isArray(config) &&
+      (config.session_hook === undefined || config.session_hook === true) ? config : null;
+  } catch (error) {
+    return error.code === "ENOENT" ? {} : null;
   }
 }
 
@@ -235,11 +244,12 @@ async function readSessionFiles(targets, fingerprint, now, ttlMs) {
 }
 
 export async function readSession({ pluginData, sessionId, cwd, home, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
-  if (!await sessionHooksEnabled(home)) return { reason: "session-hook-disabled" };
+  if (!await sessionSettings(home)) return { reason: "session-hook-disabled" };
   const targets = statePaths(pluginData, sessionId);
   const fingerprint = projectFingerprint(cwd);
   if (!targets || !fingerprint) return { reason: "stable-session-context-unavailable" };
-  return readSessionFiles(targets, fingerprint, now, ttlMs);
+  return await withSessionLock(targets, () => readSessionFiles(targets, fingerprint, now, ttlMs)) ??
+    { reason: "inactive-or-invalid-state" };
 }
 
 export async function readActiveState(options) {
@@ -266,8 +276,54 @@ function receiptValue(fingerprint, event, now) {
   };
 }
 
+async function withSessionLock(targets, operation) {
+  const lock = targets.state + ".lock";
+  const token = randomUUID();
+  const staging = lock + "." + token;
+  try {
+    await fs.mkdir(staging, { mode: 0o700 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  let directory = staging;
+  try {
+    await fs.mkdir(path.join(staging, token));
+    const deadline = Date.now() + 2000;
+    for (;;) {
+      try {
+        await fs.rename(staging, lock);
+        directory = lock;
+        break;
+      } catch (error) {
+        if (!["EEXIST", "ENOTEMPTY", "EPERM", "EACCES"].includes(error.code) || Date.now() >= deadline) throw error;
+        try {
+          if (Date.now() - (await fs.lstat(lock)).mtimeMs > 30000) {
+            const [owner] = await fs.readdir(lock);
+            if (owner && /^[a-f0-9-]{36}$/.test(owner)) {
+              const marker = path.join(lock, owner);
+              if (Date.now() - (await fs.lstat(marker)).mtimeMs > 30000) await fs.rmdir(marker);
+            }
+            await fs.rmdir(lock);
+          }
+        } catch (conflict) {
+          if (!["ENOENT", "ENOTEMPTY", "EEXIST", "EPERM", "EACCES"].includes(conflict.code)) throw conflict;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+    }
+    return await operation();
+  } finally {
+    await fs.rmdir(path.join(directory, token));
+    await fs.rmdir(directory).catch(error => {
+      if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code)) throw error;
+    });
+  }
+}
+
 export async function handleHook(input, options = {}) {
-  if (!await sessionHooksEnabled(options.home)) return null;
+  const settings = await sessionSettings(options.home);
+  if (!settings) return null;
   const pluginData = options.pluginData ?? process.env.PLUGIN_DATA;
   const now = options.now ?? Date.now();
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
@@ -276,22 +332,32 @@ export async function handleHook(input, options = {}) {
   if (!targets || !fingerprint) return null;
 
   const event = input?.hook_event_name;
+  if (event === "Stop") {
+    if (settings.require_verification !== true || input.stop_hook_active ||
+        /(?:^|\n)[#*\s]*(?:verification|验证)[*]*\s*[:：]\s*\S/iu.test(input.last_assistant_message)) return null;
+    const session = await withSessionLock(targets, () => readSessionFiles(targets, fingerprint, now, ttlMs));
+    return session?.state ? { decision: "block", reason: "Include a Verification: or 验证： line with the checks run and results, or explain why you could not run them." } : null;
+  }
   if (!["UserPromptSubmit", "SessionStart", "SessionEnd"].includes(event)) return null;
   if (event === "SessionStart" && !["resume", "compact"].includes(input.source)) return null;
   const action = event === "UserPromptSubmit" ? classifyPrompt(input.prompt) : "inactive";
-  if (action === "disable") {
-    await removeStateAndReceipt(targets);
-    return null;
-  }
   if (event === "SessionEnd" || action === "activate") await collectExpired(pluginData, now, ttlMs);
-  const { state } = await readSessionFiles(targets, fingerprint, now, ttlMs);
-  if (!state && action !== "activate") return null;
-  await writeStateAndReceipt(
-    targets,
-    stateValue(fingerprint, now, state?.createdAt),
-    receiptValue(fingerprint, event, now),
-  );
-  if (event === "SessionEnd") return null;
+  if (action === "activate") await fs.mkdir(path.dirname(targets.state), { recursive: true, mode: 0o700 });
+  const active = await withSessionLock(targets, async () => {
+    if (action === "disable") {
+      await removeStateAndReceipt(targets);
+      return false;
+    }
+    const { state } = await readSessionFiles(targets, fingerprint, now, ttlMs);
+    if (!state && action !== "activate") return false;
+    await writeStateAndReceipt(
+      targets,
+      stateValue(fingerprint, now, state?.createdAt),
+      receiptValue(fingerprint, event, now),
+    );
+    return true;
+  });
+  if (!active || event === "SessionEnd") return null;
   let additionalContext = "Poteto Mode is active for this session. Apply the $poteto-mode skill for this turn. Do not infer authority beyond the user request.";
   if (event === "SessionStart") {
     additionalContext = "Poteto Mode remains active for this resumed or compacted session. Apply the $poteto-mode skill. Do not infer authority beyond the user request.";
@@ -315,12 +381,12 @@ export async function readHookInput(stream = process.stdin) {
 // The desktop host reports exit codes but may discard stderr. Never echo hook input or filesystem errors.
 export async function runHook(handler) {
   if (!process.env.PLUGIN_DATA) {
-    if (await sessionHooksEnabled()) process.exitCode = 12;
+    if (await sessionSettings()) process.exitCode = 12;
     return;
   }
   const input = await readHookInput().catch(() => null);
   if (!sessionKey(input?.session_id) || !validCwd(input?.cwd)) {
-    if (await sessionHooksEnabled()) process.exitCode = 13;
+    if (await sessionSettings()) process.exitCode = 13;
     return;
   }
   try {

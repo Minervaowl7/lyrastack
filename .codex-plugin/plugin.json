@@ -24,14 +24,17 @@
     "websiteURL": "https://github.com/Minervaowl7/lyrastack",
     "category": "Developer Tools",
     "capabilities": [
-      "Plan engineering work",
-      "Orchestrate bounded agents",
-      "Review and verify changes"
+      "Read",
+      "Write",
+      "Interactive"
     ],
     "defaultPrompt": [
       "Use $poteto-mode for this engineering task.",
       "Use $architect to design this change before implementation.",
       "Use $blast-radius to assess what this change could break."
-    ]
+    ],
+    "brandColor": "#284C85",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
   }
 }

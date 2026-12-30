@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -12,7 +12,7 @@ async function withHost(binary, { cwd, env } = {}, query) {
   const child = spawn(...invocation(
     executable,
     ["--disable", "plugin_discovery_prefetch", "--disable", "remote_plugin", "app-server", "--stdio"],
-    { cwd, env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "pipe"] },
+    { cwd, env, detached: process.platform !== "win32", windowsHide: true, shell: false, stdio: ["pipe", "pipe", "pipe"] },
   ));
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
@@ -64,7 +64,7 @@ async function withHost(binary, { cwd, env } = {}, query) {
   try {
     await request("initialize", {
       clientInfo: { name: "lyrastack", version: "1.0" },
-      capabilities: { experimentalApi: true },
+      capabilities: { experimentalApi: false },
     });
     child.stdin.write(`${JSON.stringify({ method: "initialized", params: {} })}\n`);
     return await query(request);
@@ -75,10 +75,18 @@ async function withHost(binary, { cwd, env } = {}, query) {
     child.stderr.destroy();
     if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
       const exited = new Promise((resolve) => child.once("exit", resolve));
-      child.kill();
-      const kill = setTimeout(() => child.kill("SIGKILL"), 3000);
+      if (process.platform === "win32") {
+        spawnSync(path.join(process.env.SystemRoot, "System32", "taskkill.exe"),
+          ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true, timeout: 5000, stdio: "ignore" });
+        child.kill();
+      } else {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          child.kill("SIGKILL");
+        }
+      }
       await exited;
-      clearTimeout(kill);
     }
   }
 }
@@ -96,13 +104,20 @@ export function normalizeModels(raw) {
     if (typeof slug !== "string" || !slug.trim()) continue;
     const efforts = item.supportedReasoningEfforts ?? item.reasoning_efforts;
     if (!Array.isArray(efforts)) continue;
-    if (!models.has(slug)) models.set(slug, new Set());
+    if (!models.has(slug)) models.set(slug, { slug, reasoning_efforts: [], family: null });
+    const model = models.get(slug);
+    for (const tier of Array.isArray(item.serviceTiers) ? item.serviceTiers : []) {
+      if (typeof tier?.id !== "string" || !tier.id) continue;
+      model.service_tiers ??= [];
+      if (!model.service_tiers.includes(tier.id)) model.service_tiers.push(tier.id);
+    }
     for (const effort of efforts) {
       const value = effort?.reasoningEffort ?? effort?.reasoning_effort ?? effort;
-      if (typeof value === "string" && value.trim()) models.get(slug).add(value.trim());
+      if (typeof value === "string" && value.trim() && !model.reasoning_efforts.includes(value.trim()))
+        model.reasoning_efforts.push(value.trim());
     }
   }
-  return Array.from(models, ([slug, efforts]) => ({ slug, reasoning_efforts: [...efforts], family: null }));
+  return [...models.values()];
 }
 
 export function queryModels(binary = "codex", options = {}) {
