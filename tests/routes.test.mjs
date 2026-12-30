@@ -458,3 +458,16 @@ test("unlimited budgets use each model's supported ceiling and explicit family e
   assert.deepEqual(resolve(judge, "--family", "first").seats, []);
   assert.equal(resolve(judge, "--family", "first", "--families", families).seats[0].model, "b");
 });
+
+test("service tiers require user scope and current catalog support", (t) => {
+  const { file, apply, resolve } = fixture(t);
+  const roles = { "bug-fix": { model: "a", reasoning_effort: "high", service_tier: "priority" } };
+  assert.throws(() => apply("user", roles), /unsupported/);
+  const models = normalizeModels([{ model: "a", reasoning_efforts: ["high"], serviceTiers: [{ id: "priority" }] }]);
+  file("models.json", models);
+  assert.throws(() => apply("project", roles), /expected explicit/);
+  apply("user", roles);
+  assert.equal(resolve("bug-fix").seats[0].service_tier, "priority");
+  file("models.json", []);
+  assert.deepEqual(resolve("bug-fix").seats, []);
+});

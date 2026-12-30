@@ -230,3 +230,13 @@ test("Windows installation retries a transient sharing violation", { skip: proce
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(run("status"), [{ name: "po.md", status: "installed" }]);
 });
+
+test("install completes a managed upgrade interrupted before receipt refresh", (t) => {
+  const { po, receipt, run } = fixture(t);
+  run("install");
+  const prior = JSON.parse(read(receipt));
+  prior.files["po.md"] = createHash("sha256").update("older managed version").digest("hex");
+  writeFileSync(receipt, JSON.stringify(prior));
+  assert.deepEqual(run("install"), [{ name: "po.md", status: "installed" }]);
+  assert.equal(JSON.parse(read(receipt)).files["po.md"], createHash("sha256").update(read(po)).digest("hex"));
+});

@@ -39,7 +39,7 @@ async function fixture(t) {
 
 test("hook manifest uses current Codex events and exact Poteto matcher", async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(root, "hooks/hooks.json"), "utf8"));
-  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "SubagentStart", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "Stop", "SubagentStart", "UserPromptSubmit"]);
   assert.equal(manifest.hooks.SessionStart[0].matcher, "resume|compact");
   assert.equal(manifest.hooks.SubagentStart[0].matcher, "^lyrastack-poteto-agent$");
   assert.match(manifest.hooks.UserPromptSubmit[0].hooks[0].command, /\$PLUGIN_ROOT/);
@@ -515,8 +515,10 @@ test("session_hook false silences both hooks and leaves config and session files
   assert.equal(await handleHook(activation, { pluginData, home }), null);
   await assert.rejects(fs.stat(targets.root), { code: "ENOENT" });
   await fs.writeFile(config, "{bad");
-  assert.ok(await handleHook(activation, { pluginData, home }));
+  assert.equal(await handleHook(activation, { pluginData, home }), null);
   assert.equal(await fs.readFile(config, "utf8"), "{bad");
+  await fs.writeFile(config, "{}");
+  assert.ok(await handleHook(activation, { pluginData, home }));
   const state = await fs.readFile(targets.state, "utf8");
   await fs.writeFile(config, '{"session_hook":false}');
   assert.equal(await handleSubagentHook(await load("poteto-subagent.json"), { pluginData, pluginRoot: root, home }), null);
@@ -733,4 +735,35 @@ test("collection removes only expired temporary hook writes", async (t) => {
   await collectExpired(pluginData);
   await assert.rejects(fs.stat(stale), { code: "ENOENT" });
   await fs.stat(fresh);
+});
+
+test("verification reminders apply once to opted-in active sessions", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const home = path.join(pluginData, "home");
+  const input = await load("activate.json");
+  const stop = { ...input, hook_event_name: "Stop", last_assistant_message: "Complete." };
+  const options = { pluginData, home };
+  await handleHook(input, options);
+  assert.equal(await handleHook(stop, options), null);
+  await fs.mkdir(path.join(home, ".lyrastack"), { recursive: true });
+  await fs.writeFile(path.join(home, ".lyrastack/config.json"), '{"require_verification":true}');
+  assert.equal((await handleHook(stop, options)).decision, "block");
+  for (const patch of [{ stop_hook_active: true }, { last_assistant_message: "验证：未运行，缺少依赖。" },
+    { last_assistant_message: "Verification: npm test passed" }, { session_id: "other" }])
+    assert.equal(await handleHook({ ...stop, ...patch }, options), null);
+});
+
+test("concurrent hook calls recover an abandoned owner without losing opt-out", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  await handleHook(input, { pluginData });
+  const { state, receipt } = statePaths(pluginData, input.session_id);
+  const lock = state + ".lock";
+  const marker = path.join(lock, "00000000-0000-4000-8000-000000000001");
+  await fs.mkdir(marker, { recursive: true });
+  await fs.utimes(marker, 1, 1);
+  await fs.utimes(lock, 1, 1);
+  await Promise.all(["disable $poteto-mode", "continue", "continue"].map(prompt =>
+    handleHook({ ...input, prompt }, { pluginData })));
+  for (const file of [state, receipt, lock]) await assert.rejects(fs.stat(file), { code: "ENOENT" });
 });
