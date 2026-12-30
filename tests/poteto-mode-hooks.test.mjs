@@ -218,6 +218,7 @@ test("skill links reject casual, quoted, malformed, and wrong-skill invocations"
 
 test("only the beginning of the request in a file attachment prompt can activate", () => {
   assert.equal(classifyPrompt(withFiles("$poteto-mode check")), "activate");
+  assert.equal(classifyPrompt(withFiles(`请用 ${windowsChip} review`)), "activate");
   assert.equal(classifyPrompt(withFiles(windowsChip, "## a: /a\n## b: /b")), "activate");
   assert.equal(classifyPrompt(withFiles(linkedInvocation, "## a: /a\n\n## b: /b").replaceAll("\n", "\r\n")), "activate");
   for (const prompt of [
@@ -229,6 +230,26 @@ test("only the beginning of the request in a file attachment prompt can activate
     `quoted:\n${withFiles("$poteto-mode")}`,
     "## My request:\n$poteto-mode",
   ]) assert.equal(classifyPrompt(prompt), "inactive", prompt);
+});
+
+test("image markers belong only to the preceding Desktop file entry", () => {
+  const image = "## 截图.png: C:/images/截图.png\nImage attachment: true";
+  const document = "## notes.txt: C:/notes.txt";
+  for (const files of [image, `${document}\n${image}`, `${image}\n\n${document}\n\n${image}`]) {
+    assert.equal(classifyPrompt(withFiles("$poteto-mode review", files)), "activate");
+    assert.equal(classifyPrompt(withFiles(windowsChip, files).replaceAll("\n", "\r\n")), "activate");
+    assert.equal(classifyPrompt(withFiles("disable $poteto-mode", files)), "disable");
+  }
+  for (const files of [
+    "Image attachment: true",
+    `${document}\n\nImage attachment: true`,
+    `${image}\nImage attachment: true`,
+    `${image} extra`,
+    `${image}\n## My request:\nImage attachment: true`,
+  ]) {
+    assert.equal(classifyPrompt(withFiles(windowsChip, files)), "inactive");
+  }
+  assert.equal(classifyPrompt(withFiles("read this", image.replace("截图", "$poteto-mode"))), "inactive");
 });
 
 test("only an exact opt-out in the attached request disables the mode", () => {
@@ -245,7 +266,8 @@ test("only an exact opt-out in the attached request disables the mode", () => {
 
 test("Windows skill selection persists until an attached opt-out", async (t) => {
   const { pluginData, load } = await fixture(t);
-  const activation = { ...await load("activate.json"), prompt: withFiles(`请用 ${windowsChip} review`) };
+  const images = "## a.png: C:/a.png\nImage attachment: true\n\n## b.png: C:/b.png\nImage attachment: true";
+  const activation = { ...await load("activate.json"), prompt: withFiles(`${windowsChip} review`, images) };
   const receipt = await handleHook(activation, { pluginData });
   assert.match(receipt?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/);
   const example = { ...activation, prompt: withFiles(`用 ${windowsChip} 作为例子写个教程`) };
@@ -253,7 +275,7 @@ test("Windows skill selection persists until an attached opt-out", async (t) => 
   assert.match(stillActive?.hookSpecificOutput.additionalContext ?? "", /active for this session/);
   const later = await handleHook({ ...activation, prompt: "continue" }, { pluginData });
   assert.match(later?.hookSpecificOutput.additionalContext ?? "", /active for this session/);
-  const optOut = { ...activation, prompt: withFiles("disable $poteto-mode") };
+  const optOut = { ...activation, prompt: withFiles("disable $poteto-mode", images) };
   assert.equal(await handleHook(optOut, { pluginData }), null);
   assert.equal(await handleHook(example, { pluginData }), null);
   assert.equal(await handleHook({ ...activation, prompt: "continue" }, { pluginData }), null);
@@ -287,7 +309,8 @@ test("Windows manifest commands preserve the plugin path and session across proc
   const activation = await load("activate.json");
   const later = await load("later-turn.json");
   const chip = (version) => `[$lyrastack:poteto-mode](${path.dirname(pluginRoot)}\\\\${version}\\skills\\poteto-mode\\SKILL.md) 测试`;
-  for (const prompt of [chip("0.1.3"), chip("0.1.1"), "$lyrastack:poteto-mode 测试"]) {
+  const screenshot = withFiles(chip("0.1.3"), "## 截图.png: C:/截图.png\nImage attachment: true");
+  for (const prompt of [chip("0.1.3"), chip("0.1.1"), "$lyrastack:poteto-mode 测试", screenshot]) {
     assert.match(invoke({ ...activation, prompt }), /Poteto sticky receipt/);
     assert.match(invoke(later), /active for this session/);
     assert.equal(invoke(await load("disable.json")), null);
