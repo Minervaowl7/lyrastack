@@ -7,6 +7,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { discoverHooks } from "./helpers/codex-hook-discovery.mjs";
+import { inspectHookTrust } from "../scripts/hook-trust.mjs";
+import { hostQuery } from "../scripts/host-query.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const enabled = process.env.PSTACK_RUN_INSTALLED_SMOKE === "1";
@@ -122,7 +124,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     assert.ok(entry.hooks.every((hook) => hook.trustStatus === "untrusted"));
     beforeHooks.push(discovered);
   }
-  context.diagnostic(`hook discovery checked ${hookBinaries.length} runtime(s); remote discovery disabled in test processes; hook trust unchanged; prompt-time execution not exercised`);
+  context.diagnostic(`hook discovery checked ${hookBinaries.length} runtime(s); trust checks use a temporary profile only`);
   const beforeLaunch = await pluginSnapshot(installedRoot);
   const routes = path.join(installedRoot, "scripts/routes.mjs");
   const route = (...args) => JSON.parse(execFileSync(process.execPath, [routes, ...args,
@@ -152,6 +154,30 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     assert.match(rejected.data[0].warnings.join("\n"), /failed to fingerprint plugin contents: unsupported plugin entry type:/);
   }
   await fs.rm(legacyModules, { recursive: true });
+
+  const options = { cwd: projectRoot, env: hookEnv };
+  const roots = { projectRoot, pluginRoot: installedRoot };
+  const binary = hookBinaries[0];
+  const untrusted = await discoverHooks(binary, options);
+  assert.equal(inspectHookTrust(untrusted, roots).status, "error");
+  const edits = untrusted.data[0].hooks.map((hook) => ({
+    keyPath: `hooks.state."${hook.key}".trusted_hash`,
+    value: hook.currentHash,
+    mergeStrategy: "replace",
+  }));
+  assert.equal(edits.length, 4);
+  const written = await hostQuery(binary, options, "config/batchWrite", { edits });
+  assert.equal(written.status, "ok");
+  const checkTrust = async () => inspectHookTrust(await discoverHooks(binary, options), roots);
+  assert.equal((await checkTrust()).status, "ok");
+  const readme = path.join(installedRoot, "README.md");
+  const original = await fs.readFile(readme);
+  await fs.appendFile(readme, "\nUpdated documentation\n");
+  const changed = await checkTrust();
+  assert.equal(changed.status, "error");
+  assert.match(changed.detail, /modified/);
+  await fs.writeFile(readme, original);
+  assert.equal((await checkTrust()).status, "ok");
 
   const validator = await import(`${pathToFileURL(path.join(installedRoot, "scripts/validate-plugin.mjs")).href}?smoke=${Date.now()}`);
   const validation = await validator.validatePlugin(installedRoot, { probeBun: true });

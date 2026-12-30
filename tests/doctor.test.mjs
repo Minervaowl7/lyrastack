@@ -20,10 +20,11 @@ function fixture(t) {
     writeFileSync(file, text, { mode: 0o755 });
     return file;
   };
-  const run = (expected, pluginRoot = root) => {
+  const run = (expected, pluginRoot = root, args = []) => {
     const result = spawnSync(process.execPath, ["scripts/doctor.mjs", "--user-home", home,
-      "--project-root", project, "--plugin-root", pluginRoot, "--json"], {
-      encoding: "utf8", env: { ...process.env, PATH: home, PATHEXT: ".EXE;.CMD;.BAT" },
+      "--project-root", project, "--plugin-root", pluginRoot, "--json", ...args], {
+      encoding: "utf8", env: { ...process.env, PATH: home, PATHEXT: ".EXE;.CMD;.BAT",
+        CODEX_APP_RUNTIME_CLI_PATH: path.join(home, "desktop") },
     });
     assert.equal(result.status, expected, result.stderr + result.stdout);
     const report = JSON.parse(result.stdout);
@@ -39,7 +40,45 @@ test("fresh setup is read-only with optional tools missing", (t) => {
   for (const name of ["bun", "codex", "kimi", "agy", "dsh-crew", "user config"])
     assert.equal(report.checks.find((check) => check.name === name).status, "warning", name);
   assert.equal(detail(report, "session_hook"), "enabled");
+  assert.equal(detail(report, "hooks"), undefined);
   assert.deepEqual(readdirSync(home), []);
+});
+
+test("--hooks queries the selected host by project, fails on modified trust and redacts host errors", (t) => {
+  const { put, run, options } = fixture(t);
+  const cwd = options.projectRoot;
+  mkdirSync(cwd);
+  const hooks = ["sessionStart", "sessionEnd", "subagentStart", "userPromptSubmit"].map(eventName => ({
+    eventName, pluginId: "lyrastack@lyrastack-local", source: "plugin", enabled: true, trustStatus: "trusted",
+    sourcePath: path.join(root, "hooks/hooks.json"), command: "secret-command",
+  }));
+  const host = (name, response) => {
+    const script = `#!${process.execPath}
+require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+  const { id, method, params } = JSON.parse(line);
+  if (method === "initialized") return;
+  if (method === "initialize") return console.log(JSON.stringify({ id, result: {} }));
+  require("node:assert/strict").deepEqual({ method, params }, { method: "hooks/list", params: { cwds: [${JSON.stringify(cwd)}] } });
+  console.log(JSON.stringify({ id, ...${JSON.stringify(response)} }));
+});`;
+    if (process.platform !== "win32") return put(name, script);
+    put(name + ".cjs", script);
+    return put(name + ".cmd", 'node "%~dp0' + name + '.cjs" %*');
+  };
+  const result = { data: [{ cwd, hooks, errors: [], warnings: [] }] };
+  const clean = host("clean", { result });
+  hooks[3].trustStatus = "modified";
+  host("desktop", { result });
+  const failed = host("failed", { error: { message: "secret-stderr" } });
+  const modified = run(1, root, ["--hooks"]);
+  assert.match(detail(modified, "hooks"), /userPromptSubmit.*modified.*\/hooks/);
+  assert.doesNotMatch(JSON.stringify(modified), /secret-command/);
+  const queryError = run(1, root, ["--hooks", "--codex", failed]);
+  assert.match(detail(queryError, "hooks"), /hooks\/list/);
+  assert.doesNotMatch(JSON.stringify(queryError), /secret-stderr/);
+  assert.match(detail(run(0, root, ["--hooks", "--codex", clean]), "hooks"), /trusted/);
+  put(".lyrastack/config.json", '{"version":1,"roles":{},"session_hook":false}');
+  assert.match(detail(run(1, root, ["--hooks", "--codex", clean]), "session_hook"), /disabled.*\/hooks/);
 });
 
 test("resolves launchers without running them and reports registration and retired roles", (t) => {
