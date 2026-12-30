@@ -52,7 +52,9 @@ You can also send `disable $lyrastack:poteto-mode`. Either command ignores case 
 
 ### Check Windows hook failures
 
-After updating the plugin, review the changed hook commands and confirm their trust in the desktop app. Start a fresh session, select Poteto Mode at the beginning of the request, and check for `Poteto sticky receipt`. A plain follow-up should receive `Poteto Mode is active for this session`. Send the disable phrase above on its own and verify that the next follow-up receives no mode context.
+After installation or an upgrade, review the source and all four LyraStack commands in `/hooks`. Even a documentation change can invalidate approval for the bundle. Run `node "<installed-plugin-root>/scripts/doctor.mjs" --hooks` from your project. Use `--codex <binary>` to select the Desktop runtime explicitly. The check queries the project directory and never grants approval. A loaded thread can still report trusted declarations when the bundle has changed.
+
+If the check reports `modified`, inspect the installed files before approving the new version. Start a fresh session and select Poteto Mode at the beginning of the request. Check for `Poteto sticky receipt`. A plain follow-up should receive `Poteto Mode is active for this session`. Send the disable phrase above on its own and verify that the next follow-up receives no new mode context. Repeat any disable request sent while hooks were blocked in its original session after restoring trust.
 
 The Windows hooks launch Node directly from PowerShell. If a hook fails, the exit code identifies the stage to check.
 

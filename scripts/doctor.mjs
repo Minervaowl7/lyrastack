@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { inspectHookTrust } from "./hook-trust.mjs";
+import { hostQuery } from "./host-query.mjs";
 import { resolveBinary } from "./provider-registry.mjs";
 import { readWorkflowLayer } from "./routes.mjs";
 import { probeBunCapability, validatePlugin } from "./validate-plugin.mjs";
@@ -28,6 +30,7 @@ function crewStatus(home) {
 export async function runDoctor({
   projectRoot = process.cwd(), userHome = homedir(), pluginRoot = path.resolve(import.meta.dirname, ".."),
   nodeVersion = process.versions.node,
+  hooks = false, codex = process.env.CODEX_APP_RUNTIME_CLI_PATH || "codex",
 } = {}) {
   const checks = [];
   const add = (name, status, detail) => checks.push({ name, status, detail });
@@ -73,7 +76,22 @@ export async function runDoctor({
   const user = inspect(userHome, "user");
   const project = inspect(projectRoot, "project", user?.providers);
   if (project?.session_hook !== undefined) add("project config", "warning", "session_hook uses user settings only");
-  add("session_hook", user ? "ok" : "warning", !user ? "unknown" : user.session_hook === false ? "disabled" : "enabled");
+  const disabled = user?.session_hook === false;
+  if (hooks && disabled) {
+    add("session_hook", "error", "disabled in user settings. Review session_hook before checking /hooks.");
+  } else {
+    add("session_hook", user ? "ok" : "warning", !user ? "unknown" : disabled ? "disabled" : "enabled");
+  }
+  if (hooks) {
+    const cwd = path.resolve(projectRoot);
+    try {
+      const result = await hostQuery(codex, { cwd }, "hooks/list", { cwds: [cwd] });
+      const { status, detail } = inspectHookTrust(result, { projectRoot: cwd, pluginRoot });
+      add("hooks", status, detail);
+    } catch {
+      add("hooks", "error", "hooks/list failed. Check the Codex executable with --codex and inspect /hooks.");
+    }
+  }
   if (/(?:^|\/)\.codex\/plugins\/cache(?:\/|$)/i.test(path.resolve(pluginRoot).replaceAll("\\", "/"))) {
     try {
       const present = containsDependencies(pluginRoot);
@@ -98,9 +116,11 @@ if (process.argv[1] && canonical(process.argv[1]) === canonical(fileURLToPath(im
     const { values } = parseArgs({ options: {
       "project-root": { type: "string" }, "user-home": { type: "string" },
       "plugin-root": { type: "string" }, json: { type: "boolean" },
+      hooks: { type: "boolean" }, codex: { type: "string" },
     } });
     const report = await runDoctor({
       projectRoot: values["project-root"], userHome: values["user-home"], pluginRoot: values["plugin-root"],
+      hooks: values.hooks, codex: values.codex,
     });
     if (values.json) console.log(JSON.stringify(report));
     else for (const { name, status, detail } of report.checks) console.log("[" + status + "] " + name + ": " + detail);

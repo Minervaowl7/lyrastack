@@ -45,7 +45,7 @@ function connect(server, repo, signal) {
       await send("initialize", {
         protocolVersion: "2025-03-26",
         capabilities: {},
-        clientInfo: { name: "lyrastack", version: "0.3.1" },
+        clientInfo: { name: "lyrastack", version: "0.3.2" },
       });
       await send("notifications/initialized", {}, true);
     },

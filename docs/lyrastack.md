@@ -4,7 +4,7 @@ LyraStack 基于 pstack 0.15.51，包含 61 个技能、22 套 Poteto Playbook �
 
 ## 首次使用
 
-在受信任的本地仓库根目录执行下列命令。安装到日常环境前，先在插件管理页停用旧版，避免两个插件同时响应简写和钩子。切回旧版时反向操作。
+核对发行包的 SHA-256，解压到独立的版本目录并保留该目录。在包含 `.codex-plugin` 的解压目录执行下列命令。不要把含有 `.git`、依赖或开发缓存的工作目录作为安装源。
 
 ```powershell
 codex plugin marketplace add "$PWD"
@@ -12,7 +12,23 @@ codex plugin add lyrastack@lyrastack-local
 codex plugin list --json
 ```
 
-先用 `node scripts/doctor.mjs` 只读检查工具、插件、钩子和配置。缺少可选工具或尚未配置时退出码为 0，插件或配置损坏时为 1。
+用 `node scripts/doctor.mjs` 离线检查工具、插件、钩子定义和配置。缺少可选工具或尚未配置时退出码为 0，插件或配置损坏时为 1。
+
+### 升级后检查跨轮延续
+
+安装或升级后，在 `/hooks` 中核对插件来源和四项命令，只信任审查过的版本。内容摘要覆盖整个插件，即使只更新文档，原有授权也可能失效。保留旧的信任记录不能保证钩子能运行。
+
+在目标项目中运行下列 PowerShell 命令。把版本号换成实际安装版本。
+
+```powershell
+$configHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.3.2'
+node "$installed/scripts/doctor.mjs" --hooks
+```
+
+`--hooks` 按项目目录向宿主查询，不会替你批准钩子。它优先使用 `CODEX_APP_RUNTIME_CLI_PATH`，该变量为空时使用 PATH 上的 `codex`。可用 `--codex` 指定对应的可执行文件。发现 `modified` 时先复核安装内容，再通过宿主重新审查。不要改写摘要或关闭信任检查。
+
+另开会话激活 Poteto，确认回执和普通续轮均生效。若曾在钩子失效期间发送停用指令，恢复信任后请在原会话重新发送该指令。检查停用后的普通消息没有新增模式上下文。
 
 可选的 Codex Desktop 快捷方式由 `node scripts/shortcuts.mjs install` 安装。`/po` 将参数传给 `$lyrastack:poteto-mode`，加 `--all` 可为每个技能创建 `/<skill>`。用 `status` 查看冲突，用 `remove` 移除哈希匹配的文件。修改过的文件和对应回执条目会保留。
 

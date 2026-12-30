@@ -10,7 +10,7 @@
 <p align="center"><strong>LyraStack is a fork of <a href="./UPSTREAM.md">pstack</a> reworked for Codex.</strong><br>The white dragon fixes bugs with Poteto. Other models can review the patch.</p>
 
 <p align="center">
-  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.1"></a>
+  <a href="./.codex-plugin/plugin.json"><img src="./assets/lyra/version.svg" height="24" alt="LyraStack v0.3.2"></a>
   <a href="./skills/"><img src="./assets/lyra/skills.svg" height="24" alt="61 Skills · 22 Playbooks"></a>
   <a href="./LICENSE-LYRASTACK"><img src="./assets/lyra/license.svg" height="24" alt="MITNC-1.0"></a>
 </p>
@@ -66,7 +66,9 @@ Cite the source. Don't run tests,
 edit files or call external models.
 ```
 
-Already have a trusted checkout? In its root, replace the first command with `codex plugin marketplace add "$PWD"`.
+For a local install, extract the [release archive](https://github.com/Minervaowl7/lyrastack/releases/latest) into a clean directory. Run `codex plugin marketplace add "$PWD"` there in place of the first command. Keep development dependencies out of that directory.
+
+For cross-turn persistence, review the four LyraStack hooks in `/hooks` after installation and upgrades. Changes to the bundle can invalidate approval even when the commands stay the same. [Check the installed copy](./docs/guide/02-poteto-mode.md#check-windows-hook-failures).
 
 ## What changed for Codex
 
