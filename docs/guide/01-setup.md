@@ -1,4 +1,4 @@
-# Set up pstack
+# Set up LyraStack
 
 This tutorial installs the plugin, checks skill discovery, and runs one representative skill.
 
@@ -14,7 +14,7 @@ codex plugin list --json
 
 For development, pass the absolute checkout path to `codex plugin marketplace add`. Start a new Codex task after installation so the task receives the refreshed skill catalog.
 
-Check your installed version with `codex --version`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Consult the release report for completed checks.
+Check your installed version with `codex --version`. `codex plugin list --json` reports installation, not prompt-time dispatch. The prompt below checks discovery in a fresh task; the automated release smoke checks catalog files in the installed artifact. Run `npm run test:runtime` from a source checkout to exercise the installed plugin with a local Responses fixture. This checks real CLI turns, hook delivery, subagent dispatch and structured output without remote inference. The manual Installed runtime workflow runs the smoke test and these turns on Linux, Windows and macOS.
 
 ## Check the installation and routes
 
@@ -30,6 +30,14 @@ node scripts/check-panel.mjs --role "arena runners" --project-root .
 Doctor checks the plugin, tools and both settings layers. A missing optional tool is a warning. Panel preview reads only user settings unless you pass `--project-root`. It defaults to `interrogate reviewers`. An absent role returns `configured: false`. An explicitly empty panel returns `EMPTY_PANEL`. If the filter excludes every seat, you see `NO_MATCHING_PROVIDER`. Both cases keep `configured: true`.
 
 Review the [workflow settings](../../skills/setup-pstack/references/workflows.md) before applying a preset. Preview the same scope you plan to write. Check `removedRoles` for keys the write will remove. Reads ignore retired roles. Applying settings removes them only in the selected scope. To replace all ten active roles with parent inheritance for your account, run `node scripts/routes.mjs apply --scope user --preset portable`.
+
+## Runtime choices
+
+Use `$lyrastack:poteto-mode` as a single entry point for routine tasks. For a read-only trace, request one explicitly or invoke `$how`. All skills still require explicit invocation.
+
+Keep optional MCP integrations such as DSH Crew in the parent configuration. The comment auditor turns off apps, plugins and permission requests. Check the effective sandbox and inherited MCP access before assigning sensitive work. An agent profile alone cannot guarantee connector isolation.
+
+Use the session receipt to check sticky mode. A terminal status line cannot establish that a particular project has a current trusted hook receipt. LyraStack leaves status line settings unchanged.
 
 ## Optional Desktop shortcuts
 
@@ -52,7 +60,7 @@ Codex resolves `$how` to the installed `lyrastack` namespace. The response shoul
 The plugin works without custom profiles. To add them, run:
 
 ```text
-$setup-pstack install the pstack agents for this project.
+$setup-pstack install the LyraStack agents for this project.
 ```
 
 Choose `project` or `user` scope when asked. Project scope writes `.codex/agents/*.toml`. User scope writes `~/.codex/agents/*.toml`. Setup scans both locations for duplicate agent names and refuses to overwrite unowned files.

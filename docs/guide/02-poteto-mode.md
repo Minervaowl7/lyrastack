@@ -50,9 +50,13 @@ disable $poteto-mode
 
 You can also send `disable $lyrastack:poteto-mode`. Either command ignores case and accepts a final `.` or `!`. A linked chip or extra words prevent the opt-out.
 
+### Request a verification line
+
+Set `require_verification` to `true` in your user `~/.lyrastack/config.json`. During active sessions, Stop asks once for a line beginning with `Verification:` or `验证：` followed by results or a reason for skipping the check. This optional reminder checks text only. Remove the key to turn it off. Invalid JSON disables session hooks until you repair it.
+
 ### Check Windows hook failures
 
-After installation or an upgrade, review the source and all four LyraStack commands in `/hooks`. Even a documentation change can invalidate approval for the bundle. Run `node "<installed-plugin-root>/scripts/doctor.mjs" --hooks` from your project. Use `--codex <binary>` to select the Desktop runtime explicitly. The check queries the project directory and never grants approval. A loaded thread can still report trusted declarations when the bundle has changed.
+After installation or an upgrade, review the source and all five LyraStack commands in `/hooks`. Even a documentation change can invalidate approval for the bundle. Run `node "<installed-plugin-root>/scripts/doctor.mjs" --hooks` from your project. Use `--codex <binary>` to select the Desktop runtime explicitly. The check queries the project directory and never grants approval. A loaded thread can still report trusted declarations when the bundle has changed.
 
 If the check reports `modified`, inspect the installed files before approving the new version. Start a fresh session and select Poteto Mode at the beginning of the request. Check for `Poteto sticky receipt`. A plain follow-up should receive `Poteto Mode is active for this session`. Send the disable phrase above on its own and verify that the next follow-up receives no new mode context. Repeat any disable request sent while hooks were blocked in its original session after restoring trust.
 

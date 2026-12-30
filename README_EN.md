@@ -68,7 +68,7 @@ edit files or call external models.
 
 For a local install, extract the [release archive](https://github.com/Minervaowl7/lyrastack/releases/latest) into a clean directory. Run `codex plugin marketplace add "$PWD"` there in place of the first command. Keep development dependencies out of that directory.
 
-For cross-turn persistence, review the four LyraStack hooks in `/hooks` after installation and upgrades. Changes to the bundle can invalidate approval even when the commands stay the same. [Check the installed copy](./docs/guide/02-poteto-mode.md#check-windows-hook-failures).
+For cross-turn persistence, review the five LyraStack hooks in `/hooks` after installation and upgrades. Changes to the bundle can invalidate approval even when the commands stay the same. [Check the installed copy](./docs/guide/02-poteto-mode.md#check-windows-hook-failures).
 
 ## What changed for Codex
 

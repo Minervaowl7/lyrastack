@@ -27,7 +27,7 @@ The N candidates will receive the same prompt, so the prompt is the contract. Ge
 1. State the artifact each candidate is producing.
 2. Derive the rubric. State what success looks like for *this* task, then turn it into 3-6 concrete gradeable criteria. Concrete: `Adds a --dry-run flag that skips writes`. Vague: `code is correct`. The rubric is the picker's tool in Phase D; candidates only see the task.
 3. Resolve `arena runners` through the runtime contract unless the calling skill supplies its own runner role. Use one candidate per configured seat in order. With no configuration, try the judgment, instruction-following, fast and alternate-family judgment profiles where available. If fewer than two default seats are available, use independent inherited agents and disclose reduced diversity. Honor an explicit single seat. Never retry a rejected pair.
-4. Assign output paths. Each candidate writes to its own location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`). N candidates writing to the same path is shared mutable state and fails the **separate-before-serializing-shared-state** principle skill test.
+4. Assign output paths. Each candidate writes to its own location (a git worktree where possible, otherwise `arena-<slug>/candidate-<n>/` under the OS temporary directory). N candidates writing to the same path is shared mutable state and fails the **separate-before-serializing-shared-state** principle skill test.
 
 ## Phase B: Fan out
 

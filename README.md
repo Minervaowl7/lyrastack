@@ -66,7 +66,7 @@ $poteto-mode 怎么跑测试？
 
 本地安装请用[发行包](https://github.com/Minervaowl7/lyrastack/releases/latest)解压后的干净目录，在该目录把第一条命令换成 `codex plugin marketplace add "$PWD"`。不要直接注册含开发依赖的工作目录。
 
-需要跨轮延续时，安装或升级后先在 `/hooks` 复核 LyraStack 的四项钩子。即使启动命令没变，插件内容变化也会使旧授权失效。[检查安装副本的信任状态](./docs/lyrastack.md#升级后检查跨轮延续)。
+需要跨轮延续时，安装或升级后先在 `/hooks` 复核 LyraStack 的五项钩子。即使启动命令没变，插件内容变化也会使旧授权失效。[中文入门](./docs/guide/start-zh.md) · [检查安装副本的信任状态](./docs/lyrastack.md#升级后检查跨轮延续)。
 
 ## 为 Codex 改了什么
 
