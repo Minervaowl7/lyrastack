@@ -6,21 +6,25 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { exerciseTurns } from "./helpers/installed-turns.mjs";
 import { discoverHooks } from "./helpers/codex-hook-discovery.mjs";
 import { inspectHookTrust } from "../scripts/hook-trust.mjs";
+import { invocation, resolveBinary } from "../scripts/provider-registry.mjs";
 import { hostQuery } from "../scripts/host-query.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const enabled = process.env.PSTACK_RUN_INSTALLED_SMOKE === "1";
 
+const cli = resolveBinary("codex");
 function codex(args, codexHome, json = true) {
   let output;
   try {
-    output = execFileSync("codex", args, {
+    if (!cli) throw Object.assign(new Error("missing CLI"), { code: "ENOENT" });
+    output = execFileSync(...invocation(cli, args, {
       env: { ...process.env, CODEX_HOME: codexHome, HOME: path.join(path.dirname(codexHome), "user-home") },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-    });
+    }));
   } catch (error) {
     if (error.code === "ENOENT") {
       throw new Error("Codex CLI prerequisite is unavailable; the release gate fails closed", { cause: error });
@@ -93,7 +97,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
 
   const version = codex(["--version"], codexHome, false);
   assert.match(version, /^codex-cli \d+\.\d+\.\d+/);
-  context.diagnostic(`installed smoke Codex: ${version}; runtime skill index: unavailable offline; models: unverified/inherited; live connectors: not exercised`);
+  context.diagnostic(`installed smoke Codex: ${version}; no remote model or connector required`);
 
   const market = codex(["plugin", "marketplace", "add", pluginSource, "--json"], codexHome);
   assert.equal(market.marketplaceName, "lyrastack-local");
@@ -120,7 +124,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     const [entry] = discovered.data;
     assert.deepEqual(entry.errors, []);
     assert.deepEqual(entry.warnings, []);
-    assert.deepEqual(entry.hooks.map((hook) => hook.eventName).sort(), ["sessionEnd", "sessionStart", "subagentStart", "userPromptSubmit"]);
+    assert.deepEqual(entry.hooks.map((hook) => hook.eventName).sort(), ["sessionEnd", "sessionStart", "stop", "subagentStart", "userPromptSubmit"]);
     assert.ok(entry.hooks.every((hook) => hook.trustStatus === "untrusted"));
     beforeHooks.push(discovered);
   }
@@ -165,7 +169,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     value: hook.currentHash,
     mergeStrategy: "replace",
   }));
-  assert.equal(edits.length, 4);
+  assert.equal(edits.length, 5);
   const written = await hostQuery(binary, options, "config/batchWrite", { edits });
   assert.equal(written.status, "ok");
   const checkTrust = async () => inspectHookTrust(await discoverHooks(binary, options), roots);
@@ -215,6 +219,11 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   assert.equal(await hook.handleHook({ ...input, session_id: "smoke-b", prompt: "continue" }, { pluginData }), null);
   await hook.handleHook({ ...input, prompt: "disable $poteto-mode" }, { pluginData });
   assert.equal((await status.hookStatus({ pluginData, sessionId: "smoke-a", cwd: projectRoot })).status, "current-turn-only");
+
+  if (process.env.LYRASTACK_TEST_TURNS === "1") {
+    await exerciseTurns({ ...options, cli, installedRoot, userHome, codexHome });
+    context.diagnostic("Verified skill injection, subagent context, Stop reminder, resume, disable and structured output against a loopback provider.");
+  }
 
   const removed = codex(["plugin", "remove", pluginId, "--json"], codexHome);
   assert.equal(removed.pluginId, pluginId);

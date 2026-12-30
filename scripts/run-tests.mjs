@@ -24,8 +24,11 @@ switch (process.argv[2]) {
   case "offline":
     run(root, ["--test", ...discover(root, "tests", ".test.mjs")]);
     break;
+  case "runtime":
   case "installed":
-    run(root, ["--test", join("tests", smoke)], { ...process.env, PSTACK_RUN_INSTALLED_SMOKE: "1" });
+    run(root, ["--test", join("tests", smoke)], {
+      ...process.env, PSTACK_RUN_INSTALLED_SMOKE: "1", LYRASTACK_TEST_TURNS: process.argv[2] === "runtime" ? "1" : "0",
+    });
     break;
   case "statechart": {
     const cwd = join(root, "skills/statechart/scripts");
@@ -38,6 +41,6 @@ switch (process.argv[2]) {
     break;
   }
   default:
-    console.error("Usage: node scripts/run-tests.mjs offline|installed|statechart");
+    console.error("Usage: node scripts/run-tests.mjs offline|installed|runtime|statechart");
     process.exitCode = 2;
 }
