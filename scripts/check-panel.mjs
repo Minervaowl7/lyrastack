@@ -93,15 +93,15 @@ function launchDesktop() {
 async function crew(binary, repo, startDesktop) {
   const r = await invoke(binary, ["mcp", "get", "dsh-crew", "--json"], repo, "", 15000);
   if (!r.ok) throw fail("CREW_UNREGISTERED");
-  const { enabled, transport } = JSON.parse(r.stdout);
+  const { enabled, transport } = JSON.parse(r.stdout) ?? {};
   const server = transport?.args?.[0];
   if (
-    !enabled ||
-    !transport ||
+    enabled !== true ||
+    transport?.type !== "stdio" ||
     !isNodeCommand(transport.command) ||
     !Array.isArray(transport.args) ||
     transport.args.length !== 1 ||
-    transport.env?.DSH_CREW_MAX_PERMISSION !== "read-only" ||
+    typeof server !== "string" ||
     !path.isAbsolute(server) ||
     !server.replaceAll("\\", "/").endsWith("/dsh-crew-x/lib/server.mjs")
   )

@@ -24,7 +24,7 @@ codex plugin list --json
 
 ```powershell
 $configHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.5.0'
+$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.5.1'
 node "$installed/scripts/doctor.mjs" --hooks
 ```
 
@@ -102,7 +102,11 @@ node scripts/check-panel.mjs --live --only dsh-crew-x --start-desktop
 
 每席使用独立临时 Git 仓库和同一条合成区间题。席位可以并发，因此总耗时不等于各席之和。默认上限为 16 席。`--only` 接受 codex、dsh-crew-x、kimi-code、kimi-code-k3.2-flash-max、agy-neon、agy-helium。继承项没有可供独立 CLI 继承的父模型，返回 NO_PARENT。可用 `--codex` 指定受信任的宿主可执行文件。
 
-自检通过宿主读取原生模型目录，校验模型及推理档位，以只读临时会话提问。Crew 使用注册的只读 MCP，限定当前连接的目标为 Desktop。桌面关闭时默认报告 CREW_DESKTOP_OFFLINE。Windows 上显式启用 `--start-desktop` 后，若配置允许自动启动，会尝试打开当前用户安装的 DeepSeek Harness 并等待最多 45 秒。探测结束后会尝试恢复原有的 Hub 目标，连接中断时可能无法恢复。
+自检通过宿主读取原生模型目录，校验模型及推理档位，以只读临时会话提问。
+
+Crew 自检用已注册的 `dsh-crew` 服务入口单独启动只读 MCP 进程，无需修改共享配置。自检会在派发前确认会话只读，收到结果后再核对任务的只读权限。任一检查失败，本席都不会通过。
+
+Crew 自检只连接 Desktop。桌面关闭时默认报告 `CREW_DESKTOP_OFFLINE`。Windows 上显式启用 `--start-desktop` 后，若配置允许自动启动，会尝试打开当前用户安装的 DeepSeek Harness 并等待最多 45 秒。探测结束后会尝试恢复原有的 Hub 目标，连接中断时可能无法恢复。
 
 结果字段如下。自检不输出原始回答、命令、凭据或路径。
 
