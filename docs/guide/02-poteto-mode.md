@@ -52,7 +52,7 @@ You can also send `disable $lyrastack:poteto-mode`. Either command ignores case 
 
 ### Request a verification line
 
-Set `require_verification` to `true` in your user `~/.lyrastack/config.json`. During active sessions, Stop asks once for a line beginning with `Verification:` or `验证：` followed by results or a reason for skipping the check. This optional reminder checks text only. Remove the key to turn it off. Invalid JSON disables session hooks until you repair it.
+Set `require_verification` to `true` in your user `~/.lyrastack/config.json`. In an active session, Stop can ask once for a result or an explanation of a skipped check. Start the note with `Verification:`, `Verification.`, `验证：` or `验证。`, or use a `Verification` or `验证` heading. Empty labels, quoted examples and placeholders such as `TODO` do not count. The reminder checks text only. Remove the key to turn it off. Invalid JSON disables session hooks until you repair it.
 
 ### Check Windows hook failures
 
