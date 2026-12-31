@@ -93,11 +93,11 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-The parent runs the playbook. Before dispatch, read [worker principles](references/worker-principles.md) and prove write isolation. Start each kickoff with the absolute path to [worker.md](worker.md), then give the goal, scope, file pointers and acceptance checks. Include this file’s absolute path for Poteto delegates.
+The parent runs the playbook. Read [worker principles](references/worker-principles.md) and prove write isolation. Begin each kickoff by telling the delegate to read [worker.md](worker.md) first, using its absolute path. Give the goal, scope, file pointers and checks. Include this file’s absolute path for Poteto delegates.
 
-**Use the exact custom profile `lyrastack-poteto-agent` for playbook delegates when installed.** Otherwise use a generic delegate and include the full [portable prompt](references/poteto-agent-prompt.md) in its prompt. Routed skills such as `$arena`, `$interrogate`, and `$swarm` own their role choices. Model and effort remain separate, observable values. Inherit the parent when a configured pair cannot be validated.
+Use `lyrastack-poteto-agent` for playbook delegates when installed. Otherwise give a generic agent the full [portable prompt](references/poteto-agent-prompt.md). Routed skills like `$arena`, `$interrogate` and `$swarm` choose their own roles. Verify model and effort separately. Inherit the parent if the pair cannot be validated.
 
-You own every delegate’s work. Review the diff, rerun the checks and write your own summary. A second opinion receives the same brief.
+Start fresh by default. Resume only for state costly to transfer. For a second opinion, send the same brief to a verified model from another vendor. Review the diff, rerun checks and write your own summary.
 
 ## Writing the reply
 

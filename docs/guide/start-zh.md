@@ -28,7 +28,7 @@ disable $poteto-mode
 
 如果只在当前轮生效，请[检查安装副本和钩子信任](../lyrastack.md#升级后检查跨轮延续)。用户配置 JSON 损坏时，钩子暂停工作。修复配置后再激活。
 
-要在答复结束前提醒补充验证情况，可在用户配置 `~/.lyrastack/config.json` 中加入 `"require_verification": true`。保留原有字段。默认关闭。开启后，活跃会话中缺少以“验证：”或“Verification:”开头的说明时，Stop 钩子会提醒一次。可以写明未运行的原因。钩子只检查文字。
+若需要验证提醒，在用户配置 `~/.lyrastack/config.json` 中加入 `"require_verification": true`，保留原有字段。默认关闭。开启后，活跃会话里的 Stop 钩子最多提醒一次。用“验证：”“验证。”“Verification:”或“Verification.”开头，或在“验证”“Verification”标题下写明结果或未运行的原因。空标题、引用示例和“待补”等占位文字不算。钩子只检查文字，测试是否通过仍需查看实际输出。
 
 ## 验证开发副本
 

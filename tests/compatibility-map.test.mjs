@@ -34,6 +34,23 @@ test("every locked upstream path has one complete compatibility entry", async ()
   }
 });
 
+test("playbook reviews pair each scenario with its own expected outcome", async () => {
+  const lock = JSON.parse(await fs.readFile(path.join(root, "upstream.lock.json"), "utf8"));
+  const map = JSON.parse(await fs.readFile(path.join(root, "compatibility/pstack-map.json"), "utf8"));
+  const books = map.entries.filter(entry => entry.upstreamPath.startsWith("skills/poteto-mode/playbooks/"));
+  const report = renderReport(lock, map, validateCompatibility(lock, map));
+  assert.equal(books.length, 22);
+  for (const book of books) {
+    assert.ok(book.scenario && report.includes(book.scenario), book.upstreamPath);
+    assert.ok(report.includes(book.preservedInvariants[0]), book.upstreamPath);
+  }
+  delete books[0].scenario;
+  books[1].preservedInvariants = books[2].preservedInvariants;
+  const { errors } = validateCompatibility(lock, map);
+  assert.ok(errors.some(error => error.includes(books[0].upstreamPath)));
+  assert.ok(errors.some(error => error.includes(books[2].upstreamPath)));
+});
+
 test("every mapped Codex file exists and preserved artifacts match the locked hash", async () => {
   const map = JSON.parse(await fs.readFile(path.join(root, "compatibility/pstack-map.json"), "utf8"));
   for (const entry of map.entries) {

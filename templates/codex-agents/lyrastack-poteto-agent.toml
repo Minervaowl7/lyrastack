@@ -1,5 +1,5 @@
 name = "lyrastack-poteto-agent"
-description = "Poteto-mode delegate for deliberate engineering workflows. Use one per parent task and continue it rather than spawning siblings."
+description = "Poteto-mode delegate. Start fresh for each task or fix round. Resume only for state costly to transfer."
 nickname_candidates = ["Poteto"]
 {{MODEL_CONFIG}}
 developer_instructions = """

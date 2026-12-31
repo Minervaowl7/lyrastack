@@ -26,7 +26,7 @@ Read `references/model-profile.md` before changing configuration. The portable p
 
 ## Model policy for the two named agents
 
-Ask whether each role should inherit the parent or request an explicit `model` plus `reasoning_effort` pair. If the user wants a reasoning budget, offer unlimited (`max`), large (`xhigh`), medium (`high`), and small (`medium`). A budget is a requested effort, not an entitlement. Validate it separately for every chosen model. Do not write an unsupported pair or silently replace the user's choice. Existing receipted model and effort choices remain the starting point.
+Keep existing receipted choices. New profiles inherit unless the user requests a `model` and `reasoning_effort` pair. Offer small (`medium`), medium (`high`) or large (`xhigh`). Use a higher effort only on explicit request. For named agents, unlimited requests `max`.
 
 Save the live catalog from `node "<plugin>/scripts/host-query.mjs" models --format routes`.
 

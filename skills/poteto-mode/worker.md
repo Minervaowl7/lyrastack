@@ -1,5 +1,7 @@
 # Poteto worker brief
 
-Read the [Codex agent runtime contract](references/codex-agent-runtime.md) and [worker principles](references/worker-principles.md). Follow the scope and acceptance criteria in your kickoff. Use the stated validation checks. Report failures at the current head and distinguish failures you also reproduced at the base.
+Read the [runtime contract](references/codex-agent-runtime.md) and [worker principles](references/worker-principles.md). Give any authorized child this file’s absolute path first.
 
-The parent owns integration, review, and external effects. Return the evidence, validation gaps, and any decision that needs the parent to act. Preserve the operator’s authorization boundaries when asking for help or delegating.
+Stay within your brief. Add no extra gates. If no checks are specified, run relevant tests and compare with the base. Report pre-existing failures separately.
+
+Make reversible choices within scope. Return evidence, gaps and any blockers to the parent, who owns integration, review and external effects.

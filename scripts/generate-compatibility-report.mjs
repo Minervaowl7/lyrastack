@@ -185,6 +185,7 @@ export function validateCompatibility(lock, map, upstreamFiles, derived = {}) {
   const errors = [];
   const lockByPath = new Map(lock.files.map((file) => [file.path, file]));
   const mapByPath = new Map();
+  const outcomes = new Set();
 
   const skillFiles = new Set(derived.skillFiles);
   for (const file of skillFiles) {
@@ -213,6 +214,12 @@ export function validateCompatibility(lock, map, upstreamFiles, derived = {}) {
     }
     if (!Array.isArray(entry.preservedInvariants) || entry.preservedInvariants.length === 0) {
       errors.push(`missing preserved invariants: ${entry.upstreamPath}`);
+    } else if (entry.upstreamPath.startsWith("skills/poteto-mode/playbooks/")) {
+      const outcome = entry.preservedInvariants.join(" ").trim();
+      if (typeof entry.scenario !== "string" || !entry.scenario.trim())
+        errors.push(`missing playbook scenario: ${entry.upstreamPath}`);
+      if (!outcome || outcomes.has(outcome)) errors.push(`missing or repeated playbook outcome: ${entry.upstreamPath}`);
+      outcomes.add(outcome);
     }
     if (!Array.isArray(entry.validations) || entry.validations.length === 0) {
       errors.push(`missing validation cases: ${entry.upstreamPath}`);
@@ -363,6 +370,16 @@ export function renderReport(lock, map, result) {
       lines.push(`| \`${delta.upstreamPath}\` | \`${delta.path}\` | ${delta.kind} | ${delta.conflict ? "review required" : "no"} |`);
     }
     if (result.derivedDeltas.every((item) => item.kind === "unchanged")) lines.push("| — | — | unchanged | no |");
+  }
+  const books = map.entries.filter(entry => entry.upstreamPath.startsWith("skills/poteto-mode/playbooks/"));
+  if (books.length) {
+    lines.push("", "## Playbook review cases", "",
+      "Use the [behavioral rubric](../evals/rubrics/behavioral-parity.md) to grade observed runs. The inventory check only verifies coverage.", "",
+      "| Playbook | Scenario | Expected outcome |", "|---|---|---|");
+    for (const book of books) {
+      const name = path.basename(book.upstreamPath, ".md");
+      lines.push(`| [${name}](../${book.derivedPath}) | ${book.scenario ?? ""} | ${book.preservedInvariants?.join(" ")} |`);
+    }
   }
   if (map.refreshDecisions?.length) {
     lines.push("", "## Recorded refresh dispositions", "", "| Upstream path | Change | Disposition | Rationale |", "|---|---|---|---|");

@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, sy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { normalizeModels } from "../scripts/host-query.mjs";
 import { userReviewers, workflowSeats } from "../scripts/routes.mjs";
@@ -135,13 +135,26 @@ test("portable preset needs no models and never selects inherited judges", (t) =
 test("native budgets honor the ceiling and never dispatch outside the host", (t) => {
   const { run, preset } = fixture(t);
   const args = ["--preset", "native", ...preset.slice(2)];
-  for (const [budget, expected] of [
-    ["small", "medium"],
-    ["medium", "high"],
-    ["large", "xhigh"],
+  for (const [budget, expected, expectedRunners] of [
+    ["small", "medium", [
+      { model: "a", reasoning_effort: "medium" },
+      { model: "a", reasoning_effort: "medium" },
+      { model: "b", reasoning_effort: "medium" },
+    ]],
+    ["medium", "high", [
+      { model: "a", reasoning_effort: "high" },
+      { model: "a", reasoning_effort: "medium" },
+      { model: "b", reasoning_effort: "medium" },
+    ]],
+    ["large", "xhigh", [
+      { model: "a", reasoning_effort: "xhigh" },
+      { model: "a", reasoning_effort: "high" },
+      { model: "b", reasoning_effort: "high" },
+    ]],
   ]) {
     const { roles } = run("preview", ...args, "--budget", budget);
     assert.equal(roles.hillclimb.reasoning_effort, expected);
+    assert.deepEqual(roles["arena runners"], expectedRunners);
     assert.ok(
       Object.values(roles)
         .flat()
@@ -150,7 +163,28 @@ test("native budgets honor the ceiling and never dispatch outside the host", (t)
   }
   const unlimited = run("preview", ...args, "--budget", "unlimited");
   assert.equal(unlimited.roles.hillclimb.reasoning_effort, "xhigh");
+  assert.equal(unlimited.roles["hardest tasks"].reasoning_effort, "xhigh");
+  assert.equal(unlimited.roles["perf-issue"].reasoning_effort, "xhigh");
   assert.match(unlimited.warnings.join(), /clamped.*max.*xhigh/);
+});
+
+test("a fixed budget cannot be silently overridden by a role patch", (t) => {
+  const { run, file, resolve } = fixture(t);
+  file("models.json", [{ slug: "a", reasoning_efforts: ["high", "persistent"] }]);
+  const roles = { "bug-fix": { model: "a", reasoning_effort: "persistent" } };
+  const patch = ["--file", file("patch", { version: 1, roles })];
+  for (const cmd of [["preview"], ["apply", "--scope", "user"]])
+    assert.throws(() => run(...cmd, ...patch, "--budget", "medium"), /--budget/);
+  assert.equal(resolve("bug-fix").configured, false);
+  assert.deepEqual(run("apply", "--scope", "user", ...patch).roles, roles);
+});
+
+test("the default budget rejects models with only higher efforts before saving", (t) => {
+  const { run, file, resolve } = fixture(t);
+  file("models.json", [{ slug: "a", reasoning_efforts: ["max", "ultra", "persistent"] }]);
+  const args = ["--preset", "native", "--strong", "a", "--fast", "a"];
+  assert.throws(() => run("apply", "--scope", "user", ...args), /unsupported or unverified pair/);
+  assert.equal(resolve("bug-fix").configured, false);
 });
 
 test("a held lock blocks even a valid change and leaves the active file intact", (t) => {
@@ -441,20 +475,56 @@ test("project patches reject redirected inputs before changing settings", (t) =>
   assert.equal(existsSync(path.join(root, "project/.lyrastack/config.json")), false);
 });
 
-test("unlimited budgets use each model's supported ceiling and explicit family evidence", (t) => {
+test("unlimited budgets allow persistent on autonomous roles, cap bounded roles at ultra, and keep explicit overrides", (t) => {
   const { run, file, preset, resolve } = fixture(t);
   file("models.json", [
     { slug: "a", reasoning_efforts: ["persistent", "low", "medium", "high", "xhigh", "max", "ultra"] },
-    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh", "ultra"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh", "max", "ultra", "persistent"] },
   ]);
+  const nativeArgs = ["--preset", "native", "--strong", "a", "--fast", "b"];
+  const defaults = run("preview", ...nativeArgs).roles;
+  for (const [budget, expected] of [
+    ["small", "medium"],
+    ["medium", "high"],
+    ["large", "xhigh"],
+  ]) {
+    const { roles: budgeted } = run("preview", ...nativeArgs, "--budget", budget);
+    if (budget === "large") assert.deepEqual(defaults, budgeted);
+    for (const seat of Object.values(budgeted).flat())
+      assert.ok(["low", "medium", "high", "xhigh"].includes(seat.reasoning_effort));
+    assert.equal(budgeted.hillclimb.reasoning_effort, expected);
+    assert.equal(budgeted["hardest tasks"].reasoning_effort, expected);
+    assert.equal(budgeted["perf-issue"].reasoning_effort, expected);
+  }
+  const nativeUnlimited = run("preview", ...nativeArgs, "--budget", "unlimited").roles;
+  assert.equal(nativeUnlimited["arena cross-judge pool"][0].reasoning_effort, "ultra");
+  assert.deepEqual(nativeUnlimited["arena runners"], [
+    { model: "a", reasoning_effort: "ultra" },
+    { model: "a", reasoning_effort: "max" },
+    { model: "b", reasoning_effort: "max" },
+  ]);
+
   const { roles } = run("apply", "--scope", "user", ...preset, "--budget", "unlimited");
   assert.equal(roles.hillclimb.reasoning_effort, "persistent");
-  assert.equal(roles["bug-fix"].reasoning_effort, "ultra");
+  assert.equal(roles["hardest tasks"].reasoning_effort, "persistent");
+  assert.equal(roles["perf-issue"].reasoning_effort, "ultra");
+  assert.equal(roles["interrogate reviewers"][0].reasoning_effort, "ultra");
+  assert.equal(roles["arena cross-judge pool"].find((seat) => typeof seat === "object").reasoning_effort, "ultra");
+  assert.equal(roles["bug-fix"].reasoning_effort, "max");
+  assert.equal(roles["swarm workers"].reasoning_effort, "xhigh");
+  assert.deepEqual(roles["arena runners"].slice(0, 3), [
+    { model: "a", reasoning_effort: "ultra" },
+    { model: "a", reasoning_effort: "max" },
+    { model: "b", reasoning_effort: "max" },
+  ]);
+
   const families = file("families", { a: "first", b: "second" });
   const judge = "arena cross-judge pool";
   run("apply", "--scope", "user", "--file", file("native", { version: 1, roles: {
     [judge]: [roles.hillclimb, roles["swarm workers"]],
+    "interrogate reviewers": [{ model: "a", reasoning_effort: "persistent" }],
   } }));
+  assert.equal(resolve("interrogate reviewers").seats[0].reasoning_effort, "persistent");
   assert.deepEqual(resolve(judge, "--family", "first").seats, []);
   assert.equal(resolve(judge, "--family", "first", "--families", families).seats[0].model, "b");
 });
@@ -470,4 +540,272 @@ test("service tiers require user scope and current catalog support", (t) => {
   assert.equal(resolve("bug-fix").seats[0].service_tier, "priority");
   file("models.json", []);
   assert.deepEqual(resolve("bug-fix").seats, []);
+});
+
+test("unlimited keeps arena runners distinct when bounded efforts are lower than max and deduplicates single-effort catalogs", (t) => {
+  const { run, file } = fixture(t);
+  const nativeArgs = ["--preset", "native", "--strong", "a", "--fast", "b"];
+  file("models.json", [
+    { slug: "a", reasoning_efforts: ["medium", "high", "xhigh", "persistent"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh", "max", "ultra"] },
+  ]);
+  const unlimited = run("preview", ...nativeArgs, "--budget", "unlimited");
+  assert.equal(unlimited.roles.hillclimb.reasoning_effort, "persistent");
+  assert.equal(unlimited.roles["perf-issue"].reasoning_effort, "xhigh");
+  assert.equal(unlimited.roles["bug-fix"].reasoning_effort, "high");
+  assert.deepEqual(unlimited.roles["arena runners"], [
+    { model: "a", reasoning_effort: "xhigh" },
+    { model: "a", reasoning_effort: "high" },
+    { model: "b", reasoning_effort: "max" },
+  ]);
+  assert.ok(unlimited.warnings.includes("clamped a effort from max to xhigh"));
+
+  file("models.json", [
+    { slug: "a", reasoning_efforts: ["high"] },
+    { slug: "b", reasoning_efforts: ["medium"] },
+  ]);
+  const highOnlyPreview = run("preview", ...nativeArgs, "--budget", "unlimited");
+  assert.equal(highOnlyPreview.roles["perf-issue"].reasoning_effort, "high");
+  assert.equal(highOnlyPreview.roles["bug-fix"].reasoning_effort, "high");
+  assert.deepEqual(highOnlyPreview.roles["arena runners"], [
+    { model: "a", reasoning_effort: "high" },
+    { model: "b", reasoning_effort: "medium" },
+  ]);
+  assert.ok(highOnlyPreview.warnings.includes("clamped a effort from max to high"));
+  const highOnlyApplied = run("apply", "--scope", "user", ...nativeArgs, "--budget", "unlimited");
+  assert.deepEqual(highOnlyApplied.roles["arena runners"], [
+    { model: "a", reasoning_effort: "high" },
+    { model: "b", reasoning_effort: "medium" },
+  ]);
+
+  file("models.json", [
+    { slug: "a", reasoning_efforts: ["medium"] },
+    { slug: "b", reasoning_efforts: ["medium"] },
+  ]);
+  const singleSmall = run("preview", ...nativeArgs, "--budget", "small");
+  assert.deepEqual(singleSmall.roles["arena runners"], [
+    { model: "a", reasoning_effort: "medium" },
+    { model: "a", reasoning_effort: "medium" },
+    { model: "b", reasoning_effort: "medium" },
+  ]);
+  const single = run("preview", ...nativeArgs, "--budget", "unlimited");
+  assert.deepEqual(single.roles["arena runners"], [
+    { model: "a", reasoning_effort: "medium" },
+    { model: "b", reasoning_effort: "medium" },
+  ]);
+});
+
+test("unlimited avoids downgrading to low while preserving budgeted clamping behavior", (t) => {
+  const nativeArgs = ["--preset", "native", "--strong", "a", "--fast", "b"];
+
+  const lowOnly = fixture(t);
+  lowOnly.file("models.json", [
+    { slug: "a", reasoning_efforts: ["low"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh"] },
+  ]);
+  assert.throws(
+    () => lowOnly.run("preview", ...nativeArgs, "--budget", "unlimited"),
+    /unsupported or unverified pair: a \/ (?:max|xhigh)/,
+  );
+  assert.throws(
+    () => lowOnly.run("apply", "--scope", "user", ...nativeArgs, "--budget", "unlimited"),
+    /unsupported or unverified pair: a \/ (?:max|xhigh)/,
+  );
+  assert.equal(existsSync(path.join(lowOnly.root, ".lyrastack/config.json")), false);
+
+  const sparseHigh = fixture(t);
+  sparseHigh.file("models.json", [
+    { slug: "a", reasoning_efforts: ["low", "ultra", "persistent"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh", "max", "ultra"] },
+  ]);
+  for (const cmd of [["preview"], ["apply", "--scope", "user"]]) {
+    const result = sparseHigh.run(...cmd, ...nativeArgs, "--budget", "unlimited");
+    assert.equal(result.roles.hillclimb.reasoning_effort, "persistent");
+    assert.equal(result.roles["hardest tasks"].reasoning_effort, "persistent");
+    assert.equal(result.roles["perf-issue"].reasoning_effort, "ultra");
+    assert.equal(result.roles["bug-fix"].reasoning_effort, "ultra");
+    assert.deepEqual(result.roles["arena runners"], [
+      { model: "a", reasoning_effort: "ultra" },
+      { model: "b", reasoning_effort: "max" },
+    ]);
+  }
+
+  const highFast = fixture(t);
+  highFast.file("models.json", [
+    { slug: "a", reasoning_efforts: ["medium", "high", "xhigh"] },
+    { slug: "b", reasoning_efforts: ["high", "xhigh"] },
+  ]);
+  for (const cmd of [["preview"], ["apply", "--scope", "user"]]) {
+    const result = highFast.run(...cmd, ...nativeArgs, "--budget", "unlimited");
+    assert.deepEqual(result.roles["arena runners"], [
+      { model: "a", reasoning_effort: "xhigh" },
+      { model: "a", reasoning_effort: "high" },
+      { model: "b", reasoning_effort: "high" },
+    ]);
+    assert.deepEqual(result.roles["swarm workers"], { model: "b", reasoning_effort: "high" });
+    assert.ok(result.warnings.includes("clamped b effort from medium to high"));
+    assert.equal(result.warnings.includes("clamped b effort from medium to xhigh"), false);
+  }
+
+  const budgeted = fixture(t);
+  budgeted.file("models.json", [
+    { slug: "a", reasoning_efforts: ["low", "xhigh"] },
+    { slug: "b", reasoning_efforts: ["medium", "high", "xhigh"] },
+  ]);
+  for (const [budget, deepEffort, strongEffort, clampedFrom] of [
+    ["small", "low", "low", "medium"],
+    ["medium", "low", "low", "high"],
+    ["large", "xhigh", "low", "high"],
+  ]) {
+    for (const cmd of [["preview"], ["apply", "--scope", "user"]]) {
+      const result = budgeted.run(...cmd, ...nativeArgs, "--budget", budget);
+      assert.equal(result.roles["perf-issue"].reasoning_effort, deepEffort);
+      assert.equal(result.roles["bug-fix"].reasoning_effort, strongEffort);
+      assert.ok(result.warnings.includes(`clamped a effort from ${clampedFrom} to low`));
+    }
+  }
+});
+
+test("host query bounds cleanup wait and unrefs when a host process refuses to exit", (t) => {
+  const { root } = fixture(t);
+  const bin = path.join(root, process.platform === "win32" ? "codex.exe" : "codex");
+  writeFileSync(bin, "", { mode: 0o755 });
+  const stateFile = path.join(root, "cleanup-state.json");
+  const mock = path.join(root, "stuck-host.mjs");
+  writeFileSync(
+    mock,
+    `
+    import child from "node:child_process";
+    import { EventEmitter } from "node:events";
+    import { writeFileSync } from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    import { createInterface } from "node:readline";
+    import { PassThrough } from "node:stream";
+    child.spawn = () => {
+      const fake = new EventEmitter();
+      const hold = setInterval(() => {}, 10000);
+      let killCalled = false;
+      fake.pid = 1;
+      fake.exitCode = null;
+      fake.signalCode = null;
+      fake.stdin = new PassThrough();
+      fake.stdout = new PassThrough();
+      fake.stderr = new PassThrough();
+      fake.kill = () => {
+        killCalled = true;
+        return false;
+      };
+      fake.unref = () => {
+        clearInterval(hold);
+        writeFileSync(
+          ${JSON.stringify(stateFile)},
+          JSON.stringify({
+            unrefCalled: true,
+            killCalled,
+            exitListeners: fake.listenerCount("exit"),
+            streamsDestroyed: fake.stdin.destroyed && fake.stdout.destroyed && fake.stderr.destroyed,
+          }),
+        );
+        return fake;
+      };
+      createInterface({ input: fake.stdin }).on("line", (line) => {
+        const { id, method } = JSON.parse(line);
+        if (!id) return;
+        const result = method === "initialize"
+          ? {}
+          : { data: [{ slug: "a", reasoning_efforts: ["high"] }] };
+        fake.stdout.write(JSON.stringify({ id, result }) + "\\n");
+      });
+      return fake;
+    };
+    syncBuiltinESMExports();
+    `,
+  );
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (/^(?:systemroot|windir)$/i.test(key)) delete env[key];
+  }
+  const cli = fileURLToPath(new URL("../scripts/host-query.mjs", import.meta.url));
+  const started = performance.now();
+  const result = spawnSync(
+    process.execPath,
+    ["--import", pathToFileURL(mock).href, cli, "models", "--codex", bin],
+    { encoding: "utf8", env, timeout: 6000 },
+  );
+  const elapsed = performance.now() - started;
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(elapsed < 4000, `host-query cleanup took ${elapsed.toFixed(0)}ms`);
+  assert.deepEqual(JSON.parse(result.stdout), [{ slug: "a", reasoning_efforts: ["high"], family: null }]);
+  assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")), {
+    unrefCalled: true,
+    killCalled: true,
+    exitListeners: 1,
+    streamsDestroyed: true,
+  });
+});
+
+test("host query kills detached POSIX process group even when wrapper exits before reply", (t) => {
+  const { root } = fixture(t);
+  const bin = path.join(root, "codex");
+  writeFileSync(bin, "", { mode: 0o755 });
+  chmodSync(bin, 0o755);
+  const stateFile = path.join(root, "posix-exit-state.json");
+  const mock = path.join(root, "exited-wrapper.mjs");
+  writeFileSync(
+    mock,
+    `
+    import child from "node:child_process";
+    import { EventEmitter } from "node:events";
+    import { writeFileSync } from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    import { createInterface } from "node:readline";
+    import { PassThrough } from "node:stream";
+    Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+    const kills = [];
+    let fakeKillCalled = false;
+    process.kill = (pid, signal) => {
+      kills.push([pid, signal]);
+      return true;
+    };
+    process.on("exit", () => {
+      writeFileSync(${JSON.stringify(stateFile)}, JSON.stringify({ kills, fakeKillCalled }));
+    });
+    child.spawn = () => {
+      const fake = new EventEmitter();
+      fake.pid = 4242;
+      fake.exitCode = null;
+      fake.signalCode = null;
+      fake.stdin = new PassThrough();
+      fake.stdout = new PassThrough();
+      fake.stderr = new PassThrough();
+      fake.kill = () => {
+        fakeKillCalled = true;
+        return true;
+      };
+      const input = createInterface({ input: fake.stdin });
+      input.on("line", () => {
+        input.close();
+        fake.exitCode = 1;
+        fake.emit("exit", 1, null);
+      });
+      return fake;
+    };
+    syncBuiltinESMExports();
+    `,
+  );
+  const cli = fileURLToPath(new URL("../scripts/host-query.mjs", import.meta.url));
+  const started = performance.now();
+  const result = spawnSync(
+    process.execPath,
+    ["--import", pathToFileURL(mock).href, cli, "models", "--codex", bin],
+    { encoding: "utf8", timeout: 4000 },
+  );
+  const elapsed = performance.now() - started;
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Codex app-server exited \(1\)/);
+  assert.ok(elapsed < 2000, `host-query exited-wrapper cleanup took ${elapsed.toFixed(0)}ms`);
+  assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")), {
+    kills: [[-4242, "SIGKILL"]],
+    fakeKillCalled: false,
+  });
 });

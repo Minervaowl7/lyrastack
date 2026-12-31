@@ -4,8 +4,12 @@ Use trusted installed scripts and temporary JSON outside the plugin and reposito
 
 1. Run `node scripts/routes.mjs show --project-root <repo>` from the plugin root. Compare layers and confirm scope. User defaults live in `~/.lyrastack/config.json`. Project `.lyrastack/config.json` overrides whole roles. Without a target repository, configure only user settings.
 2. Save output from `node "<plugin>/scripts/host-query.mjs" models --format routes` as the catalog. Choose **portable** for inheritance, **native** for strong and fast host models, or **agystack** to add [external panel seats](providers.md). For latest Astra and Sol, select the newest listed numeric versions. Pin the approved pairs.
-3. Small, medium and large target medium, high and xhigh. Unlimited uses the highest supported level through persistent, including ultra. Without a catalog it previews max. Standard tiers step down once and fast twice, flooring at medium except confirmed low for small fast. Review warnings when presets clamp to supported efforts. Explicit pairs require exact catalog matches on apply. Offline previews mark pairs unverified. Use `--strict-catalog` to require verification.
+3. Offer small, medium or large (default). These cap native efforts at medium, high or xhigh respectively. Standard seats step down once and fast seats twice, normally stopping at medium. Small fast seats use low when available. A fixed budget can fall to low if medium is unavailable. Check clamping warnings. Inherited and external seats keep their own settings.
 4. Preview, then apply only approved settings. A preset replaces all ten roles at that scope. Patches preserve omitted roles and remove overrides set to null. Pass only config fields in a patch. Show effective roles, shadowed choices, warnings and paths afterward.
+
+Use `hardest tasks` only when the user names it. Keep existing choices. Select `--budget unlimited` only on request. It allows persistent for `hillclimb` and `hardest tasks`, caps other native seats at ultra, and previews max as the ceiling without a catalog.
+
+For an explicit effort, including an approved higher setting, use `--file` and omit `--budget`. Apply requires exact catalog matches. Offline previews mark pairs unverified. Use `--strict-catalog` to require verification.
 
 User seats may include an explicit `service_tier` ID from `service_tiers` for CLI probes. A paid tier requires user approval. Project settings cannot select it. Supply verified model families via `--families <file>` and the observed parent family via `--family <family>`. Never infer families from names.
 

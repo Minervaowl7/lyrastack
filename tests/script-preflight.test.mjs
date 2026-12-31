@@ -85,46 +85,52 @@ test("worktree audit contains no private transcript lookup or delete command", (
   assert.match(source, /LAST_TASK_USE/);
 });
 
-test("worktree audit keeps nested and stale worktrees behind a task-use gate", shell, (context) => {
+test("worktree audit holds local files, locked checkouts and failed inspections", shell, (context) => {
   const fixture = realpathSync.native(mkdtempSync(join(tmpdir(), "pstack-worktree-audit-")));
   context.after(() => rmSync(fixture, { recursive: true, force: true }));
   const repo = join(fixture, "repo with spaces");
-  const nested = join(fixture, "nested", "worktree with spaces");
-  mkdirSync(repo, { recursive: true });
+  mkdirSync(repo);
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "--initial-branch=main");
-  mkdirSync(dirname(nested), { recursive: true });
-  if (windows) {
-    git("worktree", "add", "--orphan", "-b", "nested-work", nested);
-  } else {
-    git("config", "user.name", "Pstack Test");
-    git("config", "user.email", "pstack@example.invalid");
-    writeFileSync(join(repo, "tracked.txt"), "baseline\n");
-    git("add", "tracked.txt");
-    git("commit", "-m", "baseline");
-    git("worktree", "add", "-b", "nested-work", nested);
-  }
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--no-gpg-sign", "--allow-empty", "-qm", "baseline");
+  git("remote", "add", "origin", repo);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("config", "status.showUntrackedFiles", "no");
+  writeFileSync(join(repo, ".git", "info", "exclude"), "*.ignored\n");
 
-  const script = join(scripts, "worktree-audit.sh");
-  const first = execFileSync(...command(script, repo), {
-    env: { ...process.env, PSTACK_SKIP_GITHUB: "1" },
-    encoding: "utf8",
-  });
-  assert.match(first, /LAST_TASK_USE/);
-  assert.match(first, /needs-task-check/);
-  assert.ok(first.includes(nested.replaceAll("\\", "/")));
-  assert.equal(existsSync(nested), true);
+  const worktree = (name) => {
+    const target = join(fixture, "worktrees with spaces", name);
+    git("worktree", "add", "-q", "-b", name, target);
+    return target;
+  };
+  const clean = worktree("clean");
+  const active = worktree("active");
+  const locked = worktree("locked");
+  git("worktree", "lock", locked);
+  const untracked = worktree("untracked");
+  const ignored = worktree("ignored");
+  writeFileSync(join(untracked, "notes.txt"), "personal notes\n");
+  writeFileSync(join(ignored, "private.ignored"), "local settings\n");
+  const missing = worktree("missing");
+  rmSync(missing, { recursive: true, force: true });
 
-  rmSync(nested, { recursive: true, force: true });
   const before = git("worktree", "list", "--porcelain");
-  const second = execFileSync(...command(script, repo), {
-    env: { ...process.env, PSTACK_SKIP_GITHUB: "1" },
+  const output = execFileSync(...command(join(scripts, "worktree-audit.sh"), active), {
+    env: { ...process.env, PSTACK_SKIP_GITHUB: "1", GIT_ALLOW_PROTOCOL: "file" },
     encoding: "utf8",
   });
-  const after = git("worktree", "list", "--porcelain");
-  assert.match(second, /needs-task-check/);
-  assert.equal(after, before);
-  assert.ok(after.includes(nested.replaceAll("\\", "/")));
+  const rows = output.trimEnd().split(/\r?\n/);
+  const row = (target) => rows.find(line => line.endsWith("\t" + target.replaceAll("\\", "/")));
+  assert.match(row(clean), /\tclean\t.*\tunknown\tneeds-task-check\t/);
+  assert.match(row(active), /\thold-current\t/);
+  assert.match(row(untracked), /\twip:1\t.*\thold-wip\t/);
+  assert.match(row(ignored), /\twip:1\t.*\thold-wip\t/);
+  assert.match(row(locked), /\thold-locked\t/);
+  assert.match(row(missing), /\tunknown\tunknown\t.*\thold-unknown\t/);
+  assert.equal(git("worktree", "list", "--porcelain"), before);
+  assert.equal(existsSync(join(repo, ".git", "FETCH_HEAD")), false);
+  assert.equal(readFileSync(join(untracked, "notes.txt"), "utf8"), "personal notes\n");
+  assert.equal(readFileSync(join(ignored, "private.ignored"), "utf8"), "local settings\n");
 });
 
 test("decision log rejects a directory target without modifying it", shell, (context) => {

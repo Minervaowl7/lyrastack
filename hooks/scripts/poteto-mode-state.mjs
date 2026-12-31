@@ -6,6 +6,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { hasVerificationNote } from "./verification-note.mjs";
+
+export { hasVerificationNote };
 export const STATE_SCHEMA = 1;
 export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
@@ -334,9 +337,12 @@ export async function handleHook(input, options = {}) {
   const event = input?.hook_event_name;
   if (event === "Stop") {
     if (settings.require_verification !== true || input.stop_hook_active ||
-        /(?:^|\n)[#*\s]*(?:verification|验证)[*]*\s*[:：]\s*\S/iu.test(input.last_assistant_message)) return null;
+        hasVerificationNote(input.last_assistant_message)) return null;
     const session = await withSessionLock(targets, () => readSessionFiles(targets, fingerprint, now, ttlMs));
-    return session?.state ? { decision: "block", reason: "Include a Verification: or 验证： line with the checks run and results, or explain why you could not run them." } : null;
+    return session?.state ? {
+      decision: "block",
+      reason: "Include a Verification. / Verification: or 验证。 / 验证： note with the checks run and results, or explain why you could not run them.",
+    } : null;
   }
   if (!["UserPromptSubmit", "SessionStart", "SessionEnd"].includes(event)) return null;
   if (event === "SessionStart" && !["resume", "compact"].includes(input.source)) return null;

@@ -23,6 +23,18 @@ test("lock records the pinned source and exactly 643 unique SHA-256 entries", as
   for (const file of lock.files) assert.match(file.sha256, /^[a-f0-9]{64}$/);
 });
 
+test("all 24 principle skills match the pinned originals apart from host registration", async () => {
+  const lock = JSON.parse(await fs.readFile(path.join(root, "upstream.lock.json"), "utf8"));
+  const principles = lock.files.filter(file => file.path.startsWith("skills/principle-") && file.path.endsWith("/SKILL.md"));
+  assert.equal(principles.length, 24);
+  for (const file of principles) {
+    const skill = await fs.readFile(path.join(root, file.path), "utf8");
+    // Invocation policy lives in agents/openai.yaml on this host.
+    const source = skill.replace("\n---\n", "\ndisable-model-invocation: true\n---\n");
+    assert.equal(sha256(source), file.sha256, file.path);
+  }
+});
+
 test("local import verifies hashes and refuses to overwrite a destination", async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-import-test-"));
   context.after(() => fs.rm(temporary, { recursive: true, force: true }));

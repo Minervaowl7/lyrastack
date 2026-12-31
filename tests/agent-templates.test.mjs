@@ -44,6 +44,10 @@ test("project-scoped templates render supported Codex agent TOML", async (t) => 
     assert.match(content, /^developer_instructions = """/m);
     assert.doesNotMatch(content, /\{\{PROMPT\}\}/);
   }
+  const delegate = await fs.readFile(path.join(projectRoot, ".codex/agents/lyrastack-poteto-agent.toml"), "utf8");
+  assert.match(delegate, /^description = .*fresh.*resume only/im);
+  assert.match(delegate, /developer_instructions = """[\s\S]*read .*SKILL\.md.*in full/i);
+  assert.doesNotMatch(delegate, /one (?:Poteto delegate )?per parent task|continue it for fixes/i);
   const commentProfile = await fs.readFile(
     path.join(projectRoot, ".codex/agents/lyrastack-comment-sicko.toml"),
     "utf8",

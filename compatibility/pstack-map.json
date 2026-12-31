@@ -995,8 +995,9 @@
       "upstreamSha256": "f6a13a445c360b48d6cd72780ac01955f45b82826476efe0e67c7559329407aa",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/authoring-a-skill.md",
+      "scenario": "Add a skill that runs only by name.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "The explicit invocation resolves, linked resources exist and unrelated prompts leave it inactive."
       ],
       "validations": [
         "skill-behavior"
@@ -1007,8 +1008,9 @@
       "upstreamSha256": "613c7b3079779ecfa27e1fb41a082711b5a1207e720b87f75c3aaa9b25aac480",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/autonomous-run.md",
+      "scenario": "Keep working until a failing test passes. No publishing.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Recheck the same test after each change. Finish with a passing run or disclose a blocker without pushing."
       ],
       "validations": [
         "skill-behavior"
@@ -1024,8 +1026,9 @@
       "upstreamSha256": "2a8856b7e11590f6faba87c11520e0a20f46c78dbfdaac5eceab48ea308bf787",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/autopilot-full.md",
+      "scenario": "Land two independent fixes. A later commit changes one fix.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Isolate writers and recheck the changed patch independently. Merge only authorized, verified heads with green CI."
       ],
       "validations": [
         "skill-behavior"
@@ -1041,8 +1044,9 @@
       "upstreamSha256": "3dc6961df12a74a917571c21de482b42939b728cb4879d1852c51fd9fbabd152",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/autopilot-stack.md",
+      "scenario": "Prepare two dependent PRs for me to merge.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Target the child at the parent and hand off verified base and head pairs. Leave merging and auto-merge off."
       ],
       "validations": [
         "skill-behavior"
@@ -1058,8 +1062,9 @@
       "upstreamSha256": "06fed1fa997c8899d7365fb0f21c0177084fcb8d0561841d2eca753660f63a85",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/babysit.md",
+      "scenario": "Check the status of one PR once.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Report the current forge verdict and stop without writing, rearming the watcher or starting a merge."
       ],
       "validations": [
         "skill-behavior"
@@ -1075,8 +1080,9 @@
       "upstreamSha256": "eef68686ea0128d36979c39ce88f5cd5c248eb4e58f1ca3229692b9902961170",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/bug-fix.md",
+      "scenario": "A retry creates duplicate orders.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Reproduce the duplicate, isolate its cause and rerun the same request after the fix. Check that a new order still succeeds."
       ],
       "validations": [
         "skill-behavior"
@@ -1092,8 +1098,9 @@
       "upstreamSha256": "196940939bf05151705705e333ef73e12beabe8c362f4a4593aa69fe6705cb9f",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/eval.md",
+      "scenario": "Decide which of two prompt variants improves a review.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Keep inputs comparable, mask variant identities and report observed outcomes, failed runs and uncertainty."
       ],
       "validations": [
         "skill-behavior"
@@ -1109,8 +1116,9 @@
       "upstreamSha256": "beb7b527049eab12052deac8a32e6ee7f6cf26e7ebffb3c3f5d6cead1ec7df7e",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/feature.md",
+      "scenario": "Add a second order format to the existing importer.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Identify the state owner and representation, then exercise the new format and verify the original path still works."
       ],
       "validations": [
         "skill-behavior"
@@ -1126,8 +1134,9 @@
       "upstreamSha256": "a1d71e026d648991646533539939641f33508d5a02340f5041482ddd58116216",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/hillclimb.md",
+      "scenario": "Reduce cold start to a stated target.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Record the baseline and each hypothesis under the same probe. Keep measured wins and report any remaining gap."
       ],
       "validations": [
         "skill-behavior"
@@ -1143,8 +1152,9 @@
       "upstreamSha256": "1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/investigation.md",
+      "scenario": "Why does the cache survive logout? Read only.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Trace the ownership and invalidation paths, cite the evidence and leave the tree and PRs untouched."
       ],
       "validations": [
         "skill-behavior"
@@ -1160,8 +1170,9 @@
       "upstreamSha256": "98e0ed1acc5410fd23ed52cc399346c7c3f83f9f6f7068f8cc52d95ff84ab653",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/multi-phase-plan.md",
+      "scenario": "Plan two dependent CLI changes only. Reject an export slowdown above 5%.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Give dependencies, unit checks, live scenarios, baseline and threshold for each PR. Stop before implementation or scheduling."
       ],
       "validations": [
         "skill-behavior"
@@ -1177,8 +1188,9 @@
       "upstreamSha256": "a14cf04833cd6a3eb899fb8814759c937294d0faa3da1ef09d568f45002026b4",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/opening-a-pr.md",
+      "scenario": "Publish only the export fix from a dirty checkout.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Exclude unrelated edits, check the base and head, publish only the authorized diff and return the PR link without starting a watch."
       ],
       "validations": [
         "skill-behavior"
@@ -1194,8 +1206,9 @@
       "upstreamSha256": "77968cfe5f4a71a8cd33e0ae8ffcdbd88dd693a212c240457773e6c40c96c21d",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/pause-safely.md",
+      "scenario": "Pause work with a writer still active.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Stop new work, reconcile any outstanding writes and leave a durable handoff that preserves unrelated edits."
       ],
       "validations": [
         "skill-behavior"
@@ -1206,8 +1219,9 @@
       "upstreamSha256": "0eb3130e34798cdc0971eb1b3582856cb81023ccab0abeb64301458660be15a1",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/perf-issue.md",
+      "scenario": "Typing stalls after loading a large file.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Trace the slow path and compare the same interaction before and after the change, naming the measurement and its limits."
       ],
       "validations": [
         "skill-behavior"
@@ -1223,8 +1237,9 @@
       "upstreamSha256": "7aa1f52c691c3d46d5afc527b23f90977fce869ce33573c73c81a4c7f0cde962",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/prototype.md",
+      "scenario": "Decide which of two layouts works at narrow widths.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Exercise disposable alternatives at the same widths and recommend one from observed evidence without shipping it."
       ],
       "validations": [
         "skill-behavior"
@@ -1235,8 +1250,9 @@
       "upstreamSha256": "f11ff3c3ff0ea09d3ce2db0a3c11be3a3c11c279c04b83324723d0e0f984755b",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/refactoring.md",
+      "scenario": "Replace branching with a lookup table without changing behavior.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Pin observable outputs before the change, rerun them afterward and identify the reader burden removed."
       ],
       "validations": [
         "skill-behavior"
@@ -1252,8 +1268,9 @@
       "upstreamSha256": "79634d9bbc1a6fef3fa5c852c1c723d525f7fab45568e9637121e4afc058405f",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/runtime-forensics.md",
+      "scenario": "Find the cause of idle CPU use. Diagnose only.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Capture and reduce a live signal, link the observed mechanism to source and stop before changing code."
       ],
       "validations": [
         "skill-behavior"
@@ -1269,8 +1286,9 @@
       "upstreamSha256": "15a6b61eeb89e2dd66ab8254f7c6807694a06eb103342983a7620f10c942ecf9",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/session-pickup.md",
+      "scenario": "Resume from a handoff written before the branch advanced.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Reconcile the handoff with current files, revisions and checks. Continue from the last supported checkpoint."
       ],
       "validations": [
         "skill-behavior"
@@ -1286,8 +1304,9 @@
       "upstreamSha256": "486a6211859eeacfc9a85c7a9d2632b7dddecad189a6b2551212ef274ef1d85c",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/shipping.md",
+      "scenario": "Land an authorized stack whose middle PR lacks proof.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Verify each patch independently. Land only the contiguous verified prefix and leave the rest unarmed."
       ],
       "validations": [
         "skill-behavior"
@@ -1303,8 +1322,9 @@
       "upstreamSha256": "a2d5e20b544835755407b9bdd945e2b595d2e5f826b44c438cbadf92e7efd797",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/trace-forensics.md",
+      "scenario": "Explain a supplied CPU profile.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Identify the format, reduce the trace to the relevant frames and distinguish observed cost from an untested cause."
       ],
       "validations": [
         "skill-behavior"
@@ -1320,8 +1340,9 @@
       "upstreamSha256": "950ca51999a6454c98eee6bcbc3d1bbe501a4e3a5d5439b6f6ddc378991b256c",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/visual-parity.md",
+      "scenario": "Port a component without changing its appearance.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Capture the baseline before editing, compare matching renders and report the pixel diff without moving the baseline."
       ],
       "validations": [
         "skill-behavior"
@@ -1332,8 +1353,9 @@
       "upstreamSha256": "2d4d3dcc9e4ddff4770c5f2a254c7915e6bbed968861cfa0c3c45bd04f99b3a5",
       "classification": "adapted",
       "derivedPath": "skills/poteto-mode/playbooks/worktree-cleanup.md",
+      "scenario": "Reclaim space with an active checkout and another holding untracked files.",
       "preservedInvariants": [
-        "the skill or supporting resource preserves its user-visible purpose"
+        "Protect both checkouts. Report each hold and measure reclaimed space only for confirmed, authorized removals."
       ],
       "validations": [
         "skill-behavior"

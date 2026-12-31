@@ -16,6 +16,8 @@ For machine-readable output, run `node evals/behavior/grade.mjs`. It prints one 
 
 [Coverage](cases/coverage.yaml) uses the JSON subset of YAML. Each row declares its ID, source path, and `expected_contract`. For a skill, the expectation is the exact invocation token in its default prompt. For a playbook, it is the heading above its instructions. The grader compares both lists against the checkout, including the local `setup-benny` skill. Update the relevant expectation when a public contract changes.
 
+For each of the 22 playbooks the [review cases](../compatibility/report.md#playbook-review-cases) pair a task with an observable outcome. Run the task in a disposable workspace and grade the actions, evidence and stopping point against the [rubric](rubrics/behavioral-parity.md). The offline inventory rejects missing scenarios and duplicate outcomes. Only an observed run can establish behavior.
+
 ## Live task runs
 
 Preview the four tasks without invoking a model.

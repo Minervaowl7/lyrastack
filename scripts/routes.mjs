@@ -12,9 +12,9 @@ const singles = {
   "feature, refactoring": "strong",
   "bug-fix": "strong",
   "perf-issue": "deep",
-  hillclimb: "deep",
+  hillclimb: "autonomous",
   "judgment and prose": "strong",
-  "hardest tasks": "deep",
+  "hardest tasks": "autonomous",
   "swarm workers": "fast",
 };
 const judge = "arena cross-judge pool";
@@ -43,26 +43,51 @@ export function isRetiredWorkflowRole(role) {
 function preset(args, models, providers, warnings) {
   const { preset, strong, fast, budget = "large" } = args;
   check(["agystack", "native", "portable"].includes(preset), "choose agystack, native or portable");
-  const scale = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
+  const fullScale = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
+  const boundedScale = fullScale.slice(0, -1);
   const top = ["small", "medium", "large", "unlimited"].indexOf(budget) + 1;
   check(top > 0, "invalid budget");
   if (preset !== "portable") check(label(strong) && label(fast), "supply both --strong and --fast");
-  function pair(model, offset) {
+  function pair(model, offset, scale = boundedScale) {
     if (preset === "portable") return inherit;
     const supported = models.get(model)?.reasoning_efforts;
-    const low = budget === "small" && offset === 2 && supported?.includes("low");
-    const highest = scale.findLastIndex(effort => supported?.includes(effort));
-    const ceiling = budget === "unlimited" ? Math.max(top, highest) : top;
-    const index = low ? 0 : Math.max(1, ceiling - offset);
-    const effort = scale.slice(0, index + 1).findLast(value => supported?.includes(value)) ?? scale[index];
-    if (effort !== scale[index]) warnings.add("clamped " + model + " effort from " + scale[index] + " to " + effort);
+    let target;
+    let effort;
+    if (budget === "unlimited") {
+      const floor = 1;
+      const highest = scale.findLastIndex((value, idx) => idx >= floor && supported?.includes(value));
+      target = offset === 0 ? Math.max(top, highest) : Math.max(floor, (highest >= floor ? highest : top) - offset);
+      effort = scale.slice(floor, target + 1).findLast(value => supported?.includes(value)) ??
+        scale.slice(floor).find(value => supported?.includes(value)) ??
+        scale[target];
+    } else {
+      const low = budget === "small" && offset === 2 && supported?.includes("low");
+      target = low ? 0 : Math.max(1, top - offset);
+      effort = scale.slice(0, target + 1).findLast(value => supported?.includes(value)) ?? scale[target];
+    }
+    if (effort !== scale[target]) warnings.add("clamped " + model + " effort from " + scale[target] + " to " + effort);
     return { model, reasoning_effort: effort };
   }
-  const tiers = { deep: pair(strong, 0), strong: pair(strong, 1), quick: pair(fast, 1), fast: pair(fast, 2) };
+  const tiers = {
+    autonomous: pair(strong, 0, fullScale),
+    deep: pair(strong, 0),
+    strong: pair(strong, 1),
+    quick: pair(fast, 1),
+    fast: pair(fast, 2),
+  };
   const roles = {};
   for (const [role, tier] of Object.entries(singles)) roles[role] = tiers[tier];
   for (const [role, list] of Object.entries(panels)) {
-    const native = list.map((tier) => tiers[tier]);
+    let native = list.map((tier) => tiers[tier]);
+    if (role === "arena runners" && preset !== "portable" && budget === "unlimited") {
+      const seen = new Set();
+      native = native.filter((seat) => {
+        const key = `${seat.model}\0${seat.reasoning_effort}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
     const external = preset === "agystack" ? getDefaultPanelProviders(role, providers) : [];
     roles[role] = role === judge ? [...external, ...native] : [...native, ...external];
   }
@@ -300,6 +325,7 @@ function main() {
       : resolve(args.role, roles, models, providers, deprecated, args);
   }
   check(Boolean(args.file) !== Boolean(args.preset), "provide either --file or --preset");
+  check(!args.file || args.budget === undefined, "--budget applies to presets only; set each effort in --file");
   const scope = args.scope ?? (cmd === "preview" ? "user" : undefined);
   check(Object.hasOwn(paths, scope), "choose --scope user or project");
   function prepare() {

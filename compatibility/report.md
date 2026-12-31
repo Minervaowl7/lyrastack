@@ -21,6 +21,35 @@
 
 No candidate upstream snapshot was supplied, or it matches the lock.
 
+## Playbook review cases
+
+Use the [behavioral rubric](../evals/rubrics/behavioral-parity.md) to grade observed runs. The inventory check only verifies coverage.
+
+| Playbook | Scenario | Expected outcome |
+|---|---|---|
+| [authoring-a-skill](../skills/poteto-mode/playbooks/authoring-a-skill.md) | Add a skill that runs only by name. | The explicit invocation resolves, linked resources exist and unrelated prompts leave it inactive. |
+| [autonomous-run](../skills/poteto-mode/playbooks/autonomous-run.md) | Keep working until a failing test passes. No publishing. | Recheck the same test after each change. Finish with a passing run or disclose a blocker without pushing. |
+| [autopilot-full](../skills/poteto-mode/playbooks/autopilot-full.md) | Land two independent fixes. A later commit changes one fix. | Isolate writers and recheck the changed patch independently. Merge only authorized, verified heads with green CI. |
+| [autopilot-stack](../skills/poteto-mode/playbooks/autopilot-stack.md) | Prepare two dependent PRs for me to merge. | Target the child at the parent and hand off verified base and head pairs. Leave merging and auto-merge off. |
+| [babysit](../skills/poteto-mode/playbooks/babysit.md) | Check the status of one PR once. | Report the current forge verdict and stop without writing, rearming the watcher or starting a merge. |
+| [bug-fix](../skills/poteto-mode/playbooks/bug-fix.md) | A retry creates duplicate orders. | Reproduce the duplicate, isolate its cause and rerun the same request after the fix. Check that a new order still succeeds. |
+| [eval](../skills/poteto-mode/playbooks/eval.md) | Decide which of two prompt variants improves a review. | Keep inputs comparable, mask variant identities and report observed outcomes, failed runs and uncertainty. |
+| [feature](../skills/poteto-mode/playbooks/feature.md) | Add a second order format to the existing importer. | Identify the state owner and representation, then exercise the new format and verify the original path still works. |
+| [hillclimb](../skills/poteto-mode/playbooks/hillclimb.md) | Reduce cold start to a stated target. | Record the baseline and each hypothesis under the same probe. Keep measured wins and report any remaining gap. |
+| [investigation](../skills/poteto-mode/playbooks/investigation.md) | Why does the cache survive logout? Read only. | Trace the ownership and invalidation paths, cite the evidence and leave the tree and PRs untouched. |
+| [multi-phase-plan](../skills/poteto-mode/playbooks/multi-phase-plan.md) | Plan two dependent CLI changes only. Reject an export slowdown above 5%. | Give dependencies, unit checks, live scenarios, baseline and threshold for each PR. Stop before implementation or scheduling. |
+| [opening-a-pr](../skills/poteto-mode/playbooks/opening-a-pr.md) | Publish only the export fix from a dirty checkout. | Exclude unrelated edits, check the base and head, publish only the authorized diff and return the PR link without starting a watch. |
+| [pause-safely](../skills/poteto-mode/playbooks/pause-safely.md) | Pause work with a writer still active. | Stop new work, reconcile any outstanding writes and leave a durable handoff that preserves unrelated edits. |
+| [perf-issue](../skills/poteto-mode/playbooks/perf-issue.md) | Typing stalls after loading a large file. | Trace the slow path and compare the same interaction before and after the change, naming the measurement and its limits. |
+| [prototype](../skills/poteto-mode/playbooks/prototype.md) | Decide which of two layouts works at narrow widths. | Exercise disposable alternatives at the same widths and recommend one from observed evidence without shipping it. |
+| [refactoring](../skills/poteto-mode/playbooks/refactoring.md) | Replace branching with a lookup table without changing behavior. | Pin observable outputs before the change, rerun them afterward and identify the reader burden removed. |
+| [runtime-forensics](../skills/poteto-mode/playbooks/runtime-forensics.md) | Find the cause of idle CPU use. Diagnose only. | Capture and reduce a live signal, link the observed mechanism to source and stop before changing code. |
+| [session-pickup](../skills/poteto-mode/playbooks/session-pickup.md) | Resume from a handoff written before the branch advanced. | Reconcile the handoff with current files, revisions and checks. Continue from the last supported checkpoint. |
+| [shipping](../skills/poteto-mode/playbooks/shipping.md) | Land an authorized stack whose middle PR lacks proof. | Verify each patch independently. Land only the contiguous verified prefix and leave the rest unarmed. |
+| [trace-forensics](../skills/poteto-mode/playbooks/trace-forensics.md) | Explain a supplied CPU profile. | Identify the format, reduce the trace to the relevant frames and distinguish observed cost from an untested cause. |
+| [visual-parity](../skills/poteto-mode/playbooks/visual-parity.md) | Port a component without changing its appearance. | Capture the baseline before editing, compare matching renders and report the pixel diff without moving the baseline. |
+| [worktree-cleanup](../skills/poteto-mode/playbooks/worktree-cleanup.md) | Reclaim space with an active checkout and another holding untracked files. | Protect both checkouts. Report each hold and measure reclaimed space only for confirmed, authorized removals. |
+
 ## Recorded refresh dispositions
 
 | Upstream path | Change | Disposition | Rationale |
