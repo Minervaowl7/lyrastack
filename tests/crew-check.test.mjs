@@ -37,13 +37,14 @@ function fixture(t, scenario) {
       if(method==="initialize"){reply({});continue;}
       const {name,arguments:args}=params;
       const answer=obj=>reply({content:[{type:"text",text:JSON.stringify(obj)}]});
+      const desktopOnline=mode==="panel" || existsSync("online");
       appendFileSync("events",JSON.stringify(params)+"\n");
       if(name==="dsh_worker_config"){
         if(mode==="timeout")continue;
         if(mode==="restore-error" && args.hub_target==="auto"){reply({isError:true});continue;}
         answer({enabled:true,max_permission:mode==="bad-config"?"workspace-write":process.env.DSH_CREW_MAX_PERMISSION,
           default_tier:"flash",tier_policy:"auto",allowed_bindings:[flash],bindings:{flash},
-          hub_url:"http://127.0.0.1:29999",hub_reachable:mode==="warm" || mode==="panel" || existsSync("online"),
+          hub_url:"http://127.0.0.1:29999",hub_reachable:mode==="warm" || desktopOnline,
           hub_auto_start:mode!=="disabled",hub_target:args.hub_target??(mode==="desktop"?"desktop":"auto"),
           active_hub_kind:"desktop"});
       } else if(name==="dsh_swarm_worker"){
@@ -60,7 +61,7 @@ function fixture(t, scenario) {
           unclosed:cmd.replace('" --job',' --job'),
           emptyExtra:cmd+' ""',
         };
-        answer({ok:true,id:job,job_ids:[job],hub_url:hub,hub_target:existsSync("online")?"desktop":"web-managed",
+        answer({ok:true,id:job,job_ids:[job],hub_url:hub,hub_target:desktopOnline?"desktop":"web-managed",
           watch_cmd:commands[mode]??cmd});
       } else if(name==="dsh_worker_result" && args.job_id===job && existsSync("watch")){
         answer({id:job,status:"done",permission:mode==="bad-result"?"workspace-write":"read-only",
@@ -86,7 +87,7 @@ function panel(t) {
   const host = path.join(repo, "host.mjs");
   writeFileSync(host, "#!/usr/bin/env node\nconsole.log(process.env.REGISTRATION);\n", { mode: 0o755 });
   const bin = process.platform === "win32" ? path.join(repo, "host.cmd") : host;
-  if (bin !== host) writeFileSync(bin, 'node "%dp0%\\host.mjs" %*');
+  if (bin !== host) writeFileSync(bin, 'node "%~dp0host.mjs" %*');
   const script = path.resolve(import.meta.dirname, "../scripts/check-panel.mjs");
   return (overrides, enabled = true) => {
     const transport = { type: "stdio", command: "node", args: [server], ...overrides };
@@ -105,6 +106,7 @@ test("live Crew probe forces read-only regardless of the shared registration per
   for (const env of [undefined, { DSH_CREW_MAX_PERMISSION: "workspace-write" }]) {
     const row = run({ env });
     assert.equal(row.status, "ok", row.code);
+    assert.equal(row.hubAfter, "desktop");
   }
 });
 
