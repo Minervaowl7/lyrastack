@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -161,4 +162,58 @@ export function invocation(binary, args, options) {
   if (words.some((word) => /["%!^&|<>\p{Cc}]/u.test(word))) throw Error("unsafe batch argument");
   const line = words.map((word) => /[\s()]/.test(word) ? '"' + word + '"' : word).join(" ");
   return [command, ["/d", "/s", "/c", '"' + line + '"'], { ...options, windowsVerbatimArguments: true }];
+}
+
+function validWindowsRoot(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!/^[A-Za-z]:[\\/][^<>:"|?*\p{Cc}]*$/u.test(trimmed)) return null;
+  if (trimmed.split(/[\\/]/).includes("..")) return null;
+  return trimmed;
+}
+
+export function killProcessTree(
+  child,
+  { platform = process.platform, env = process.env, spawnSyncImpl = spawnSync, killImpl = process.kill, timeout = 5000 } = {},
+) {
+  if (!child) return;
+  const exited =
+    (child.exitCode !== undefined && child.exitCode !== null) ||
+    (child.signalCode !== undefined && child.signalCode !== null);
+  if (!Number.isSafeInteger(child.pid) || child.pid <= 0) {
+    if (!exited) {
+      try {
+        child.kill?.();
+      } catch {}
+    }
+    return;
+  }
+  if (platform === "win32") {
+    if (exited) return;
+    const systemRoot = validWindowsRoot(env?.SystemRoot) ?? validWindowsRoot(env?.WINDIR);
+    if (systemRoot) {
+      try {
+        spawnSyncImpl(
+          path.win32.join(systemRoot, "System32", "taskkill.exe"),
+          ["/pid", String(child.pid), "/t", "/f"],
+          { windowsHide: true, timeout, stdio: "ignore" },
+        );
+      } catch {}
+    }
+    try {
+      child.kill();
+    } catch {}
+    return;
+  }
+  if (child.pid > 1) {
+    try {
+      killImpl(-child.pid, "SIGKILL");
+      return;
+    } catch {}
+  }
+  if (!exited) {
+    try {
+      child.kill("SIGKILL");
+    } catch {}
+  }
 }

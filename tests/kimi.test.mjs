@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -441,4 +441,305 @@ test("a custom CLI without a supported adapter is rejected before dispatch", (t)
   const result = invoke(["custom", "--execute", "--receipt"]);
   assert.equal(result.status, 1);
   assert.equal(JSON.parse(result.stdout).code, "UNSUPPORTED_ADAPTER");
+});
+
+test("panel timeout exits promptly when roots are absent or a child never closes stdio", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "lyra-timeout-"));
+  const pidFile = path.join(dir, "descendant.pid");
+  t.after(() => {
+    if (existsSync(pidFile)) {
+      const pid = Number(readFileSync(pidFile, "utf8").trim());
+      if (Number.isSafeInteger(pid) && pid > 1) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {}
+      }
+    }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const bin = path.join(dir, "node_modules", "@moonshot-ai", "kimi-code", "dist");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    path.join(bin, "main.mjs"),
+    `
+    import { readFileSync, writeFileSync } from "node:fs";
+    import { spawn } from "node:child_process";
+    import { tmpdir } from "node:os";
+    const target = readFileSync(0, "utf8");
+    console.error("descendant-stderr");
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], {
+      cwd: tmpdir(),
+      detached: true,
+      windowsHide: true,
+      stdio: "inherit",
+    });
+    writeFileSync(target, String(child.pid));
+    setInterval(() => {}, 1000);
+    `,
+  );
+  if (process.platform !== "win32")
+    writeFileSync(path.join(dir, "kimi"), "#!/usr/bin/env node\nimport('./node_modules/@moonshot-ai/kimi-code/dist/main.mjs');\n", { mode: 0o755 });
+  const env = { ...process.env, PATH: dir + path.delimiter + process.env.PATH, HOME: dir, USERPROFILE: dir };
+  for (const key of Object.keys(env)) {
+    if (/^(?:systemroot|windir)$/i.test(key)) delete env[key];
+  }
+
+  const started = performance.now();
+  const result = spawnSync(
+    process.execPath,
+    [script, "kimi-code", "--execute", "--receipt", "--timeout-ms", "600", "--repo", dir],
+    { input: pidFile, encoding: "utf8", env, timeout: 8000 },
+  );
+  const elapsed = performance.now() - started;
+  assert.equal(result.status, 1);
+  assert.equal(existsSync(pidFile), true);
+  assert.ok(elapsed < 5000, `descendant timeout took ${elapsed.toFixed(0)}ms`);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.code, "TIMEOUT");
+  assert.match(receipt.diagnostic ?? "", /descendant-stderr/);
+
+  for (const [label, exitCode, expectedKill] of [
+    ["stuck", null, true],
+    ["exited", 0, false],
+  ]) {
+    const stateFile = path.join(dir, `${label}-state.json`);
+    const mock = path.join(dir, `${label}-child.mjs`);
+    writeFileSync(
+      mock,
+      `
+      import child from "node:child_process";
+      import { EventEmitter } from "node:events";
+      import { writeFileSync } from "node:fs";
+      import { PassThrough } from "node:stream";
+      import { syncBuiltinESMExports } from "node:module";
+      child.spawn = () => {
+        const fake = new EventEmitter();
+        const hold = setInterval(() => {}, 10000);
+        const destroyed = { stdin: false, stdout: false, stderr: false };
+        let killCalled = false;
+        fake.pid = 1;
+        fake.exitCode = ${JSON.stringify(exitCode)};
+        fake.signalCode = null;
+        for (const name of ["stdin", "stdout", "stderr"]) {
+          const stream = new PassThrough();
+          const destroy = stream.destroy.bind(stream);
+          stream.destroy = (...args) => {
+            destroyed[name] = true;
+            return destroy(...args);
+          };
+          fake[name] = stream;
+        }
+        fake.kill = () => {
+          killCalled = true;
+          return false;
+        };
+        fake.unref = () => {
+          clearInterval(hold);
+          writeFileSync(
+            ${JSON.stringify(stateFile)},
+            JSON.stringify({
+              unrefCalled: true,
+              killCalled,
+              stdin: destroyed.stdin && fake.stdin.destroyed,
+              stdout: destroyed.stdout && fake.stdout.destroyed,
+              stderr: destroyed.stderr && fake.stderr.destroyed,
+            }),
+          );
+          return fake;
+        };
+        setImmediate(() => fake.stderr.write("stuck-child-stderr"));
+        return fake;
+      };
+      syncBuiltinESMExports();
+      `,
+    );
+    const fallbackStart = performance.now();
+    const fallback = spawnSync(
+      process.execPath,
+      ["--import", pathToFileURL(mock).href, script, "kimi-code", "--execute", "--receipt", "--timeout-ms", "50", "--repo", dir],
+      { input: label, encoding: "utf8", env, timeout: 5000 },
+    );
+    const fallbackElapsed = performance.now() - fallbackStart;
+    assert.equal(fallback.status, 1);
+    assert.ok(fallbackElapsed < 3000, `${label} fallback timeout took ${fallbackElapsed.toFixed(0)}ms`);
+    const fallbackReceipt = JSON.parse(fallback.stdout);
+    assert.equal(fallbackReceipt.code, "TIMEOUT");
+    assert.match(fallbackReceipt.diagnostic ?? "", /stuck-child-stderr/);
+    assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")), {
+      unrefCalled: true,
+      killCalled: expectedKill,
+      stdin: true,
+      stdout: true,
+      stderr: true,
+    });
+  }
+});
+
+test("snapshot cleanup failure is flagged in receipt and plain stderr without masking errors or exposing paths", (t) => {
+  const { dir, invoke } = fixture(t);
+  const snapshotTmp = mkdtempSync(path.join(tmpdir(), "lyra-snapshot-tmp-"));
+  t.after(() => rmSync(snapshotTmp, { recursive: true, force: true, maxRetries: 5 }));
+  const mock = path.join(dir, "cleanup-fail.mjs");
+  writeFileSync(
+    mock,
+    `
+    import fs from "node:fs";
+    import path from "node:path";
+    import { syncBuiltinESMExports } from "node:module";
+    const originalRmSync = fs.rmSync;
+    fs.rmSync = (target, options) => {
+      if (typeof target === "string" && path.basename(target).startsWith("lyrastack-kimi-")) {
+        throw Object.assign(new Error("EBUSY: resource busy, unlink " + target), { code: "EBUSY" });
+      }
+      return originalRmSync(target, options);
+    };
+    syncBuiltinESMExports();
+    `,
+  );
+  const runWithCleanupFailure = (input, extraArgs = ["--receipt"]) =>
+    spawnSync(
+      process.execPath,
+      ["--import", pathToFileURL(mock).href, script, "kimi-code", "--execute", ...extraArgs, "--repo", dir],
+      {
+        input,
+        encoding: "utf8",
+        timeout: 25000,
+        env: {
+          ...process.env,
+          PATH: dir + path.delimiter + process.env.PATH,
+          HOME: dir,
+          USERPROFILE: dir,
+          TMPDIR: snapshotTmp,
+          TEMP: snapshotTmp,
+          TMP: snapshotTmp,
+        },
+      },
+    );
+
+  const ok = runWithCleanupFailure(prompt);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.stderr, "");
+  const okReceipt = JSON.parse(ok.stdout);
+  const { answer, ...okMeta } = okReceipt;
+  assert.doesNotMatch(JSON.stringify(okMeta), /lyrastack-kimi-|EBUSY/);
+  assert.equal(okReceipt.status, "ok");
+  assert.equal(okReceipt.cleanupFailed, true);
+  assert.equal(JSON.parse(answer).prompt, prompt);
+
+  const plain = runWithCleanupFailure(prompt, []);
+  assert.equal(plain.status, 0);
+  assert.equal(plain.stderr, "warning: failed to remove temporary snapshot\n");
+  assert.doesNotMatch(plain.stderr, /lyrastack-kimi-|EBUSY/);
+  assert.equal(JSON.parse(plain.stdout).prompt, prompt);
+
+  const failed = runWithCleanupFailure("fail");
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stderr, "");
+  assert.doesNotMatch(failed.stdout, /lyrastack-kimi-|EBUSY/);
+  const failReceipt = JSON.parse(failed.stdout);
+  assert.equal(failReceipt.status, "error");
+  assert.equal(failReceipt.code, "PROVIDER_ERROR");
+  assert.equal(failReceipt.cleanupFailed, true);
+
+  const plainFailed = runWithCleanupFailure("fail", []);
+  assert.equal(plainFailed.status, 1);
+  assert.equal(plainFailed.stdout, "");
+  assert.match(plainFailed.stderr, /kimi returned no valid response/);
+  assert.match(plainFailed.stderr, /access denied/);
+  assert.match(plainFailed.stderr, /warning: failed to remove temporary snapshot\n$/);
+  assert.doesNotMatch(plainFailed.stderr, /lyrastack-kimi-|EBUSY|sensitive-error/);
+
+  assert.equal(readdirSync(snapshotTmp).filter((name) => name.startsWith("lyrastack-kimi-")).length, 4);
+
+  const clean = invoke(["kimi-code", "--execute", "--receipt"]);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(Object.hasOwn(JSON.parse(clean.stdout), "cleanupFailed"), false);
+});
+
+test("POSIX timeout terminates a surviving non-detached descendant after wrapper exit", {
+  skip: process.platform === "win32",
+}, async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "lyra-posix-pgid-"));
+  const pidFile = path.join(dir, "descendant.pid");
+  t.after(() => {
+    if (existsSync(pidFile)) {
+      const pid = Number(readFileSync(pidFile, "utf8").trim());
+      if (Number.isSafeInteger(pid) && pid > 1) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {}
+      }
+    }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const bin = path.join(dir, "node_modules", "@moonshot-ai", "kimi-code", "dist");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    path.join(bin, "main.mjs"),
+    `
+    import { readFileSync, writeFileSync } from "node:fs";
+    import { spawn } from "node:child_process";
+    import { tmpdir } from "node:os";
+    const target = readFileSync(0, "utf8");
+    const descendant = spawn(process.execPath, ["-e", "setTimeout(() => {}, 15000)"], {
+      cwd: tmpdir(),
+      detached: false,
+      stdio: "inherit",
+    });
+    writeFileSync(target, String(descendant.pid));
+    process.exit(0);
+    `,
+  );
+  writeFileSync(
+    path.join(dir, "kimi"),
+    "#!/usr/bin/env node\nimport('./node_modules/@moonshot-ai/kimi-code/dist/main.mjs');\n",
+    { mode: 0o755 },
+  );
+  const env = { ...process.env, PATH: dir + path.delimiter + process.env.PATH, HOME: dir, USERPROFILE: dir };
+  const started = performance.now();
+  const result = spawnSync(
+    process.execPath,
+    [script, "kimi-code", "--execute", "--receipt", "--timeout-ms", "600", "--repo", dir],
+    { input: pidFile, encoding: "utf8", env, timeout: 8000 },
+  );
+  const elapsed = performance.now() - started;
+  assert.equal(result.status, 1);
+  assert.equal(existsSync(pidFile), true);
+  assert.ok(elapsed < 5000, `POSIX group timeout took ${elapsed.toFixed(0)}ms`);
+  const receipt = JSON.parse(result.stdout);
+  assert.equal(receipt.code, "TIMEOUT");
+
+  const descendantPid = Number(readFileSync(pidFile, "utf8").trim());
+  assert.ok(Number.isSafeInteger(descendantPid) && descendantPid > 1);
+  const deadline = performance.now() + 1000;
+  let alive = true;
+  while (performance.now() < deadline) {
+    try {
+      process.kill(descendantPid, 0);
+    } catch (error) {
+      if (error.code === "ESRCH") {
+        alive = false;
+        break;
+      }
+      throw error;
+    }
+    if (process.platform === "linux") {
+      try {
+        const stat = readFileSync(`/proc/${descendantPid}/stat`, "utf8");
+        const closeParen = stat.lastIndexOf(")");
+        const state = closeParen === -1 ? "" : stat.slice(closeParen + 1).trimStart()[0];
+        if (state === "Z" || state === "X") {
+          alive = false;
+          break;
+        }
+      } catch (error) {
+        if (error?.code === "ENOENT" || error?.code === "ESRCH") {
+          alive = false;
+          break;
+        }
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(alive, false);
 });

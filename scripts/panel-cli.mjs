@@ -1,10 +1,10 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, opendirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { getProviders, invocation, resolveBinary } from "./provider-registry.mjs";
+import { getProviders, invocation, killProcessTree, resolveBinary } from "./provider-registry.mjs";
 import { modelIdentity, safeId } from "./model-identity.mjs";
 
 const windows = process.platform === "win32";
@@ -98,8 +98,21 @@ function ask(cwd, env, { binary: cli, model, effort }, prompt, timeout) {
       stdio: ["pipe", "pipe", "pipe"],
     }));
     let failure;
+    let settled = false;
+    let fallbackTimer;
     let stderr = Buffer.alloc(0);
     let truncated = false;
+    const settle = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(fallbackTimer);
+      callback(value);
+    };
+    const rejectFailure = (reason) => {
+      reason.diagnostic = diagnostic(stderr, truncated);
+      settle(reject, reason);
+    };
     child.stderr.on("data", (chunk) => {
       truncated ||= stderr.length + chunk.length > 2048;
       stderr = Buffer.concat([stderr, chunk]).subarray(-2048);
@@ -107,26 +120,22 @@ function ask(cwd, env, { binary: cli, model, effort }, prompt, timeout) {
     const chunks = [];
     let size = 0;
     function stop(reason) {
-      if (failure || !child.pid) return;
+      if (settled || failure || !child.pid) return;
       failure = reason;
-      if (windows) {
-        spawnSync(
-          path.join(process.env.SystemRoot, "System32", "taskkill.exe"),
-          ["/pid", String(child.pid), "/t", "/f"],
-          { windowsHide: true, timeout: 5000, stdio: "ignore" },
-        );
-        child.kill();
-      } else {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
-      }
+      killProcessTree(child, { timeout: 500 });
+      child.stdin.destroy();
+      child.stdout.destroy();
+      child.stderr.destroy();
+      fallbackTimer = setTimeout(() => {
+        child.unref?.();
+        rejectFailure(failure);
+      }, 500);
+      fallbackTimer.unref();
     }
     const timer = setTimeout(() => stop(new PanelError("TIMEOUT", cli + " timed out")), timeout);
     child.on("error", () => {
-      failure = new PanelError("CLI_UNAVAILABLE", cli + " failed to start");
+      if (!failure) failure = new PanelError("CLI_UNAVAILABLE", cli + " failed to start");
+      rejectFailure(failure);
     });
     child.stdin.on("error", () => stop(new PanelError("STDIN_ERROR", cli + " rejected stdin")));
     child.stdin.end(prompt);
@@ -136,16 +145,14 @@ function ask(cwd, env, { binary: cli, model, effort }, prompt, timeout) {
       else chunks.push(chunk);
     });
     child.on("close", (code) => {
-      clearTimeout(timer);
       if (!failure && code !== 0) failure = new PanelError("PROVIDER_ERROR", cli + " returned no valid response");
       if (!failure) {
         const output = Buffer.concat(chunks).toString("utf8");
         const result = cli === "agy" ? agyAnswer(output) : { answer: output, reportedModel: null };
-        if (result?.answer.trim()) return resolve(result);
+        if (result?.answer.trim()) return settle(resolve, result);
         failure = new PanelError("INVALID_RESPONSE", cli + " returned no valid response");
       }
-      failure.diagnostic = diagnostic(stderr, truncated);
-      reject(failure);
+      rejectFailure(failure);
     });
   });
 }
@@ -417,7 +424,11 @@ async function run(receipt) {
       throw new PanelError("MODEL_MISMATCH", "provider reported a different model");
     return { answer };
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      receipt.cleanupFailed = true;
+    }
   }
 }
 
@@ -433,6 +444,9 @@ try {
   receipt.diagnostic = error.diagnostic ?? null;
   if (!structured) console.error([error.message, receipt.diagnostic].filter(Boolean).join("\n"));
   process.exitCode = 1;
+}
+if (!structured && receipt.cleanupFailed) {
+  process.stderr.write("warning: failed to remove temporary snapshot\n");
 }
 if (structured) {
   receipt.durationMs = Math.round(performance.now() - started);

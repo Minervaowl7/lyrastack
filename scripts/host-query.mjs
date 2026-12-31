@@ -1,10 +1,10 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { invocation, resolveBinary } from "./provider-registry.mjs";
+import { invocation, killProcessTree, resolveBinary } from "./provider-registry.mjs";
 
 async function withHost(binary, { cwd, env } = {}, query) {
   const executable = resolveBinary(binary, process.platform, { pathEnv: env?.PATH ?? env?.Path });
@@ -73,20 +73,30 @@ async function withHost(binary, { cwd, env } = {}, query) {
     child.stdin.destroy();
     child.stdout.destroy();
     child.stderr.destroy();
-    if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise((resolve) => child.once("exit", resolve));
-      if (process.platform === "win32") {
-        spawnSync(path.join(process.env.SystemRoot, "System32", "taskkill.exe"),
-          ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true, timeout: 5000, stdio: "ignore" });
-        child.kill();
-      } else {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
+    if (child.pid !== undefined) {
+      if (child.exitCode === null && child.signalCode === null) {
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            child.off("exit", finish);
+            resolve();
+          };
+          const timer = setTimeout(() => {
+            child.off("exit", finish);
+            child.unref?.();
+            finish();
+          }, 1000);
+          timer.unref();
+          child.once("exit", finish);
+          killProcessTree(child, { timeout: 1000 });
+          if (child.exitCode !== null || child.signalCode !== null) finish();
+        });
+      } else if (process.platform !== "win32") {
+        killProcessTree(child, { timeout: 1000 });
       }
-      await exited;
     }
   }
 }

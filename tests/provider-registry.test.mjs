@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  builtins, getDefaultPanelProviders, getProviders, invocation, mergeProviders, resolveBinary, validateProviders,
+  builtins, getDefaultPanelProviders, getProviders, invocation, killProcessTree, mergeProviders, resolveBinary,
+  validateProviders,
 } from "../scripts/provider-registry.mjs";
 
 function fixture(t) {
@@ -183,4 +184,188 @@ test("Windows watch-pr passes options to Bun from an unrelated working directory
     cwd: dir, env: { ...process.env, PATH: [dir, path.dirname(watcher)].join(";") }, encoding: "utf8",
   });
   assert.equal(result.trim(), "runner.ts --help");
+});
+
+test("killProcessTree validates Windows roots, falls back to WINDIR, and handles taskkill failures", () => {
+  const spawnCalls = [];
+  const childKills = [];
+  const child = { pid: 4242, kill: (signal) => childKills.push(signal) };
+  const spawnSyncImpl = (...args) => spawnCalls.push(args);
+
+  killProcessTree(child, { platform: "win32", env: { SystemRoot: "C:\\Windows" }, spawnSyncImpl });
+  assert.equal(spawnCalls.length, 1);
+  assert.equal(spawnCalls[0][0], path.win32.join("C:\\Windows", "System32", "taskkill.exe"));
+  assert.deepEqual(spawnCalls[0][1], ["/pid", "4242", "/t", "/f"]);
+  assert.deepEqual(spawnCalls[0][2], { windowsHide: true, timeout: 5000, stdio: "ignore" });
+  assert.deepEqual(childKills, [undefined]);
+
+  for (const timeout of [500, 1000]) {
+    spawnCalls.length = 0;
+    childKills.length = 0;
+    killProcessTree(child, { platform: "win32", env: { SystemRoot: "C:\\Windows" }, spawnSyncImpl, timeout });
+    assert.equal(spawnCalls.length, 1);
+    assert.deepEqual(spawnCalls[0][2], { windowsHide: true, timeout, stdio: "ignore" });
+    assert.deepEqual(childKills, [undefined]);
+  }
+
+  for (const env of [
+    { SystemRoot: "   ", WINDIR: "D:\\Win" },
+    { SystemRoot: ".", WINDIR: "D:\\Win" },
+    { SystemRoot: "\\\\attacker\\share", WINDIR: "D:\\Win" },
+  ]) {
+    spawnCalls.length = 0;
+    childKills.length = 0;
+    killProcessTree(child, { platform: "win32", env, spawnSyncImpl });
+    assert.equal(spawnCalls.length, 1);
+    assert.equal(spawnCalls[0][0], path.win32.join("D:\\Win", "System32", "taskkill.exe"));
+    assert.deepEqual(childKills, [undefined]);
+  }
+
+  for (const env of [
+    {},
+    { WINDIR: "." },
+    { WINDIR: "C:Windows" },
+    { WINDIR: "\\\\attacker\\share" },
+    { SystemRoot: "C:\\Windows\\..\\evil" },
+  ]) {
+    spawnCalls.length = 0;
+    childKills.length = 0;
+    killProcessTree(child, { platform: "win32", env, spawnSyncImpl });
+    assert.equal(spawnCalls.length, 0);
+    assert.deepEqual(childKills, [undefined]);
+  }
+
+  childKills.length = 0;
+  killProcessTree(child, {
+    platform: "win32",
+    env: { SystemRoot: "C:\\Windows" },
+    spawnSyncImpl: () => {
+      throw Object.assign(new Error("missing taskkill"), { code: "ENOENT" });
+    },
+  });
+  assert.deepEqual(childKills, [undefined]);
+
+  for (const pid of [0, -5, 1.5, undefined]) {
+    spawnCalls.length = 0;
+    childKills.length = 0;
+    killProcessTree({ pid, kill: (signal) => childKills.push(signal) }, {
+      platform: "win32",
+      env: { SystemRoot: "C:\\Windows" },
+      spawnSyncImpl,
+    });
+    assert.equal(spawnCalls.length, 0);
+    assert.deepEqual(childKills, [undefined]);
+  }
+});
+
+test("killProcessTree signals POSIX process groups, guards PID 1 and invalid PIDs, and falls back on ESRCH", () => {
+  const killCalls = [];
+  const childKills = [];
+  const child = { pid: 5150, kill: (signal) => childKills.push(signal) };
+  const killImpl = (pid, signal) => killCalls.push([pid, signal]);
+
+  killProcessTree(child, { platform: "linux", killImpl });
+  assert.deepEqual(killCalls, [[-5150, "SIGKILL"]]);
+  assert.deepEqual(childKills, []);
+
+  killCalls.length = 0;
+  childKills.length = 0;
+  killProcessTree(child, {
+    platform: "darwin",
+    killImpl: (pid, signal) => {
+      killCalls.push([pid, signal]);
+      throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+    },
+  });
+  assert.deepEqual(killCalls, [[-5150, "SIGKILL"]]);
+  assert.deepEqual(childKills, ["SIGKILL"]);
+
+  killCalls.length = 0;
+  childKills.length = 0;
+  killProcessTree({ pid: 1, kill: (signal) => childKills.push(signal) }, { platform: "linux", killImpl });
+  assert.equal(killCalls.length, 0);
+  assert.deepEqual(childKills, ["SIGKILL"]);
+
+  for (const pid of [0, -5, 1.5, undefined]) {
+    killCalls.length = 0;
+    childKills.length = 0;
+    killProcessTree({ pid, kill: (signal) => childKills.push(signal) }, { platform: "linux", killImpl });
+    assert.equal(killCalls.length, 0);
+    assert.deepEqual(childKills, [undefined]);
+  }
+});
+
+test("killProcessTree skips exited Windows PIDs while still signaling POSIX process groups", () => {
+  for (const exited of [
+    { pid: 42, exitCode: 0 },
+    { pid: 42, signalCode: "SIGTERM" },
+    { pid: 0, exitCode: 0 },
+  ]) {
+    const spawnCalls = [];
+    const childKills = [];
+    killProcessTree(
+      { ...exited, kill: (signal) => childKills.push(signal) },
+      {
+        platform: "win32",
+        env: { SystemRoot: "C:\\Windows" },
+        spawnSyncImpl: (...args) => spawnCalls.push(args),
+      },
+    );
+    assert.equal(spawnCalls.length, 0);
+    assert.equal(childKills.length, 0);
+  }
+
+  for (const platform of ["linux", "darwin"]) {
+    for (const exited of [
+      { pid: 42, exitCode: 0 },
+      { pid: 42, signalCode: "SIGTERM" },
+    ]) {
+      const killCalls = [];
+      const childKills = [];
+      killProcessTree(
+        { ...exited, kill: (signal) => childKills.push(signal) },
+        {
+          platform,
+          killImpl: (pid, signal) => killCalls.push([pid, signal]),
+        },
+      );
+      assert.deepEqual(killCalls, [[-42, "SIGKILL"]]);
+      assert.deepEqual(childKills, []);
+
+      killCalls.length = 0;
+      childKills.length = 0;
+      killProcessTree(
+        { ...exited, kill: (signal) => childKills.push(signal) },
+        {
+          platform,
+          killImpl: (pid, signal) => {
+            killCalls.push([pid, signal]);
+            throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+          },
+        },
+      );
+      assert.deepEqual(killCalls, [[-42, "SIGKILL"]]);
+      assert.deepEqual(childKills, []);
+    }
+
+    for (const exited of [
+      { pid: 1, exitCode: 0 },
+      { pid: 1, signalCode: "SIGTERM" },
+      { pid: 0, exitCode: 0 },
+    ]) {
+      const killCalls = [];
+      const childKills = [];
+      killProcessTree(
+        { ...exited, kill: (signal) => childKills.push(signal) },
+        {
+          platform,
+          killImpl: (pid, signal) => killCalls.push([pid, signal]),
+        },
+      );
+      assert.equal(killCalls.length, 0);
+      assert.equal(childKills.length, 0);
+    }
+  }
+  assert.doesNotThrow(() => killProcessTree(null));
+  assert.doesNotThrow(() => killProcessTree(undefined));
 });
