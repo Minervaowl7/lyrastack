@@ -24,7 +24,7 @@ codex plugin list --json
 
 ```powershell
 $configHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.4.0'
+$installed = Join-Path $configHome 'plugins/cache/lyrastack-local/lyrastack/0.5.0'
 node "$installed/scripts/doctor.mjs" --hooks
 ```
 
@@ -42,7 +42,9 @@ node "$installed/scripts/doctor.mjs" --hooks
 | native | 用户选择强、快两个模型 | 无 |
 | agystack | 沿用强、快分工 | 保留 Kimi 双席和 Crew X，加入 Neon 和 Helium |
 
-预算从小到大对应 medium、high、xhigh、max。下表按大预算展示。具体组合须经当前宿主目录验证。若模型不支持某档，用户可显式修改。缺少模型目录时可选择 portable。
+原生工作流的 small、medium、large 三档预算上限依次为 medium、high、xhigh，默认 large。下表按默认预算展示。继承席位和外部模型沿用各自设置。缺少宿主模型目录时可选择 portable。
+
+只有明确选择 `unlimited` 才会启用更高的预设上限。此时 `hillclimb` 和 `hardest tasks` 最高可用 persistent，其他原生工作流最高可用 ultra，具体取决于宿主目录。命名代理单独设置，选择 unlimited 时请求 max。手写配置用 `--file` 指定每个席位的档位，不与 `--budget` 混用。
 
 | 角色键 | agystack 预设 |
 | --- | --- |
@@ -51,13 +53,13 @@ node "$installed/scripts/doctor.mjs" --hooks
 | perf-issue | 强 xhigh |
 | hillclimb | 强 xhigh |
 | judgment and prose | 强 high |
-| hardest tasks | 强 xhigh |
+| hardest tasks | 强 xhigh，仅在点名该角色时使用 |
 | swarm workers | 快 medium |
 | arena runners | 强 xhigh、强 high、快 high、Kimi Pro、Kimi Flash Max、Neon、Helium |
 | arena cross-judge pool | Crew X、Kimi Pro、Kimi Flash Max、Neon、Helium、强 xhigh、快 high |
 | interrogate reviewers | 强 xhigh、快 high、Crew X、Kimi Pro、Kimi Flash Max、Neon、Helium |
 
-评委池按顺序只选一名可确认与父代理不同家族的评委。父代理家族不可见时跳过独立评审，交由父代理选择并披露缺口。执行者可以并行产生多份候选。配置只表达请求，实际派发由技能和宿主完成。
+路由先按家族筛选交叉评委。采纳独立评审前，还要核对实际服务的模型，并确认评委与父代理来自不同厂商。证据不足时由父代理选择并披露缺口。同一个模型可以并行产生多份候选，统计模型多样性时只算一次。
 
 只有用户层能定义 `providers`。改变内置通道的 `kind`、`binary` 或 `model` 会清除继承的家族。确认新绑定所属家族后，可在用户配置中填写 `family`，或向 `resolve` 传入受信任的 `--families <文件>`。缺少证据时跳过该评委，不从模型名猜测。
 
