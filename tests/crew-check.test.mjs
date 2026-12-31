@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,8 +7,10 @@ import test from "node:test";
 import { checkCrew } from "../scripts/crew-check.mjs";
 
 function fixture(t, scenario) {
-  const repo = mkdtempSync(path.join(tmpdir(), "crew mock "));
-  t.after(() => rmSync(repo, { recursive: true, force: true, maxRetries: 4 }));
+  const root = mkdtempSync(path.join(tmpdir(), "crew mock "));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 4 }));
+  const repo = path.join(root, "dsh-crew-x");
+  mkdirSync(repo);
   mkdirSync(path.join(repo, "scripts"));
   mkdirSync(path.join(repo, "lib"));
   const server = path.join(repo, "lib", "server.mjs");
@@ -25,7 +28,7 @@ function fixture(t, scenario) {
     const mode=process.argv[2]??${JSON.stringify(scenario)};
     const job="hub-1-aaaa";
     const hub="http://127.0.0.1:31234";
-    const watcher=path.resolve("scripts/dsh-watch.mjs");
+    const watcher=path.resolve(import.meta.dirname,"../scripts/dsh-watch.mjs");
     const flash={provider:"system",model:"flash-test"};
     for await (const line of createInterface({input:process.stdin})){
       const {method,id,params}=JSON.parse(line);
@@ -38,9 +41,9 @@ function fixture(t, scenario) {
       if(name==="dsh_worker_config"){
         if(mode==="timeout")continue;
         if(mode==="restore-error" && args.hub_target==="auto"){reply({isError:true});continue;}
-        answer({enabled:true,max_permission:process.env.DSH_CREW_MAX_PERMISSION,
+        answer({enabled:true,max_permission:mode==="bad-config"?"workspace-write":process.env.DSH_CREW_MAX_PERMISSION,
           default_tier:"flash",tier_policy:"auto",allowed_bindings:[flash],bindings:{flash},
-          hub_url:"http://127.0.0.1:29999",hub_reachable:mode==="warm" || existsSync("online"),
+          hub_url:"http://127.0.0.1:29999",hub_reachable:mode==="warm" || mode==="panel" || existsSync("online"),
           hub_auto_start:mode!=="disabled",hub_target:args.hub_target??(mode==="desktop"?"desktop":"auto"),
           active_hub_kind:"desktop"});
       } else if(name==="dsh_swarm_worker"){
@@ -60,7 +63,8 @@ function fixture(t, scenario) {
         answer({ok:true,id:job,job_ids:[job],hub_url:hub,hub_target:existsSync("online")?"desktop":"web-managed",
           watch_cmd:commands[mode]??cmd});
       } else if(name==="dsh_worker_result" && args.job_id===job && existsSync("watch")){
-        answer({id:job,status:"done",permission:"read-only",model:"flash-runtime",effort:"high",result:"ok"});
+        answer({id:job,status:"done",permission:mode==="bad-result"?"workspace-write":"read-only",
+          model:mode==="panel"?flash.model:"flash-runtime",effort:"high",result:mode==="panel"?"[2,5]":"ok"});
       } else reply({isError:true});
     }
 `,
@@ -72,6 +76,56 @@ const events = (repo) =>
     .trim()
     .split("\n")
     .map((s) => JSON.parse(s));
+
+function panel(t) {
+  const { repo, server } = fixture(t, "panel");
+  mkdirSync(path.join(repo, ".lyrastack"));
+  writeFileSync(path.join(repo, ".lyrastack/config.json"), JSON.stringify({
+    version: 1, roles: { "interrogate reviewers": ["dsh-crew-x"] },
+  }));
+  const host = path.join(repo, "host.mjs");
+  writeFileSync(host, "#!/usr/bin/env node\nconsole.log(process.env.REGISTRATION);\n", { mode: 0o755 });
+  const bin = process.platform === "win32" ? path.join(repo, "host.cmd") : host;
+  if (bin !== host) writeFileSync(bin, 'node "%dp0%\\host.mjs" %*');
+  const script = path.resolve(import.meta.dirname, "../scripts/check-panel.mjs");
+  return (overrides, enabled = true) => {
+    const transport = { type: "stdio", command: "node", args: [server], ...overrides };
+    const result = spawnSync(process.execPath, [script, "--only", "dsh-crew-x", "--live", "--codex", bin], {
+      cwd: repo, encoding: "utf8",
+      env: { ...process.env, HOME: repo, USERPROFILE: repo, DSH_CREW_MAX_PERMISSION: "workspace-write",
+        REGISTRATION: JSON.stringify({ enabled, transport }) },
+    });
+    assert.ok(result.stdout, result.stderr);
+    return JSON.parse(result.stdout).results[0];
+  };
+}
+
+test("live Crew probe forces read-only regardless of the shared registration permission", (t) => {
+  const run = panel(t);
+  for (const env of [undefined, { DSH_CREW_MAX_PERMISSION: "workspace-write" }]) {
+    const row = run({ env });
+    assert.equal(row.status, "ok", row.code);
+  }
+});
+
+test("live Crew probe requires an enabled stdio Node registration with one absolute server path", (t) => {
+  const run = panel(t);
+  const env = { DSH_CREW_MAX_PERMISSION: "read-only" };
+  assert.equal(run({ env }, "false").code, "CREW_REGISTRATION");
+  for (const invalid of [{ type: "http" }, { command: "sh" }, { args: [null] },
+    { args: ["./dsh-crew-x/lib/server.mjs"] }, { args: [process.execPath] }]) {
+    assert.equal(run({ env, ...invalid }).code, "CREW_REGISTRATION");
+  }
+});
+
+test("desktop checks refuse writable configurations and job results", async (t) => {
+  for (const [mode, code] of [["bad-config", "CREW_DESKTOP_DISABLED"], ["bad-result", "CREW_NO_RESULT"]]) {
+    const options = fixture(t, mode);
+    writeFileSync(path.join(options.repo, "online"), "yes");
+    await assert.rejects(checkCrew({ ...options, desktopOnly: true }), { code });
+    if (mode === "bad-config") assert.deepEqual(events(options.repo).map((c) => c.name), ["dsh_worker_config"]);
+  }
+});
 
 test("managed cold start keeps session changes local, pins the accepted hub and reports runtime evidence", async (t) => {
   const options = fixture(t, "cold");
