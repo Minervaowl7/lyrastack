@@ -43,7 +43,7 @@ Only an authorized `--live` probe sends the synthetic question. It checks native
 
 A `mismatch` fails with `MODEL_MISMATCH` even for a correct answer. The probe still grades a native answer it received. When an external CLI withholds the answer because the model differs, the probe records `answerStatus: withheld` and skips grading. A timeout or missing reply leaves `answerStatus: unavailable`.
 
-Changing a built-in provider's kind, binary or model clears its inherited family. A cross-family judge requires a verified family for both the parent and the candidate. Supply the changed provider's family through user settings or a trusted `--families` map.
+Changing a built-in provider's kind, binary or model clears its inherited family. Supply the changed provider's family through user settings or a trusted `--families` map. Routing filters judge candidates by family. Before counting a second opinion, verify that the served models come from different vendors and received the same brief. If evidence is missing, report the gap and let the parent decide.
 
 `scripts/provider-registry.mjs` defines providers and resolves executables, including Windows shims. Kimi and Agy use `scripts/panel-cli.mjs`. Its disposable checkout includes staged, unstaged and non-ignored untracked changes. Use `--committed-only` for detached HEAD alone. Plain directories and unborn repositories support only bounded copies. A temporary copy gives neither driver OS isolation. Both can access saved credentials.
 
@@ -60,6 +60,8 @@ Check that `scope.mode` is `branch-diff`. Compare `base`, `mergeBase`, `head`, `
 ## Delegation and shared filesystems
 
 The parent request controls authority. Delegation can narrow work but cannot add repositories, external destinations, credentials, destructive actions, or lifecycle objects.
+
+Start a fresh delegate for a fix, retry or follow-up. Resume the previous worker only when work depends on state that would be costly to transfer. Keep independent review separate from implementation.
 
 Codex agents may share a filesystem. Writable fan-out requires exclusive paths, separate worktrees, or separate output directories. Otherwise the parent runs serially. The parent integrates results and runs authoritative checks. A child report is evidence, not completion.
 

@@ -26,7 +26,7 @@ The N candidates will receive the same prompt, so the prompt is the contract. Ge
 
 1. State the artifact each candidate is producing.
 2. Derive the rubric. State what success looks like for *this* task, then turn it into 3-6 concrete gradeable criteria. Concrete: `Adds a --dry-run flag that skips writes`. Vague: `code is correct`. The rubric is the picker's tool in Phase D; candidates only see the task.
-3. Resolve `arena runners` through the runtime contract unless the calling skill supplies its own runner role. Use one candidate per configured seat in order. With no configuration, try the judgment, instruction-following, fast and alternate-family judgment profiles where available. If fewer than two default seats are available, use independent inherited agents and disclose reduced diversity. Honor an explicit single seat. Never retry a rejected pair.
+3. Resolve `arena runners` or the caller’s runner role through the runtime contract. Honor one candidate per configured seat in order, even a single seat. With no configuration, try available judgment, instruction-following, fast and alternate-family profiles. If fewer than two defaults are available, use separate inherited agents and disclose reduced coverage. Count repeated seats on the same model once for model diversity. Never retry a rejected pair.
 4. Assign output paths. Each candidate writes to its own location (a git worktree where possible, otherwise `arena-<slug>/candidate-<n>/` under the OS temporary directory). N candidates writing to the same path is shared mutable state and fails the **separate-before-serializing-shared-state** principle skill test.
 
 ## Phase B: Fan out
@@ -39,9 +39,9 @@ If a candidate fails to produce output, proceed with N-1 and note the dropout in
 
 ## Phase C: Cross-judge
 
-After Phase B, resolve `arena cross-judge pool` separately. Choose one independent read-only judge in preference order. Require evidence that its family differs from the observed parent family. A requested profile is not evidence of the served family. `auto` and `inherit-parent` never qualify. Skip unknown families. If the parent family is unknown, say the family check could not run. If no eligible judge runs, skip this lane, report the gap and have the parent pick alone.
+After Phase B, resolve `arena cross-judge pool` separately. Choose one independent read-only judge in preference order from a different family and vendor than the parent. A requested profile is not evidence of the served family. `auto` and `inherit-parent` never qualify. Skip unknown families. If the parent family is unknown, say the family check could not run. With no eligible judge, skip this lane, report the gap and have the parent pick alone.
 
-The judge sees the rubric and completed candidates by path label, scores each criterion, and recommends a base with rationale. It runs alongside the parent's reading, never while candidates are writing. Before counting its verdict, check the served model against the trusted family evidence. Reject conflicting reports. If the only evidence is a configured seat or launch argument, mark the judge unverified and have the parent decide alone.
+While the parent reads, the judge scores completed candidates by path label on each criterion and explains its pick. Check the served model against trusted family and vendor evidence. With missing or conflicting proof, mark the judge unverified, report the gap and have the parent decide alone.
 
 ## Phase D: Pick a base
 

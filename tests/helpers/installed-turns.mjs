@@ -8,7 +8,7 @@ import { invocation } from "../../scripts/provider-registry.mjs";
 
 export async function exerciseTurns({ cwd, env, cli, installedRoot, userHome, codexHome }) {
   const calls = [];
-  let omittedVerification = false;
+  let sentPlaceholder = false;
   const server = createServer(async (request, response) => {
     if (request.method !== "POST" || !request.url.endsWith("/responses")) {
       response.writeHead(404).end();
@@ -34,10 +34,10 @@ export async function exerciseTurns({ cwd, env, cli, installedRoot, userHome, co
         arguments: JSON.stringify({ targets: [JSON.parse(last.output).agent_id], timeout_ms: 30000 }),
       };
     } else {
-      let text = "Verification: fixture checked.";
-      if (waited && !omittedVerification) {
-        text = "Done.";
-        omittedVerification = true;
+      let text = "## 验证\n\n已检查测试样例。";
+      if (waited && !sentPlaceholder) {
+        text = "Verification: TODO";
+        sentPlaceholder = true;
       }
       if (body.text?.format?.type === "json_schema") text = '{"inputs":[2,5]}';
       item = { type: "message", id: "msg_" + calls.length, role: "assistant", status: "completed",
@@ -56,11 +56,8 @@ export async function exerciseTurns({ cwd, env, cli, installedRoot, userHome, co
   try {
     const agents = path.join(codexHome, "agents");
     await fs.mkdir(agents, { recursive: true });
-    await fs.writeFile(path.join(agents, "lyrastack-poteto-agent.toml"), [
-      'name = "lyrastack-poteto-agent"',
-      'description = "Isolated test agent"',
-      'developer_instructions = "Read-only fixture."',
-    ].join("\n"));
+    const name = "lyrastack-poteto-agent.toml";
+    await fs.copyFile(path.join(userHome, ".codex/agents", name), path.join(agents, name));
     const config = path.join(codexHome, "config.toml");
     const settings = await fs.readFile(config, "utf8");
     await fs.writeFile(config, [
@@ -101,8 +98,9 @@ export async function exerciseTurns({ cwd, env, cli, installedRoot, userHome, co
     assert.ok(calls[0].input.some(entry => entry.role === "developer" && text(entry).startsWith("Poteto sticky receipt:")));
     assert.ok(first.some(item => item.tool === "spawn_agent" && item.status === "completed"));
     assert.ok(calls.some(call => call.input.some(entry => text(entry).startsWith("# Poteto agent prompt"))));
-    assert.ok(first.some(item => item.type === "hook_prompt"));
-    await turn("Continue fixture B");
+    assert.equal(first.filter(item => item.type === "hook_prompt").length, 1);
+    const resumed = await turn("Continue fixture B");
+    assert.ok(!resumed.some(item => item.type === "hook_prompt"));
     assert.ok(text(calls.at(-1).input.at(-1)).startsWith("Poteto Mode is active for this session."));
     await turn("disable $poteto-mode");
     assert.equal(text(calls.at(-1).input.at(-1)), "disable $poteto-mode");

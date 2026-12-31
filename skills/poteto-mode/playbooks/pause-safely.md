@@ -1,12 +1,9 @@
-Delegation, lifecycle, isolation, history, and capability fallbacks follow `../references/codex-agent-runtime.md`.
-
 ### Pause safely
 
-**You own a clean stop. Leave a checkpoint a cold-start agent can resume from.** For "pause safely", "I need to go offline", "restart Codex", or "board my flight", and when context is about to compact or summarize. This is explicit only. On "keep going", "going to bed, keep going", or "don't stop", do not pause. Those mean continue, and Autonomous run already checkpoints per iteration.
+Follow the [runtime contract](../references/codex-agent-runtime.md). Pause on an explicit request. Before compaction or a long unattended run, checkpoint without stopping unless the user asked to pause.
 
-1. Stop at a safe boundary. Finish the current atomic step or back out of it. Start nothing new, and cancel any nested subagents.
-2. Don't cross an irreversible line to pause. No PR and no push unless you already had one out.
-3. Make the work durable. Commit uncommitted edits as one clear `wip:` commit on the current branch so nothing is lost. If the tree is broken, say so in the commit body in one line.
-4. Write the resume note off-context. Capture intent, what you were doing, progress and what's verified, current state, next steps, key files, and gotchas. For the compaction trigger write it to `<slug>-resume.md` in a private temporary directory, because the in-context plan won't survive summarization. If a show-me-your-work trail exists, point at it instead of duplicating it.
+1. Stop starting new work. Bring this task's writers to a safe boundary. Confirm they stopped and inspect partial outputs. Report any writer whose state remains uncertain.
+2. Preserve the working tree and index, including other people's staged, untracked and ignored files. A pause grants no permission to commit, push or open a PR. If the user authorized a checkpoint commit, include only verified task-owned changes. When edits overlap or ownership is unclear, leave them in place.
+3. Leave a resume note in a private temporary directory or link an existing work trail. Record intent, branch and head, changed paths, completed checks and gaps, outstanding work and the first step on resume. Omit secrets and unrelated content.
 
-**Reply:** where you are in the loop, what's on disk versus still in your head (paths, no diff dumps), the commits you made and whether the tree is clean, and the first action on resume. This is a pause, not a final report. Resume is the Session pickup playbook reading this note.
+**Reply:** give the checkpoint location, what is on disk, what remains unsaved and the next action for [Session pickup](session-pickup.md).

@@ -81,8 +81,8 @@ $setup-pstack uninstall the project profiles.
 
 Upgrade and uninstall touch only receipted files whose current hashes still match. A changed or relocated file produces `review-required` and remains untouched.
 
-Next: [Route work through `$poteto-mode`](./02-poteto-mode.md).
-
-For a requested reasoning budget, setup offers unlimited (`max`), large (`xhigh`), medium (`high`), and small (`medium`). It validates each model and effort separately. A written profile does not prove which model served a later agent.
+New profiles inherit the parent model by default. For a requested budget, choose small (`medium`), medium (`high`) or large (`xhigh`). Only an explicit unlimited request selects `max` for a named profile. [Workflow budgets](../../skills/setup-pstack/references/workflows.md) apply separately. Setup checks each pair against the host catalog. The profile records a request and cannot identify the model that served a later agent.
 
 The plugin does not require custom profiles. With no verified profile, roles inherit the parent model. Invoke `$poteto-help` if you want help selecting a budget or deciding whether profile setup is useful.
+
+Next: [Route work through `$poteto-mode`](./02-poteto-mode.md).

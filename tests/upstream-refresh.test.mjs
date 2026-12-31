@@ -8,12 +8,33 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("the plan template includes verification and the audit cadence", async () => {
-  const playbook = await fs.readFile(path.join(root, "skills/poteto-mode/playbooks/multi-phase-plan.md"), "utf8");
-  const plan = playbook.split(/````markdown\r?\n/)[1].split(/\r?\n````/)[0];
-  assert.match(plan, /configured fast profile/);
-  assert.match(plan, /hourly audit/);
-  assert.match(plan, /unit, live, and perf boxes/);
+const playbook = (name) => fs.readFile(path.join(root, "skills/poteto-mode/playbooks", name + ".md"), "utf8");
+
+test("planning stops before execution and does not prescribe a fixed swarm or schedule", async () => {
+  const plan = await playbook("multi-phase-plan");
+  assert.match(plan, /do not implement/i);
+  assert.match(plan, /unit, live, and perf/i);
+  assert.match(plan, /interaction.*review.*before merge/i);
+  assert.doesNotMatch(plan, /\b(?:ten|10) (?:live )?lanes\b|\bLane 10\b|\bhourly audit\b/i);
+});
+
+test("PR preparation isolates writers without discarding local edits", async () => {
+  const pr = await playbook("opening-a-pr");
+  assert.match(pr, /worktree/i);
+  assert.match(pr, /draft: false/);
+  assert.doesNotMatch(pr, /\bgit\s+reset\s+--hard\b/);
+});
+
+test("Babysit uses one-shot status for checks and preserves the queue on rearm", async () => {
+  const babysit = await playbook("babysit");
+  assert.match(babysit, /`check`.*--status-only/);
+  assert.match(babysit, /--queued-stack --stack-prs/);
+  assert.match(babysit, /WAITING.*merge-queue/);
+  for (const launcher of ["watch-pr", "watch-pr.cmd"]) {
+    const file = `scripts/watch-pr/${launcher}`;
+    assert.ok(babysit.replaceAll("\\", "/").includes("`" + file + "`"));
+    await fs.access(path.join(root, "skills/poteto-mode", file));
+  }
 });
 
 const windows = process.platform === "win32";

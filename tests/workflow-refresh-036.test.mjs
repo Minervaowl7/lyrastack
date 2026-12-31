@@ -31,6 +31,14 @@ test("Poteto workers receive scope, isolation and verification instructions", as
   assert.match(principles, /verifies it at the current revision/);
 });
 
+test("delegation separates fresh attempts, stateful handoffs and independent review", async () => {
+  const contract = await source("poteto-mode/references/codex-agent-runtime.md");
+  assert.match(contract, /fresh [^.\n]*fix round[^.\n]*retr(?:y|ies)[^.\n]*follow-up/i);
+  assert.match(contract, /resume only [^.\n]*uncommitted [^.\n]*running process/i);
+  assert.match(contract, /independent review[^.\n]*author/i);
+  assert.match(contract, /same brief[^.\n]*different vendor/i);
+});
+
 test("arena cannot silently claim an inherited or unobservable cross-family judge", async () => {
   const text = await source("arena/SKILL.md");
   assert.match(text, /`auto` and `inherit-parent` never qualify/);
@@ -38,6 +46,8 @@ test("arena cannot silently claim an inherited or unobservable cross-family judg
   assert.match(text, /skip this lane/);
   assert.match(text, /family check could not run/);
   assert.match(text, /Never retry a rejected pair/);
+  assert.match(text, /same model[^.\n]*diversity/i);
+  assert.match(text, /vendor/);
 });
 
 test("autopilot hands off dependent stacks without turning every queue into a stack", async () => {

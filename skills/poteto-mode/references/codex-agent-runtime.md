@@ -32,7 +32,9 @@ For a local review, choose one supported target with `codex review --base <branc
 
 ## Select a role and declare its fallback
 
-Use a named custom agent profile when it is installed and appropriate. Otherwise create a generic agent with the owning skill's portable persona reference included in its prompt. A missing profile never changes the task's safety boundary. Model and reasoning effort are separate runtime values. When a workflow role is absent, inherit the parent unless an authorized, observable profile supplies a validated pair. If the served model is not observable, label it unverified rather than claiming diversity.
+Use the installed profile or give a generic agent the owning skill’s portable prompt. Keep the same authority. For an absent role, inherit the parent unless an authorized profile supplies a validated model and effort. Label unobservable models unverified.
+
+An independent reviewer cannot be the author. A second opinion needs the same brief and a different vendor. Verify both served models and vendors before counting it. Family labels alone cannot prove vendor diversity. Report a missing opinion and apply the declared fallback.
 
 Before dispatch, choose one fallback:
 
@@ -47,17 +49,19 @@ If subagents are unavailable or capacity is exhausted, queue bounded work or use
 
 Codex agents may share a filesystem. Read-only exploration can share a checkout. Writable parallelism requires one of these before dispatch:
 
-1. exclusive, non-overlapping file or module ownership;
-2. a separate git worktree or branch managed by the parent; or
+1. exclusive, non-overlapping file or module ownership,
+2. a separate git worktree managed by the parent, or
 3. a separate output directory for disposable candidates.
 
 If none is available, refuse writable fan-out and run serially. Each brief names owned paths, forbidden paths, expected output, verification, and the fact that other actors may be editing the repository. Children must not revert unrelated changes. The parent owns integration, authoritative tests, commits, pushes, and the final report unless the user explicitly assigns those actions elsewhere.
 
 ## Dispatch, wait, steer, cancel, and retry
 
-Send a bounded prompt with the goal, evidence, ownership, stop condition, and required report. Start independent work together only after proving isolation. Wait through the supported agent wait surface. Do not poll by sleeping in a shell and do not restart an idle worker merely to inspect it.
+Start a fresh delegate for each fix round, retry, follow-up or new queue item. For a handoff, include the original brief, later directives, branch and prior evidence. Resume only when the work needs state costly to transfer, such as uncommitted edits or a running process.
 
-Steer an active child with a concise correction when the runtime supports steering. If steering is unavailable, allow safe bounded work to finish or cancel unsafe work. Cancellation is a request, not proof that writes stopped. Inspect the actual tree and partial outputs afterward. A child interruption permits at most one bounded retry with a fresh consolidated brief after reconciling partial state. Repeated interruption yields a labeled partial result or visible blocker.
+Give the goal, evidence, ownership, stop condition and expected report. Dispatch independent work together after proving isolation. Use the agent wait tool. Never poll with shell sleeps or restart idle workers to inspect them.
+
+Steer active work when supported. Otherwise let safe work finish or cancel unsafe work. After interruption or cancellation, confirm writes stopped and reconcile partial outputs against the tree before one bounded retry with a fresh consolidated brief. Report repeated interruption as partial or blocked.
 
 Treat child summaries as evidence, not completion. Inspect changed files and outputs, detect semantic collisions, and run the authoritative check in the parent. Aggregate disagreements and missing lanes. Never present a partial result as full coverage.
 

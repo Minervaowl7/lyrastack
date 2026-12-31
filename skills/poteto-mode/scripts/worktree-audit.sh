@@ -5,6 +5,7 @@
 #
 # Usage: worktree-audit.sh [repo-path]   (defaults to the current repo)
 set -euo pipefail
+export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
 
 repo_arg="${1:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
 if [ -z "$repo_arg" ]; then
@@ -17,12 +18,6 @@ repo=$(git -C "$repo_arg" rev-parse --show-toplevel 2>/dev/null) || {
 }
 repo=$(cd "$repo" && pwd -P)
 
-main_wt=$(git -C "$repo" worktree list --porcelain | sed -n 's/^worktree //p' | head -1)
-if [ -z "$main_wt" ]; then
-	printf 'git reported no main worktree for %s\n' "$repo" >&2
-	exit 1
-fi
-
 default_ref=$(git -C "$repo" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null || true)
 if [ -z "$default_ref" ]; then
 	for candidate in refs/remotes/origin/main refs/remotes/origin/master; do
@@ -32,11 +27,7 @@ if [ -z "$default_ref" ]; then
 		fi
 	done
 fi
-if [ -n "$default_ref" ]; then
-	default_branch=${default_ref#refs/remotes/origin/}
-	git -C "$repo" fetch origin "$default_branch" --quiet 2>/dev/null || \
-		printf 'warn: could not refresh origin/%s; merged evidence may be stale\n' "$default_branch" >&2
-else
+if [ -z "$default_ref" ]; then
 	printf 'warn: no origin default branch; merged evidence is unknown\n' >&2
 fi
 
@@ -52,8 +43,19 @@ fi
 now=$(date +%s)
 printf "SIZE\tAGE\tMERGED\tDIRTY\tREMOTE\tPR\tLAST_TASK_USE\tBUCKET\tWORKTREE\n"
 
-git -C "$repo" worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r wt; do
+main_wt=
+git -C "$repo" worktree list --porcelain -z | while IFS= read -r -d '' field; do
+	case "$field" in
+		"worktree "*) wt=${field#worktree }; locked=no; main_wt=${main_wt:-$wt}; continue ;;
+		locked|locked\ *) locked=yes; continue ;;
+		"") ;;
+		*) continue ;;
+	esac
 	[ "$wt" = "$main_wt" ] && continue
+	if [[ "$wt" == *[[:cntrl:]]* ]]; then
+		printf 'warn: hold worktree with an unprintable path: %q\n' "$wt" >&2
+		continue
+	fi
 
 	size=$(du -sh "$wt" 2>/dev/null | awk '{print $1}' || true)
 	[ -n "$size" ] || size="?"
@@ -63,16 +65,21 @@ git -C "$repo" worktree list --porcelain | sed -n 's/^worktree //p' | while IFS=
 
 	merged=unknown
 	if [ -n "$default_ref" ] && [ -n "$head" ]; then
-		git -C "$repo" merge-base --is-ancestor "$head" "$default_ref" 2>/dev/null && merged=YES || merged=no
+		if git -C "$repo" merge-base --is-ancestor "$head" "$default_ref" 2>/dev/null; then
+			merged=YES
+		elif [ "$?" -eq 1 ]; then
+			merged=no
+		fi
 	fi
 
-	porcelain=$(git -C "$wt" status --porcelain 2>/dev/null || true)
-	if [ -z "$porcelain" ]; then
-		dirty=clean
-	elif printf '%s\n' "$porcelain" | grep -qv '^??'; then
-		dirty="wip:$(printf '%s\n' "$porcelain" | grep -cv '^??')"
-	else
-		dirty="scratch:$(printf '%s\n' "$porcelain" | grep -c '^??')"
+	dirty=unknown
+	if [ -f "$wt/.git" ] && [ ! -L "$wt" ] && [ ! -L "$wt/.git" ] &&
+		porcelain=$(git -C "$wt" status --porcelain --untracked-files=normal --ignored --ignore-submodules=none 2>&1); then
+		if [ -n "$porcelain" ]; then
+			dirty="wip:$(printf '%s\n' "$porcelain" | grep -c .)"
+		else
+			dirty=clean
+		fi
 	fi
 
 	branch=$(git -C "$wt" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
@@ -95,15 +102,14 @@ git -C "$repo" worktree list --porcelain | sed -n 's/^worktree //p' | while IFS=
 	fi
 
 	last_task_use=unknown
-	case "$dirty" in
-		wip:*) bucket=hold-wip ;;
-		*)
-			case "$pr" in
-				*OPEN*) bucket=hold-open-pr ;;
-				*) bucket=needs-task-check ;;
-			esac
-		;;
-	esac
+	if [ "$locked" = yes ]; then bucket=hold-locked
+	elif [ "$wt" -ef "$repo" ]; then bucket=hold-current
+	elif [[ "$dirty" == wip:* ]]; then bucket=hold-wip
+	elif [[ "$pr" == *OPEN* ]]; then bucket=hold-open-pr
+	elif [ "$dirty" != clean ] || [ "$merged" = unknown ]; then bucket=hold-unknown
+	elif [ "$merged" != YES ]; then bucket=hold-unmerged
+	else bucket=needs-task-check
+	fi
 
 	printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
 		"$size" "$age" "$merged" "$dirty" "$remote" "$pr" \

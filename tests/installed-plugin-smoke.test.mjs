@@ -208,7 +208,6 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   assert.equal((await setup.uninstallAgents({ projectRoot, userHome, scope: "project" })).status, "uninstalled");
   const userInstall = await setup.installAgents({ pluginRoot: installedRoot, projectRoot, userHome, scope: "user" });
   assert.equal(userInstall.files.length, 2);
-  assert.equal((await setup.uninstallAgents({ projectRoot, userHome, scope: "user" })).status, "uninstalled");
 
   const hook = await import(`${pathToFileURL(path.join(installedRoot, "hooks/scripts/poteto-mode-state.mjs")).href}?smoke=${Date.now()}`);
   const status = await import(`${pathToFileURL(path.join(installedRoot, "scripts/poteto-hook-status.mjs")).href}?smoke=${Date.now()}`);
@@ -222,8 +221,9 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
 
   if (process.env.LYRASTACK_TEST_TURNS === "1") {
     await exerciseTurns({ ...options, cli, installedRoot, userHome, codexHome });
-    context.diagnostic("Verified skill injection, subagent context, Stop reminder, resume, disable and structured output against a loopback provider.");
+    context.diagnostic("Verified skill injection, installed delegate, Stop reminder, resume, disable and structured output against a loopback provider.");
   }
+  assert.equal((await setup.uninstallAgents({ projectRoot, userHome, scope: "user" })).status, "uninstalled");
 
   const removed = codex(["plugin", "remove", pluginId, "--json"], codexHome);
   assert.equal(removed.pluginId, pluginId);
